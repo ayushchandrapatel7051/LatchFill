@@ -1,6 +1,16 @@
 import type { DetailKey, ModuleKey, Profile } from '../contracts';
 
 export const details: Record<DetailKey, [ModuleKey, string]> = {
+  givenName: ['Address', 'First name'],
+  familyName: ['Address', 'Last name'],
+  middleInitial: ['Address', 'Middle initial'],
+  homePhone: ['Address', 'Home phone'],
+  workPhone: ['Employment', 'Work telephone'],
+  street: ['Address', 'Current address line 1'],
+  street2: ['Address', 'Current address line 2'],
+  state: ['Address', 'Current state / province'],
+  country: ['Address', 'Current country'],
+  postalCode: ['Address', 'Current postal code'],
   school10: ['Education', 'Class 10 percentage'],
   school12: ['Education', 'Class 12 percentage'],
   usn: ['Education', 'University seat number'],

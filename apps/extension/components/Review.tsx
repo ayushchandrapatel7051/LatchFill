@@ -17,6 +17,7 @@ import type { Snapshot } from '../../../packages/contracts/fields';
 import { decide, initiallySelected } from '../../../packages/matcher';
 
 type Props = {
+  hasVault: boolean;
   progress: (message: string) => void;
   target: Target;
   run: string;
@@ -31,7 +32,7 @@ export function Review(props: Props) {
   const [profile, setProfile] = useState<Profile>(sample ? practice :
     { id: 'empty', title: 'Empty temporary profile', results: [] });
   const [editing, edit] = useState(false);
-  const [access, showAccess] = useState(false);
+  const [access, showAccess] = useState(props.hasVault && !sample);
   const [vault, setVault] = useState<Unlocked>();
   const [picking, pick] = useState(false);
   const [scan, setScan] = useState(props.scan);
@@ -55,6 +56,7 @@ export function Review(props: Props) {
         showAccess(false);
       }}
       cancel={() => showAccess(false)} />
+    <button type="button" onClick={() => void chrome.runtime.openOptionsPage()}>Profile settings</button>
     <button type="button" onClick={props.cancel}>Lock now</button>
   </main>;
   if (editing) return <Setup origin={origin} cancel={() => edit(false)}
@@ -72,7 +74,7 @@ export function Review(props: Props) {
     access={sample ? undefined : () => showAccess(true)} setup={() => edit(true)} />;
 }
 
-function Plan({ progress, target, run, signal, scan, cancel, profile, setup, saved, access, manage, persist }: Props & {
+function Plan({ hasVault, progress, target, run, signal, scan, cancel, profile, setup, saved, access, manage, persist }: Props & {
   profile: Profile;
   setup: () => void;
   persist: ((draft: Profile) => Promise<void>) | undefined;
@@ -168,15 +170,17 @@ function Plan({ progress, target, run, signal, scan, cancel, profile, setup, sav
     <Heading>Review answers</Heading>
     <p className="destination" dir="ltr">{origin}</p>
     {!status && profile.id === 'empty' && <button type="button" onClick={setup}>Quick setup</button>}
-    {!status && !saved && access && <button type="button" onClick={access}>
+    {!status && !saved && access && (hasVault || profile.id !== 'empty') && <button type="button" onClick={access}>
       {profile.id === 'empty' ? 'Unlock vault' : 'Save in vault'}
     </button>}
     {saved && !status && <button type="button" onClick={manage}>Switch or manage profiles</button>}
-    {saved && <p>Saved profile · Locking clears the preview.</p>}
+    {!status && !saved && <button type="button" onClick={() => void chrome.runtime.openOptionsPage()}>Profile settings</button>}
+    {saved && <p>Saved profile · Closing locks the vault.</p>}
     <p>{scan.fields.length} eligible · {scan.protectedCount} protected · {scan.skipped} skipped</p>
     {scan.truncated && <p>Only part of this page was scanned.</p>}
     {scan.protectedCount > 0 && <p>Protected fields such as verification codes stay blank.</p>}
-    <label><input type="checkbox" checked={masked} onChange={e => { reveal([]); mask(e.target.checked); }} /> Hide answers</label>
+    {!scan.fields.length && <p>No visible, empty fields with clear labels. Scroll the form to the fields you need, then reopen LatchFill.</p>}
+    {!!scan.fields.length && <label><input type="checkbox" checked={masked} onChange={e => { reveal([]); mask(e.target.checked); }} /> Hide answers</label>}
     <ul>{rows.map(row => <li key={row.handle}>
       <label>
         <input type="checkbox" checked={selected.includes(row.handle)}
@@ -195,18 +199,17 @@ function Plan({ progress, target, run, signal, scan, cancel, profile, setup, sav
       {!status && manualAllowed(row.field) && (row.state !== 'skip' || overrides[row.handle]) &&
         <button type="button" id={'choose-' + row.handle} onClick={() => edit(row.handle)}>Choose answer</button>}
     </li>)}</ul>
+    <footer>
     <p role="status">{status || selected.length + ' selected'}</p>
-    <aside>The site can read inserted answers immediately, before you submit.</aside>
+    {!!selected.length && !status && <aside>The site can read answers as soon as they’re inserted, before submission.</aside>}
     {!status && selected.length > 0 && <button type="button" onClick={approve}>
       Fill {selected.length} selected
     </button>}
     {canUndo && <>
-      <p>Closing this review ends undo. Undo cannot recall answers already read by the site.</p>
+      <p>Closing the popup ends undo. The site may already have read these answers.</p>
       <button type="button" onClick={undo}>Undo unchanged fields</button>
     </>}
-    {status && <button type="button" onClick={() => {
-      void chrome.tabs.update(target.tabId, { active: true }).catch(() => report('Form unavailable.'));
-    }}>Return to form</button>}
     <button type="button" onClick={cancel}>{saved ? 'Lock now' : status ? 'Close review' : 'Cancel'}</button>
+    </footer>
   </main>;
 }

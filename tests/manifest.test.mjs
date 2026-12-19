@@ -5,7 +5,7 @@ const manifest = {
   manifest_version: 3,
   permissions: ['scripting', 'storage', 'activeTab'],
   incognito: 'not_allowed',
-  action: {},
+  action: { default_popup: 'review.html' },
   content_security_policy: {
     extension_pages: "script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'",
   },

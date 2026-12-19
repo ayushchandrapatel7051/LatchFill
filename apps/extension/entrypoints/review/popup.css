@@ -1,0 +1,16 @@
+html { width: 420px; }
+body { min-height: 130px; font-size: 15px; }
+main, main.review { margin: 0; padding: 18px; overflow-wrap: anywhere; }
+h1 { font-size: 1.45rem; margin: .8rem 0 .35rem; }
+p { margin: .55rem 0; }
+.destination { font-size: .94rem; }
+button { font-size: .93rem; margin-top: .6rem; padding: .55rem .85rem; }
+li { grid-template-columns: minmax(0,1fr) auto; padding: .7rem 0; }
+li .state { padding: 0; font-size: .82rem; }
+li button { grid-column: 1 / -1; justify-self: start; }
+aside { font-size: .9rem; }
+footer { position: sticky; bottom: 0; background: #f6faf9; border-top: 1px solid #a4bfbc; padding: .4rem 0; }
+footer p { margin: 0 0 .25rem; font-weight: 600; }
+footer button, main.review > button { display: inline-block; margin-right: .5rem; }
+footer aside { font-size: .85rem; padding: .35rem .5rem; }
+footer button:last-child { color: #096556; background: transparent; border: 1px solid; }

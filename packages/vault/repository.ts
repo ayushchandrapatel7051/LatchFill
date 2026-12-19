@@ -51,7 +51,9 @@ async function transact(signal: AbortSignal, change?: {
   } finally { db.close(); }
 }
 
-export function readVault(signal: AbortSignal) {
+export async function readVault(signal: AbortSignal) {
+  signal.throwIfAborted();
+  if (!(await indexedDB.databases()).some(db => db.name === 'latchfill')) return undefined;
   return transact(signal);
 }
 

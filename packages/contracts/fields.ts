@@ -1,5 +1,6 @@
 export type Field = {
   handle: string;
+  adjacent?: true;
   fingerprint?: string;
   kind: 'email' | 'text' | 'tel' | 'url' | 'date' | 'textarea' | 'select';
   choices?: { id: string; text: string }[];

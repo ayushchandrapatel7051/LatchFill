@@ -52,7 +52,7 @@ export function VaultAccess({ draft, signal, accept, cancel }: {
   }
   return <section>
     <h2>{draft ? 'Create a local vault' : 'Unlock your vault'}</h2>
-    <p>Prototype for fictional data only. Use a unique passphrase. Losing it can make the saved profile inaccessible.</p>
+    <p>{draft ? 'Choose a unique passphrase of at least 12 characters. Losing it can make your profile inaccessible.' : 'Your saved answers stay encrypted between sessions.'}</p>
     <form autoComplete="off" onSubmit={e => { e.preventDefault(); void submit(e.currentTarget); }}>
       <label>Passphrase<input type="password" name="phrase" autoComplete="off" maxLength={4096} required /></label>
       {draft && <label>Confirm passphrase<input type="password" name="confirm" autoComplete="off" required /></label>}

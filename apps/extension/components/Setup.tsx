@@ -8,16 +8,21 @@ function toggle<T>(items: T[], item: T) {
   return items.includes(item) ? items.filter(x => x !== item) : [...items, item];
 }
 
-export function Setup({ origin, useOnce, cancel, initial, saving, busy }: {
+export function Setup({ origin, useOnce, cancel, initial, saving, busy, onboarding }: {
   origin: string;
   initial?: Profile | undefined;
   saving?: boolean;
+  onboarding?: boolean;
   busy?: boolean;
   useOnce: (profile: Profile) => void;
   cancel: () => void;
 }) {
   const [roles, choose] = useState<Role[]>([]);
-  const [extra, add] = useState<ModuleKey[]>(Object.keys(initial?.modules ?? {}) as ModuleKey[]);
+  const [extra, add] = useState<ModuleKey[]>([...new Set<ModuleKey>([
+    ...Object.keys(initial?.modules ?? {}) as ModuleKey[],
+    ...detailKeys.filter(k => initial?.details?.[k]).map(k => details[k][0]),
+    ...((initial?.results.length ?? 0) > 0 ? ['Education' as const] : []),
+  ])]);
   const [answers, update] = useState<Partial<Record<ModuleKey, string>>>(initial?.modules ?? {});
   const [custom, edit] = useState<CustomFact[]>([...initial?.custom ?? []]);
   const [facts, detail] = useState(initial?.details ?? {});
@@ -35,9 +40,9 @@ export function Setup({ origin, useOnce, cancel, initial, saving, busy }: {
     if (e.key === 'Escape' && !busy) cancel();
   }}>
     <strong>LatchFill</strong>
-    <Heading>{saving ? 'Profile details' : 'Quick setup'}</Heading>
-    <p dir="ltr">{origin}</p>
-    <aside>Use fictional details for testing. Only explicit saves persist. This review expires two minutes after the toolbar click.</aside>
+    <Heading>{saving ? 'Profile details' : onboarding ? 'Set up your profile' : 'Quick setup'}</Heading>
+    {origin && <p dir="ltr">{origin}</p>}
+    <aside>Use fictional details for testing. {origin ? 'This popup closes when you click outside it.' : 'Save locally with a passphrase. You can edit your details later.'}</aside>
     <form autoComplete="off" onSubmit={event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
@@ -81,7 +86,7 @@ export function Setup({ origin, useOnce, cancel, initial, saving, busy }: {
           {key}
         </label>)}
       </details>
-      {suggested.map(key => <details key={key}>
+      {suggested.map(key => <details key={key} open={!!initial && extra.includes(key)}>
         <summary>{key}</summary>
         <label>{modules[key]}<input maxLength={256} value={answers[key] ?? ''}
           onChange={event => update({ ...answers, [key]: event.target.value })} /></label>
@@ -124,8 +129,8 @@ export function Setup({ origin, useOnce, cancel, initial, saving, busy }: {
           onClick={() => edit([...custom, { id: crypto.randomUUID(), label: '', value: '' }])}>Add custom detail</button>
       </fieldset>
       {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>{saving ? 'Save profile' : 'Use once'}</button>
-      <button type="button" disabled={busy} onClick={cancel}>Discard setup</button>
+      <button type="submit" disabled={busy}>{saving ? 'Save profile' : onboarding ? 'Continue to encryption' : 'Use once'}</button>
+      <button type="button" disabled={busy} onClick={cancel}>{onboarding ? 'Skip for now' : 'Discard setup'}</button>
     </form>
   </main>;
 }

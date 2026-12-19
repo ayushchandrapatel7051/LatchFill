@@ -1,15 +1,15 @@
+import { readVault } from '../../../../packages/vault/repository';
 import { Heading } from '../../components/Heading';
 import { release } from '../../../../packages/adapter/execute';
 import { Review } from '../../components/Review';
 import { scanDocument } from '../../../../packages/adapter/scan';
 import { createRoot } from 'react-dom/client';
-import { connected } from '../../../../packages/adapter/target';
-import { tokenPattern, validTarget } from '../../../../packages/contracts/target';
-import { exchange } from '../../lib/offers';
+import { capture, connected } from '../../../../packages/adapter/target';
+import { validTarget } from '../../../../packages/contracts/target';
 import '../style.css';
+import './popup.css';
 
-const token = location.hash.slice(1);
-history.replaceState(null, '', location.pathname);
+const token = crypto.randomUUID().replaceAll('-', '');
 const root = createRoot(document.getElementById('root')!);
 
 function unavailable(title = 'No form connected', progress = '') {
@@ -17,17 +17,29 @@ function unavailable(title = 'No form connected', progress = '') {
     <strong>LatchFill</strong>
     <Heading>{title}</Heading>
     {progress && <p role="alert">{progress} No further writes will be sent. Undo has ended.</p>}
-    <p>Open a supported HTTPS page and click the toolbar button again.</p>
+    <p>{title === 'Another review is open' ? 'Lock your open profile settings or other review, then try again.' :
+      'Open a supported HTTPS page and click the toolbar button again.'}</p>
+    <button type="button" onClick={() => void chrome.runtime.openOptionsPage()}>Profile settings</button>
     <button type="button" onClick={() => window.close()}>Close review</button>
   </main>);
 }
 
+// Resolve the invoked tab once, before any lock, unlock or UI work. Never
+// retarget an existing review when focus changes.
+const invoked = chrome.extension.getViews({ type: 'popup' }).includes(window)
+  ? chrome.tabs.query({ active: true, currentWindow: true })
+  : Promise.resolve([]);
 void navigator.locks.request('latchfill-session', { ifAvailable: true }, async lock => {
-  const target = await exchange(token);
-  if (!tokenPattern.test(token) || !target) return unavailable();
   if (!lock) return unavailable('Another review is open');
+  const tabs = await invoked;
+  if (tabs.length !== 1 || !tabs[0]) return unavailable();
+  const target = await capture(tabs[0], token);
+  if (!target) return unavailable();
   if (!await connected(target, token)) return unavailable('Page changed');
-  const scan = await scanDocument(target, token);
+  const [scan, hasVault] = await Promise.all([
+    scanDocument(target, token),
+    readVault(new AbortController().signal).then(record => record !== undefined),
+  ]);
   await new Promise<void>(finish => {
     let progress = '';
     const owner = new AbortController();
@@ -67,6 +79,6 @@ void navigator.locks.request('latchfill-session', { ifAvailable: true }, async l
     window.addEventListener('pagehide', stop);
     window.addEventListener('focus', check);
     document.addEventListener('visibilitychange', check);
-    root.render(<Review progress={message => { progress = message; }} target={target} run={token} signal={owner.signal} scan={scan} cancel={() => { stop(); window.close(); }} />);
+    root.render(<Review hasVault={hasVault} progress={message => { progress = message; }} target={target} run={token} signal={owner.signal} scan={scan} cancel={() => { stop(); window.close(); }} />);
   });
 }).catch(() => unavailable());

@@ -14,6 +14,14 @@ function normalize(text: string) {
 }
 
 export function decide(field: Field, profile: Profile): Suggestion {
+  const result = match(field, profile);
+  if (field.adjacent && result.state === 'ready') {
+    return { ...result, state: 'review', reason: result.reason + ' Confirm the adjacent label.' };
+  }
+  return result;
+}
+
+function match(field: Field, profile: Profile): Suggestion {
   const { handle, kind, maxLength } = field;
   const [label, section, hint, token] = [normalize(field.label), normalize(field.section),
     normalize(field.hint), normalize(field.autocomplete)] as const;
@@ -110,6 +118,25 @@ export function decide(field: Field, profile: Profile): Suggestion {
     if (label === 'experience in months') return suggest('months', d?.experienceMonths, 'Experience in months.');
   }
   if (!general && !student) return conflict();
+  if (text && general) {
+    if (label === 'first name') return suggest('givenName', d?.givenName, 'First name from this profile.');
+    if (label === 'last name') return suggest('familyName', d?.familyName, 'Last name from this profile.');
+    if (label === 'middle initial') return suggest('middleInitial', d?.middleInitial, 'Saved middle initial.');
+    if (label === 'company') return reviewOnly(suggest('employer', m?.Employment, 'Confirm the employer.'));
+    if (label === 'position') return reviewOnly(suggest('workTitle', d?.workTitle, 'Confirm the job title.'));
+    if (label === 'home phone') return suggest('homePhone', d?.homePhone, 'Saved home phone.');
+    if (label === 'work telephone') return suggest('workPhone', d?.workPhone, 'Saved work telephone.');
+    if (label === 'cell phone') return reviewOnly(suggest('phone', profile.phone, 'Confirm this is a mobile phone.'));
+    if (label === 'city' && m?.Address && !d?.permanentCity && !d?.mailingCity) {
+      return reviewOnly(suggest('currentCity', m.Address, 'Confirm current city.'));
+    }
+    const address = [
+      ['address line 1', 'street'], ['address line 2', 'street2'], ['state / province', 'state'],
+      ['country', 'country'], ['zip', 'postalCode'], ['postal code', 'postalCode'],
+    ] as const;
+    const part = address.find(([question]) => label === question);
+    if (part) return reviewOnly(suggest(part[1], d?.[part[1]], 'Confirm current address.'));
+  }
   if (label === 'email' && (kind === 'email' || text) && general) {
     const emails = [profile.personalEmail, profile.collegeEmail, d?.workEmail].filter(Boolean);
     if (emails.length > 1) return abstain('review', 'Several email addresses are available.');

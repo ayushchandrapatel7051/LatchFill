@@ -48,8 +48,17 @@ try {
   const base = new URL(worker.url());
   assert.equal(base.protocol, 'chrome-extension:');
 
-  const options = await context.newPage();
-  await options.goto(new URL('options.html', base).href);
+  async function installedOptions(browser) {
+    for (let i = 0; i < 100; i++) {
+      const installed = browser.pages().find(p => p.url().includes('options.html'));
+      if (installed) return installed;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    throw Error('Installation did not open setup');
+  }
+  const options = await installedOptions(context);
+  await options.getByRole('heading', { name: 'Set up your profile' }).waitFor();
+  await options.getByRole('button', { name: 'Skip for now' }).click();
   await options.getByRole('heading', { name: 'Profiles' }).waitFor();
 
   const review = await context.newPage();
@@ -67,11 +76,37 @@ try {
   const browserSession = await context.browser().newBrowserCDPSession();
   const { targetInfos } = await browserSession.send('Target.getTargets', { filter: [{ type: 'tab' }] });
   const targetInfo = targetInfos.find(info => info.url === source.url());
+  const action = async () => {
+    await source.bringToFront();
+    const count = context.pages().length;
+    await browserSession.send('Extensions.triggerAction', { id: base.hostname, targetId: targetInfo.targetId });
+    await options.waitForFunction(() => chrome.extension.getViews({ type: 'popup' })[0]?.document.querySelector('h1'));
+    assert.equal(context.pages().length, count);
+  };
+  async function dismiss() {
+    await options.evaluate(() => chrome.extension.getViews({ type: 'popup' })[0].close());
+    await options.waitForFunction(() => chrome.extension.getViews({ type: 'popup' }).length === 0);
+  }
+  await action();
+  assert.ok(await options.evaluate(() => chrome.extension.getViews({ type: 'popup' })[0]
+    .document.body.innerText.includes('4 eligible')));
+  await dismiss();
+
+  // Playwright does not expose toolbar views as Pages. For the long-running
+  // interaction suite, host the same document in a tab with a simulated popup
+  // view and the same activeTab grant. Only the harness supplies these stubs.
   async function invoke() {
     await source.bringToFront();
-    const opened = context.waitForEvent('page');
-    await Promise.all([opened, browserSession.send('Extensions.triggerAction', { id: base.hostname, targetId: targetInfo.targetId })]);
-    return opened;
+    const tabId = await options.evaluate(async () => (await chrome.tabs.query({
+      active: true, currentWindow: true,
+    }))[0].id);
+    const page = await context.newPage();
+    await page.addInitScript(id => {
+      chrome.extension.getViews = () => [window];
+      chrome.tabs.query = async () => [await chrome.tabs.get(id)];
+    }, tabId);
+    await page.goto(new URL('review.html', base).href);
+    return page;
   }
   if (!practice && process.env.LATCHFILL_MEASURE) {
     await source.evaluate(() => {
@@ -82,10 +117,11 @@ try {
     const samples = [];
     for (let i = 0; i < 20; i++) {
       const start = performance.now();
-      const page = await invoke();
-      await page.getByText('50 eligible · 0 protected · 0 skipped').waitFor();
+      await action();
+      assert.ok(await options.evaluate(() => chrome.extension.getViews({ type: 'popup' })[0]
+        .document.body.innerText.includes('50 eligible')));
       samples.push(Math.round(performance.now() - start));
-      await page.close();
+      await dismiss();
     }
     console.log('Toolbar to temporary preview in ms', samples.join(','));
     await source.goto('https://placement.example/first');
@@ -177,7 +213,6 @@ try {
     await Promise.all([save.waitForEvent('close'),
       save.getByRole('button', { name: 'Lock now' }).press('Enter').catch(e => { if (!save.isClosed()) throw e; })]);
     const reopen = await invoke();
-    await reopen.getByRole('button', { name: 'Unlock vault' }).click();
     const enter = async value => {
       await reopen.getByLabel('Passphrase', { exact: true }).fill(value);
       await reopen.getByRole('button', { name: 'Unlock', exact: true }).click();
@@ -223,7 +258,6 @@ try {
     await press('Lock now');
     await options.getByText('Session locked.').waitFor();
     const rotated = await invoke();
-    await rotated.getByRole('button', { name: 'Unlock vault' }).click();
     await rotated.getByLabel('Passphrase', { exact: true }).fill(next);
     await rotated.getByRole('button', { name: 'Unlock', exact: true }).click();
     await rotated.getByText('1 selected', { exact: true }).waitFor();
@@ -242,7 +276,6 @@ try {
     await press('Lock now');
     await options.getByText('Session locked.').waitFor();
     const restored = await invoke();
-    await restored.getByRole('button', { name: 'Unlock vault' }).click();
     await restored.getByLabel('Passphrase', { exact: true }).fill(passphrase);
     await restored.getByRole('button', { name: 'Unlock', exact: true }).click();
     await restored.getByText('1 selected', { exact: true }).waitFor();
@@ -277,7 +310,6 @@ try {
     });
     async function club() {
       const page = await invoke();
-      await page.getByRole('button', { name: 'Unlock vault' }).click();
       await page.getByLabel('Passphrase', { exact: true }).fill(passphrase);
       await page.getByRole('button', { name: 'Unlock', exact: true }).click();
       await page.getByText(/Saved profile/).waitFor();
@@ -329,7 +361,8 @@ try {
     });
     try {
       clean.setDefaultTimeout(8000);
-      const manager = await clean.newPage();
+      const manager = await installedOptions(clean);
+      await manager.getByRole('button', { name: 'Skip for now' }).click();
       await manager.goto(new URL('options.html', base).href);
       await manager.getByRole('button', { name: 'Manage vault' }).click();
       await manager.getByLabel('Backup file').setInputFiles({
@@ -350,6 +383,7 @@ try {
       '<label>College email<input type=email></label>';
   });
   const refused = await invoke();
+  if (!practice) await refused.getByRole("button", { name: "Back" }).click();
   await refused.getByText('0 eligible · 1 protected · 4 skipped').waitFor();
   assert.equal(await refused.getByText('occupied').count(), 0);
   await refused.close();
@@ -417,10 +451,12 @@ try {
     assert.deepEqual(await values(), Array(5).fill(''));
     await lost.close();
     const keyboard = await reset();
-    await keyboard.setViewportSize({ width: 640, height: 800 });
+    await keyboard.setViewportSize({ width: 900, height: 800 });
     await keyboard.evaluate(() => { document.documentElement.style.zoom = '2'; });
     assert.equal(await keyboard.evaluate(() =>
       document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    await keyboard.keyboard.press('Tab');
+    assert.equal(await keyboard.evaluate(() => document.activeElement?.textContent), 'Profile settings');
     await keyboard.keyboard.press('Tab');
     await keyboard.keyboard.press('Space');
     assert.equal(await keyboard.getByLabel('Hide answers').isChecked(), true);

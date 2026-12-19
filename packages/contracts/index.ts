@@ -32,5 +32,5 @@ export type Binding = {
   created: string;
 };
 
-export type DetailKey = 'school10' | 'school12' | 'usn' | 'gradYear' | 'branch' | 'workEmail'
+export type DetailKey = 'givenName' | 'familyName' | 'middleInitial' | 'homePhone' | 'workPhone' | 'street' | 'street2' | 'state' | 'country' | 'postalCode' | 'school10' | 'school12' | 'usn' | 'gradYear' | 'branch' | 'workEmail'
   | 'workTitle' | 'experienceMonths' | 'permanentCity' | 'mailingCity' | 'orcid' | 'birthDate' | 'availableDate';

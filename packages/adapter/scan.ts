@@ -10,7 +10,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     binding?.active() === true;
   if (!binding || binding.attempted || !active()) return null;
 
-  const blocked = /password|passcode|otp|two.?factor|2fa|mfa|identity|beneficiary|emergency|guardian|parent|spouse|relative|reference.?contact|referee|nominee|depend[ae]nt|one.?time|verification|authenticat|security|captcha|credit|debit|card|cvv|cvc|cc-|payment|bank|account|routing|iban|swift|tax|government|national.?id|social.?security|ssn|aadha|passport|licen[cs]e|medical|health|disabil|insurance|diagnos|consent|terms|agree|legal|eligib|citizenship|visa|authoriz|declar|signature|gender|religion|caste|birth|\b(pin|pan|tin|dob)\b/i;
+  const blocked = /user[ _-]?(id|name)|\b(sex|age|income)\b|password|passcode|otp|two.?factor|2fa|mfa|identity|beneficiary|emergency|guardian|parent|spouse|relative|reference.?contact|referee|nominee|depend[ae]nt|one.?time|verification|authenticat|security|captcha|credit|debit|card|cvv|cvc|cc-|payment|bank|account|routing|iban|swift|tax|government|national.?id|social.?security|ssn|aadha|passport|licen[cs]e|medical|health|disabil|insurance|diagnos|consent|terms|agree|legal|eligib|citizenship|visa|authoriz|declar|signature|gender|religion|caste|birth|\b(pin|pan|tin|dob)\b/i;
   const unsafeForm = /sign.?in|log.?in|password|payment|checkout|billing|bank|credit.?card/i;
   const clean = (s: string) => s.normalize('NFKC').replace(/\s+/g, ' ').trim();
 
@@ -29,6 +29,42 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
 
   type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
   const optionIds = new WeakMap<HTMLOptionElement, string>();
+  // Some forms use two plain cells per row instead of a native label.
+  // A row must contain only a visible text cell and one control cell.
+  function labelFor(input: Control) {
+    const labels = input.labels;
+    if (labels?.length) return labels.length === 1 ? labels[0] : undefined;
+    const cell = input.parentElement;
+    const row = cell?.parentElement;
+    const text = cell?.previousElementSibling;
+    if (!cell || !row || !(text instanceof HTMLElement) || text.childElementCount ||
+        row.children.length !== 2 || cell.children.length !== 1 ||
+        !row.matches('div,tr') || !text.matches('div,td,th,span') ||
+        cell.textContent?.trim() || text.hasAttribute('contenteditable') ||
+        text.hasAttribute('role') || text.hasAttribute('tabindex')) return;
+    const a = text.getBoundingClientRect();
+    const b = input.getBoundingClientRect();
+    if (a.right > b.left || a.bottom <= b.top || a.top >= b.bottom) return;
+    return text;
+  }
+
+  // Never allow a credential-bearing section or a submittable login/payment
+  // form. Mixed practice forms may have a separate, non-submitting column.
+  function isolatedColumn(input: Control, form: HTMLFormElement) {
+    const row = input.parentElement?.parentElement;
+    const column = row?.parentElement;
+    const group = column?.parentElement;
+    if (!column || !group || column === form || !form.contains(group) ||
+        !group.matches('div') || !column.matches('div') || group.children.length !== 2 ||
+        column.children.length < 3 || input.labels?.length ||
+        form.hasAttribute('action') || form.hasAttribute('onsubmit') ||
+        form.querySelector('button,input[type=submit],input[type=image]') ||
+        column.querySelector('input[type=password],input[autocomplete^="cc-"],input[autocomplete=username]')) return false;
+    const other = column.nextElementSibling ?? column.previousElementSibling;
+    return !!other?.querySelector('input[type=password],input[autocomplete^="cc-"]') &&
+      !blocked.test(clean(column.innerText)) && !unsafeForm.test(clean(column.innerText));
+  }
+
   function describe(input: Control, handle: string, empty = true) {
     const kind = input instanceof HTMLSelectElement ? 'select' :
       input instanceof HTMLTextAreaElement ? 'textarea' : input.type;
@@ -42,9 +78,8 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     for (const factor of [0.2, 0.5, 0.8]) {
       if (document.elementFromPoint(rect.x + rect.width * factor, rect.y + rect.height / 2) !== input) return;
     }
-    const labels = input.labels;
-    const labelNode = labels?.[0];
-    if (!labelNode || labels.length !== 1 || !visible(labelNode) ||
+    const labelNode = labelFor(input);
+    if (!labelNode || !visible(labelNode) ||
         labelNode.querySelector('textarea,select,[contenteditable]') ||
         input.hasAttribute('aria-labelledby') || input.hasAttribute('aria-describedby')) return;
     const label = clean(labelNode.innerText);
@@ -54,7 +89,9 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const autocomplete = clean(input.getAttribute('autocomplete') ?? '');
     const aria = clean(input.getAttribute('aria-label') ?? '');
     const form = input.form;
-    const headings = document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]');
+    const headings = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]'))
+      .filter(h => form?.contains(h) || (!h.closest('form') &&
+        !!(h.compareDocumentPosition(form ?? input) & Node.DOCUMENT_POSITION_FOLLOWING)));
     if (headings.length > 8) return;
     const context = [document.title, form?.id ?? '', form?.name ?? '', form?.getAttribute('aria-label') ?? '',
       ...Array.from(headings, h => h.textContent ?? '')];
@@ -64,7 +101,8 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
       safeDateKey(input.name), safeDateKey(input.id), ...context];
     if (signals.some(s => typeof s !== 'string' || s.length > 160 || /[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(s)) || context.length > 12) return;
     if (signals.some(s => blocked.test(clean(s)) || unsafeForm.test(clean(s))) ||
-        form?.querySelector('input[type=password],input[autocomplete^="cc-"]')) return 'protected';
+        (form?.querySelector('input[type=password],input[autocomplete^="cc-"]') &&
+          !isolatedColumn(input, form))) return 'protected';
     if (form) {
       const buttons = form.querySelectorAll('button, input[type=submit]');
       if (buttons.length > 30 || Array.from(buttons).some(node => unsafeForm.test(
@@ -74,6 +112,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
         form?.matches('[onchange],[oninput]') || input.closest('[onchange],[oninput]')) return;
     if (!label || (aria && aria !== label)) return;
     const field: Field = { handle, kind, label, section, hint, autocomplete, maxLength: 'maxLength' in input ? input.maxLength : -1 };
+    if (!input.labels?.length) field.adjacent = true;
     if (input instanceof HTMLSelectElement) {
       if (input.size > 1 || input.options.length > 100 || !input.options.length ||
           (empty && input.selectedIndex !== 0) || input.options[0]?.value !== '' ||
@@ -97,7 +136,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
   const signal = binding.signal;
   function track(input: Control, field: Field) {
     const form = input.form;
-    const label = input.labels?.[0];
+    const label = labelFor(input);
     const options = input instanceof HTMLSelectElement ? Array.from(input.options) : [];
     const signature = () => JSON.stringify([input.id, input.name, input.required, input.inputMode,
       ...['pattern', 'minlength', 'min', 'max', 'step', 'value'].map(k => input.getAttribute(k)),
@@ -107,7 +146,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     function unchanged(empty: boolean) {
       if (input instanceof HTMLSelectElement && (input.options.length !== options.length ||
           options.some((o, i) => o !== input.options[i]))) return false;
-      return active() && input.closest('fieldset') === section && input.form === form && input.labels?.[0] === label &&
+      return active() && input.closest('fieldset') === section && input.form === form && labelFor(input) === label &&
         original === signature() && JSON.stringify(describe(input, field.handle, empty)) === JSON.stringify(field);
     }
     let consumed = false;
@@ -192,7 +231,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
   }
   // A mapping requires a complete, distinguishable form. Never include a URL,
   // existing value or opaque page ID in the stored structural fingerprint.
-  if (singleForm && !scan.truncated && !scan.skipped && !scan.protectedCount) {
+  if (singleForm && !scan.fields.some(field => field.adjacent) && !scan.truncated && !scan.skipped && !scan.protectedCount) {
     const shape = scan.fields.map(f => [f.kind, f.label.toLowerCase(), f.section.toLowerCase(),
       f.autocomplete, f.maxLength]);
     const keys = shape.map(parts => JSON.stringify(parts.slice(0, 3)));

@@ -1,3 +1,6 @@
+import { detailKeys, details } from '../../../packages/profiles/details';
+import { modules } from '../../../packages/profiles/setup';
+import type { ModuleKey } from '../../../packages/contracts';
 import { Heading } from './Heading';
 import { useRef, useState } from 'react';
 import { revise, type Unlocked } from '../../../packages/vault/codec';
@@ -5,12 +8,27 @@ import { commit } from '../../../packages/vault/repository';
 import type { Profile } from '../../../packages/contracts';
 import { Setup } from './Setup';
 
+function Facts({ profile }: { profile: Profile }) {
+  const fields = [
+    ['Full name', profile.fullName], ['Personal email', profile.personalEmail],
+    ['College email', profile.collegeEmail], ['Phone', profile.phone],
+    ...(Object.keys(modules) as ModuleKey[]).map(key => [modules[key], profile.modules?.[key]]),
+    ...detailKeys.map(key => [details[key][1], profile.details?.[key]]),
+    ...profile.results.map(r => [r.metric + ' · Semester ' + r.semester, r.value + ' / ' + r.scale]),
+    ...(profile.custom ?? []).map(c => [c.label, c.value]),
+  ].filter(([, value]) => value);
+  if (!fields.length) return <p>No saved details yet. Choose Edit to add them.</p>;
+  return <dl>{fields.map(([label, value], index) => <div key={index}>
+    <dt>{label}</dt><dd><bdi>{value}</bdi></dd>
+  </div>)}</dl>;
+}
+
 export function Profiles({ vault, origin, signal, update, choose, close }: {
   vault: Unlocked;
   origin: string;
   signal: AbortSignal;
   update: (next: Unlocked) => void;
-  choose: (profile: Profile) => Promise<void>;
+  choose?: (profile: Profile) => Promise<void>;
   close: () => void;
 }) {
   const { profiles } = vault.data;
@@ -43,11 +61,14 @@ export function Profiles({ vault, origin, signal, update, choose, close }: {
         profiles.map(item => item.id === profile.id ? profile : item)))} /> :
       <main className="review">
         <strong>LatchFill</strong>
-        <Heading>Choose a profile</Heading>
-        <p dir="ltr">{origin}</p>
-        <p>Choosing a profile starts a fresh scan. Previous selections are discarded.</p>
+        <Heading>{choose ? 'Choose a profile' : 'Saved profiles'}</Heading>
+        {origin && <p dir="ltr">{origin}</p>}
+        {choose ? <p>Choosing a profile starts a fresh scan. Previous selections are discarded.</p> :
+          <p>Lock when finished, then use the toolbar on a form.</p>}
         {profiles.map(profile => <fieldset disabled={busy} key={profile.id}>
           <legend><bdi>{profile.title}</bdi></legend>
+          {choose ? <details><summary>View details</summary><Facts profile={profile} /></details> :
+            <Facts profile={profile} />}
           {profile.bindings?.map(binding => <div key={binding.origin + binding.fingerprint}>
             <bdi>{binding.origin}</bdi> · {profile.custom?.find(c => c.id === binding.customId)?.label} · {binding.created}
             <button type="button" onClick={() => void attempt(() => save(profiles.map(p =>
@@ -61,7 +82,7 @@ export function Profiles({ vault, origin, signal, update, choose, close }: {
               save(profiles.filter(item => item.id !== profile.id)))}>Confirm deletion</button>
             <button type="button" onClick={() => remove(undefined)}>Keep profile</button>
           </> : <>
-            <button type="button" onClick={() => void attempt(() => choose(profile))}>Review with this profile</button>
+            {choose && <button type="button" onClick={() => void attempt(() => choose(profile))}>Review with this profile</button>}
             <button type="button" onClick={() => edit(profile)}>Edit</button>
             <button type="button" onClick={() => remove(profile.id)}>Delete</button>
           </>}
