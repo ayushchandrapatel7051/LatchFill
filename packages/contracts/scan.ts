@@ -1,19 +1,5 @@
-export type Field = {
-  handle: string;
-  kind: 'email' | 'text' | 'tel' | 'url';
-  label: string;
-  section: string;
-  hint: string;
-  autocomplete: string;
-  maxLength: number;
-};
-
-export type Snapshot = {
-  fields: Field[];
-  protectedCount: number;
-  skipped: number;
-  truncated: boolean;
-};
+import type { Snapshot } from './fields';
+export type { Field, Snapshot } from './fields';
 
 export function validScan(raw: unknown): raw is Snapshot {
   if (!raw || typeof raw !== 'object' || Object.keys(raw).length !== 4) return false;
