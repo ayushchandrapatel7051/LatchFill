@@ -1,18 +1,48 @@
-import { useState } from 'react';
+import { execute } from '../../../packages/adapter/execute';
+import type { Target } from '../../../packages/contracts/target';
+import { useState, useRef } from 'react';
 import { practice } from '../../../fixtures/profile';
 import type { Snapshot } from '../../../packages/contracts/fields';
 import { decide, initiallySelected } from '../../../packages/matcher';
 
-export function Review({ origin, scan, cancel }: {
-  origin: string;
+export function Review({ target, run, signal, scan, cancel }: {
+  target: Target;
+  run: string;
+  signal: AbortSignal;
   scan: Snapshot;
   cancel: () => void;
 }) {
+  const { origin } = target;
   const profile = import.meta.env.MODE === 'fixture' && origin === 'https://placement.example'
     ? practice : { id: 'empty', title: 'Empty temporary profile', results: [] };
   const rows = scan.fields.map(field => ({ ...decide(field, profile), label: field.label }));
   const [selected, select] = useState(() => rows.filter(initiallySelected).slice(0, 50).map(r => r.handle));
   const [masked, mask] = useState(false);
+  const consumed = useRef(false);
+  const [status, report] = useState('');
+  async function approve() {
+    if (consumed.current || signal.aborted || !selected.length || selected.length > 50) return;
+    consumed.current = true;
+    const deadline = Math.min(Date.now() + 30_000, target.expiresAt);
+    const batch = rows.filter(row => selected.includes(row.handle) && row.value);
+    let verified = 0;
+    let skipped = 0;
+    let warning = '';
+    report('Filling approved answers…');
+    for (const { handle, value } of batch) {
+      if (signal.aborted || !value) return;
+      const outcome = await execute(target, run, { op: 'apply', handle, value, deadline });
+      if (outcome === 'verified') verified++;
+      else if (outcome === 'skipped') skipped++;
+      else {
+        warning = outcome === 'expired' ? ' Review expired. Start again.' :
+          ' Unverified write. Check the site before continuing.';
+        break;
+      }
+    }
+    report(verified + ' verified · ' + skipped + ' skipped' +
+      (skipped ? ' because the field changed or rejected the format.' : '') + warning);
+  }
   return <main className="review">
     <header><strong>LatchFill</strong><span>{profile.title}</span></header>
     <h1>Review answers</h1>
@@ -24,7 +54,7 @@ export function Review({ origin, scan, cancel }: {
     <ul>{rows.map(row => <li key={row.handle}>
       <label>
         <input type="checkbox" checked={selected.includes(row.handle)}
-          disabled={!row.value || (!selected.includes(row.handle) && selected.length >= 50)}
+          disabled={!!status || !row.value || (!selected.includes(row.handle) && selected.length >= 50)}
           onChange={e => select(e.target.checked ? [...selected, row.handle] : selected.filter(id => id !== row.handle))} />
         <bdi>{row.label}</bdi>
       </label>
@@ -32,8 +62,11 @@ export function Review({ origin, scan, cancel }: {
       {row.value && <div className="answer">{masked ? '••••••' : row.value}</div>}
       <small>{row.reason}</small>
     </li>)}</ul>
-    <p role="status">{selected.length} selected</p>
+    <p role="status">{status || selected.length + ' selected'}</p>
     <aside>The site can read inserted answers immediately, before you submit.</aside>
-    <button type="button" onClick={cancel}>Cancel</button>
+    {!status && selected.length > 0 && <button type="button" onClick={approve}>
+      Fill {selected.length} selected
+    </button>}
+    <button type="button" onClick={cancel}>{status ? 'Close review' : 'Cancel'}</button>
   </main>;
 }

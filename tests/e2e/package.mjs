@@ -73,10 +73,10 @@ try {
   await first.getByText("4 eligible · 1 protected · 0 skipped").waitFor();
   assert.equal(first.url(), new URL('review.html', base).href);
   if (practice) {
-    await first.getByText('3 selected').waitFor();
+    await first.getByText('3 selected', { exact: true }).waitFor();
     await first.getByText('8.68', { exact: true }).waitFor();
     await first.getByLabel('Personal email').uncheck();
-    await first.getByText('2 selected').waitFor();
+    await first.getByText('2 selected', { exact: true }).waitFor();
     assert.equal(await first.getByLabel('Aggregate').isDisabled(), true);
   } else {
     await first.getByText('0 selected').waitFor();
@@ -104,6 +104,51 @@ try {
   await refused.getByText('0 eligible · 1 protected · 4 skipped').waitFor();
   assert.equal(await refused.getByText('occupied').count(), 0);
   await refused.close();
+  if (practice) {
+    const reset = async () => {
+      await source.goto('https://placement.example/practice');
+      await source.evaluate(() => {
+        window.submitted = 0;
+        document.addEventListener('submit', event => {
+          event.preventDefault();
+          window.submitted++;
+        });
+      });
+      const page = await invoke();
+      await page.getByRole('button', { name: 'Fill 3 selected' }).waitFor();
+      return page;
+    };
+    const values = () => source.locator('input').evaluateAll(nodes => nodes.map(node => node.value));
+    const fill = page => page.getByRole('button', { name: /^Fill / }).click();
+    const approved = await reset();
+    await fill(approved);
+    await approved.getByText('3 verified · 0 skipped').waitFor();
+    assert.deepEqual(await values(), ['mira@campus.example', 'mira@home.example', '8.68', '', '']);
+    assert.equal(await source.evaluate(() => window.submitted), 0);
+    assert.equal(await approved.getByRole('button', { name: /^Fill / }).count(), 0);
+    await approved.close();
+
+    const changed = await reset();
+    await changed.getByLabel('Personal email').uncheck();
+    await source.evaluate(() => {
+      const input = document.querySelector('#college');
+      input.replaceWith(input.cloneNode());
+      document.querySelector('#four').value = 'edited';
+    });
+    await fill(changed);
+    await changed.getByText(/0 verified · 2 skipped/).waitFor();
+    assert.deepEqual(await values(), ['', '', 'edited', '', '']);
+    await changed.close();
+
+    const lost = await reset();
+    await source.evaluate(() => {
+      document.querySelector('#college').addEventListener('input', e => { e.target.value = ''; });
+    });
+    await fill(lost);
+    await lost.getByText(/Unverified write/).waitFor();
+    assert.deepEqual(await values(), Array(5).fill(''));
+    await lost.close();
+  }
   assert.equal(external, 0);
   console.log('Packaged pages rendered, review closed, no HTTP(S) requests observed.');
 } finally {

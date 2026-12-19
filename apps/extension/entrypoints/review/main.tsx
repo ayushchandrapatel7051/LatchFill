@@ -1,3 +1,4 @@
+import { release } from '../../../../packages/adapter/execute';
 import { Review } from '../../components/Review';
 import { scanDocument } from '../../../../packages/adapter/scan';
 import { createRoot } from 'react-dom/client';
@@ -26,7 +27,11 @@ void navigator.locks.request('latchfill-session', { ifAvailable: true }, async l
   if (!await connected(target, token)) return unavailable('Page changed');
   const scan = await scanDocument(target, token);
   await new Promise<void>(finish => {
+    const owner = new AbortController();
     const stop = () => {
+      if (owner.signal.aborted) return;
+      owner.abort();
+      void release(target, token).catch(() => undefined);
       clearTimeout(timer);
       chrome.tabs.onUpdated.removeListener(updated);
       chrome.tabs.onRemoved.removeListener(removed);
@@ -47,6 +52,6 @@ void navigator.locks.request('latchfill-session', { ifAvailable: true }, async l
     window.addEventListener('pagehide', stop);
     window.addEventListener('focus', check);
     document.addEventListener('visibilitychange', check);
-    root.render(<Review origin={target.origin} scan={scan} cancel={() => { stop(); window.close(); }} />);
+    root.render(<Review target={target} run={token} signal={owner.signal} scan={scan} cancel={() => { stop(); window.close(); }} />);
   });
 }).catch(() => unavailable());

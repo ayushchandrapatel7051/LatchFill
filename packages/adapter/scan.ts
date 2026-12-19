@@ -1,13 +1,14 @@
 import { validScan, type Field, type Snapshot } from '../contracts/scan';
 import { validTarget, type Target } from '../contracts/target';
-import type { BoundWindow } from './target';
+import type { BoundWindow, Outcome } from './target';
 
 // Keep helpers inside the injected function. No page event or shared DOM channel.
 function inspect(origin: string, run: string): Snapshot | null {
   const host = window as BoundWindow;
+  const binding = host.latchTargets?.get(run);
   const active = () => window === top && location.origin === origin &&
-    host.latchTargets?.get(run)?.() === true;
-  if (!active()) return null;
+    binding?.active() === true;
+  if (!binding || binding.execute || !active()) return null;
 
   const blocked = /password|passcode|otp|one.?time|verification|authenticat|security|captcha|credit|debit|card|cvv|cvc|cc-|payment|bank|account|routing|iban|swift|tax|government|national.?id|social.?security|ssn|aadha|passport|licen[cs]e|medical|health|disabil|insurance|diagnos|consent|terms|agree|legal|eligib|citizenship|visa|authoriz|declar|signature|gender|religion|caste|birth|\b(pin|pan|tin|dob)\b/i;
   const unsafeForm = /sign.?in|log.?in|password|payment|checkout|billing|bank|credit.?card/i;
@@ -58,6 +59,36 @@ function inspect(origin: string, run: string): Snapshot | null {
     return field;
   }
 
+  function track(input: HTMLInputElement, field: Field) {
+    const form = input.form;
+    const label = input.labels?.[0];
+    const signature = () => JSON.stringify([input.id, input.name, input.pattern, input.minLength,
+      input.required, input.inputMode, input.defaultValue, form?.action, form?.method]);
+    const original = signature();
+    function unchanged(empty: boolean) {
+      return active() && input.form === form && input.labels?.[0] === label &&
+        original === signature() && JSON.stringify(describe(input, field.handle, empty)) === JSON.stringify(field);
+    }
+    let consumed = false;
+    return async (value: string, deadline: number): Promise<Outcome> => {
+      if (consumed) return 'skipped';
+      consumed = true;
+      if (!unchanged(true) || (field.maxLength >= 0 && value.length > field.maxLength) ||
+          value.length < input.minLength || input.pattern) return 'skipped';
+      const probe = input.cloneNode(false) as HTMLInputElement;
+      probe.value = value;
+      if (probe.value !== value || !probe.validity.valid || !input.willValidate) return 'skipped';
+      if (!active() || Date.now() >= deadline) return 'expired';
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      if (!unchanged(false) || input.value !== value) return 'uncertain';
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise(resolve => setTimeout(resolve, 120));
+      if (!unchanged(false) || input.value !== value || !input.validity.valid) return 'uncertain';
+      return 'verified';
+    };
+  }
+  const records = new Map<string, ReturnType<typeof track>>();
   const scan: Snapshot = { fields: [], protectedCount: 0, skipped: 0, truncated: false };
   const nodes = document.querySelectorAll('input,textarea,select,[contenteditable=true]');
   const start = performance.now();
@@ -71,9 +102,20 @@ function inspect(origin: string, run: string): Snapshot | null {
     const field = describe(input, crypto.randomUUID());
     if (field === 'protected') scan.protectedCount++;
     else if (!field) scan.skipped++;
-    else scan.fields.push(field);
+    else {
+      records.set(field.handle, track(input, field));
+      scan.fields.push(field);
+    }
   }
   if (!active() || new TextEncoder().encode(JSON.stringify(scan)).length > 262144) return null;
+  binding.execute = async command => {
+    if (!active() || !command || command.op !== 'apply' || Object.keys(command).length !== 4 ||
+        !Number.isSafeInteger(command.deadline) || command.deadline <= Date.now() ||
+        command.deadline > Date.now() + 30_000 || typeof command.value !== 'string' ||
+        !command.value || command.value.length > 1024 || typeof command.handle !== 'string') return 'expired';
+    const write = records.get(command.handle);
+    return write ? write(command.value, command.deadline) : 'skipped';
+  };
   return scan;
 }
 

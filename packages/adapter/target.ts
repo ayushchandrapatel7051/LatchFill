@@ -1,6 +1,14 @@
 import { offerLife, secureOrigin, validTarget, type Target } from '../contracts/target';
 
-export type BoundWindow = Window & { latchTargets?: Map<string, () => boolean> };
+export type Operation = { op: 'apply'; handle: string; value: string; deadline: number };
+export type Outcome = 'verified' | 'skipped' | 'uncertain' | 'expired';
+type Binding = {
+  active: () => boolean;
+  clear: () => void;
+  signal: AbortSignal;
+  execute?: (command: Operation) => Promise<Outcome>;
+};
+export type BoundWindow = Window & { latchTargets?: Map<string, Binding> };
 
 // This function runs without module scope in the isolated world.
 function bind(origin: string, token: string, deadline: number) {
@@ -19,7 +27,10 @@ function bind(origin: string, token: string, deadline: number) {
   }
   (window as Window & { navigation?: EventTarget }).navigation?.addEventListener('navigate', clear, { signal: controller.signal });
   setTimeout(clear, deadline - Date.now());
-  targets.set(token, () => !controller.signal.aborted && href === location.href && Date.now() < deadline);
+  targets.set(token, {
+    active: () => !controller.signal.aborted && href === location.href && Date.now() < deadline,
+    clear, signal: controller.signal,
+  });
   return true;
 }
 
@@ -42,7 +53,7 @@ export async function connected(target: Target, token: string) {
   const results = await chrome.scripting.executeScript({
     target: { tabId: target.tabId, documentIds: [target.documentId] }, world: 'ISOLATED',
     func: (origin: string, id: string) => window === top && location.origin === origin &&
-      (window as BoundWindow).latchTargets?.get(id)?.() === true,
+      (window as BoundWindow).latchTargets?.get(id)?.active() === true,
     args: [target.origin, token],
   });
   const [result] = results;

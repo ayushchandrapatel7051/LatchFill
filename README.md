@@ -41,3 +41,5 @@ The test unpacks a fresh ZIP into a temporary directory, starts a disposable bro
 ## F01 practice build
 
 The browser suite also builds a separate ZIP under `apps/extension/.fixture-output`. Only this test build supplies fictional answers, restricted to the intercepted `https://placement.example` origin. The production build starts with an empty temporary profile. Previewing answers and changing checkboxes leave the page untouched.
+
+In the F01 build, **Fill selected** sends one approved answer at a time to the captured document. Approval expires after 30 seconds or when the review ends, whichever comes first. A missing or uncertain result stops the batch. Check the site before starting another review. Websites can read or act on inserted answers immediately.
