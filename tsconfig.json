@@ -1,0 +1,12 @@
+{
+  "extends": "./apps/extension/.wxt/tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "jsx": "react-jsx",
+    "types": ["chrome"],
+    "noEmit": true
+  },
+  "include": ["apps/extension/.wxt/wxt.d.ts", "apps/extension/**/*.ts", "apps/extension/**/*.tsx", "packages/**/*.ts", "tests/**/*.ts"]
+}

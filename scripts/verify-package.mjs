@@ -1,0 +1,16 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { unzipSync, strFromU8 } from 'fflate';
+import { verifyManifest } from './manifest.mjs';
+
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+const archive = `apps/extension/.output/latchfill-${version}-chrome.zip`;
+const files = unzipSync(readFileSync(archive));
+const manifest = JSON.parse(strFromU8(files['manifest.json']));
+verifyManifest(manifest);
+assert.equal(manifest.version, version);
+assert.equal(manifest.options_ui?.page ?? manifest.options_page, 'options.html');
+for (const path of ['review.html', 'options.html', manifest.background.service_worker]) {
+  assert.ok(files[path]?.length, 'Missing entry point: ' + path);
+}
+console.log('Verified', archive, manifest.permissions);

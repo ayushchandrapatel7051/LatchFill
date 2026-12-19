@@ -1,0 +1,27 @@
+{
+  "name": "latchfill",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.28.2",
+  "scripts": {
+    "dev": "wxt apps/extension",
+    "check": "wxt prepare apps/extension && tsc --noEmit && tsc -p packages/matcher",
+    "test": "vitest run",
+    "build": "wxt build apps/extension",
+    "verify:package": "wxt zip apps/extension && node scripts/verify-package.mjs"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.1.30",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@wxt-dev/module-react": "^1.1.5",
+    "fflate": "^0.8.2",
+    "typescript": "~5.9.3",
+    "vitest": "^4.0.0",
+    "wxt": "^0.20.15"
+  }
+}
