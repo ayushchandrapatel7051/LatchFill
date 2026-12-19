@@ -2,6 +2,7 @@ import { defineConfig } from 'wxt';
 
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
+  vite: () => ({ build: { modulePreload: { polyfill: false } } }),
   manifest: ({ mode }) => ({
     name: 'LatchFill Development',
     version: '0.1.0',

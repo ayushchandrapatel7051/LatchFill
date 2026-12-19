@@ -14,8 +14,8 @@ type Binding = {
 export type BoundWindow = Window & { latchTargets?: Map<string, Binding> };
 
 // This function runs without module scope in the isolated world.
-function bind(origin: string, token: string, deadline: number) {
-  if (window !== top || location.protocol !== 'https:' || location.origin !== origin ||
+function bind(origin: string, token: string, deadline: number, invokedUrl: string) {
+  if (window !== top || location.href !== invokedUrl || location.protocol !== 'https:' || location.origin !== origin ||
       Date.now() >= deadline || ('prerendering' in document && document.prerendering)) return false;
   const host = window as BoundWindow;
   const targets = host.latchTargets ??= new Map();
@@ -39,11 +39,11 @@ function bind(origin: string, token: string, deadline: number) {
 
 export async function capture(tab: chrome.tabs.Tab, token: string) {
   const origin = secureOrigin(tab.url);
-  if (!origin || tab.incognito || tab.id === undefined || tab.pendingUrl) return;
+  if (!tab.url || !origin || tab.incognito || tab.id === undefined || tab.pendingUrl) return;
   const createdAt = Date.now();
   const results = await chrome.scripting.executeScript({
     target: { tabId: tab.id, frameIds: [0] }, world: 'ISOLATED',
-    func: bind, args: [origin, token, createdAt + offerLife],
+    func: bind, args: [origin, token, createdAt + offerLife, tab.url],
   });
   const [probe] = results;
   if (results.length !== 1 || probe?.frameId !== 0 || probe.result !== true) return;

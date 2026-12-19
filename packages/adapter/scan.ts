@@ -39,7 +39,9 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
         input.matches(':disabled,[readonly],[role],[list],[multiple],[aria-readonly=true],[onchange],[oninput]') ||
         (empty && (input.value !== '' || ('defaultValue' in input && input.defaultValue !== ''))) || !visible(input)) return;
     const rect = input.getBoundingClientRect();
-    if (document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) !== input) return;
+    for (const factor of [0.2, 0.5, 0.8]) {
+      if (document.elementFromPoint(rect.x + rect.width * factor, rect.y + rect.height / 2) !== input) return;
+    }
     const labels = input.labels;
     const labelNode = labels?.[0];
     if (!labelNode || labels.length !== 1 || !visible(labelNode) ||
@@ -52,15 +54,22 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const autocomplete = clean(input.getAttribute('autocomplete') ?? '');
     const aria = clean(input.getAttribute('aria-label') ?? '');
     const form = input.form;
+    const headings = document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]');
+    if (headings.length > 8) return;
     const context = [document.title, form?.id ?? '', form?.name ?? '', form?.getAttribute('aria-label') ?? '',
-      ...Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]'), h => h.textContent ?? '')];
+      ...Array.from(headings, h => h.textContent ?? '')];
     const birth = kind === 'date' && label.toLowerCase() === 'date of birth';
     const safeDateKey = (key: string) => birth && /^(date of birth|dob|birthdate|birth_date)$/i.test(key) ? '' : key;
     const signals = [safeDateKey(label), section, hint, autocomplete, safeDateKey(aria),
       safeDateKey(input.name), safeDateKey(input.id), ...context];
-    if (signals.some(s => s.length > 160) || context.length > 12) return;
+    if (signals.some(s => typeof s !== 'string' || s.length > 160 || /[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(s)) || context.length > 12) return;
     if (signals.some(s => blocked.test(clean(s)) || unsafeForm.test(clean(s))) ||
         form?.querySelector('input[type=password],input[autocomplete^="cc-"]')) return 'protected';
+    if (form) {
+      const buttons = form.querySelectorAll('button, input[type=submit]');
+      if (buttons.length > 30 || Array.from(buttons).some(node => unsafeForm.test(
+          node instanceof HTMLInputElement ? node.value : node.textContent ?? ''))) return 'protected';
+    }
     if (input.closest('fieldset')?.parentElement?.closest('fieldset') ||
         form?.matches('[onchange],[oninput]') || input.closest('[onchange],[oninput]')) return;
     if (!label || (aria && aria !== label)) return;
@@ -94,10 +103,11 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
       ...['pattern', 'minlength', 'min', 'max', 'step', 'value'].map(k => input.getAttribute(k)),
       form?.action, form?.method, options.map(o => [o.label, o.value, o.disabled, o.hidden])]);
     const original = signature();
+    const section = input.closest('fieldset');
     function unchanged(empty: boolean) {
       if (input instanceof HTMLSelectElement && (input.options.length !== options.length ||
           options.some((o, i) => o !== input.options[i]))) return false;
-      return active() && input.form === form && input.labels?.[0] === label &&
+      return active() && input.closest('fieldset') === section && input.form === form && input.labels?.[0] === label &&
         original === signature() && JSON.stringify(describe(input, field.handle, empty)) === JSON.stringify(field);
     }
     let consumed = false;

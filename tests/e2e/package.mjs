@@ -32,6 +32,11 @@ try {
   });
   context.setDefaultTimeout(8000);
   let external = 0;
+  let leaked = false;
+  const markers = ['mira@campus.example', 'mira@home.example'];
+  context.on('console', event => {
+    if (markers.some(value => event.text().includes(value))) leaked = true;
+  });
   await context.route(/^https?:/, route => {
     external++;
     return route.abort();
@@ -67,6 +72,23 @@ try {
     const opened = context.waitForEvent('page');
     await Promise.all([opened, browserSession.send('Extensions.triggerAction', { id: base.hostname, targetId: targetInfo.targetId })]);
     return opened;
+  }
+  if (!practice && process.env.LATCHFILL_MEASURE) {
+    await source.evaluate(() => {
+      document.body.innerHTML = '<form style="display:grid;grid-template-columns: repeat(5,1fr)">' +
+        Array.from({ length: 50 }, (_, n) => '<label style="display:grid">Question ' +
+          n + '<input style="width:90%"></label>').join('') + '</form>';
+    });
+    const samples = [];
+    for (let i = 0; i < 20; i++) {
+      const start = performance.now();
+      const page = await invoke();
+      await page.getByText('50 eligible · 0 protected · 0 skipped').waitFor();
+      samples.push(Math.round(performance.now() - start));
+      await page.close();
+    }
+    console.log('Toolbar to temporary preview in ms', samples.join(','));
+    await source.goto('https://placement.example/first');
   }
   const first = await invoke();
   await first.getByText('https://placement.example', { exact: true }).waitFor();
@@ -128,6 +150,7 @@ try {
     const save = await invoke();
     const passphrase = crypto.randomUUID();
     const marker = crypto.randomUUID() + '@home.example';
+    markers.push(marker, passphrase);
     await save.getByRole('button', { name: 'Quick setup' }).click();
     await save.getByLabel('Personal email', { exact: true }).fill(marker);
     await save.getByRole('button', { name: 'Use once' }).click();
@@ -197,6 +220,16 @@ try {
     await press('Reset vault');
     await press('Cancel reset');
     await options.getByText('Reset cancelled.').waitFor();
+    await press('Lock now');
+    await options.getByText('Session locked.').waitFor();
+    const rotated = await invoke();
+    await rotated.getByRole('button', { name: 'Unlock vault' }).click();
+    await rotated.getByLabel('Passphrase', { exact: true }).fill(next);
+    await rotated.getByRole('button', { name: 'Unlock', exact: true }).click();
+    await rotated.getByText('1 selected', { exact: true }).waitFor();
+    await rotated.close();
+    await options.bringToFront();
+    await press('Manage vault');
     await press('Reset vault');
     await options.getByLabel('Type RESET').fill('RESET');
     await press('Erase local vault');
@@ -449,6 +482,74 @@ try {
     assert.equal(await deceptive.locator('img').count(), 0);
     assert.equal(await deceptive.getByRole('button', { name: /^Fill / }).count(), 0);
     await deceptive.close();
+    await source.evaluate(() => {
+      document.body.innerHTML = '<form><label>Personal email<input type=email></label><button>Sign in</button></form>';
+    });
+    const signIn = await invoke();
+    await signIn.getByText('0 eligible · 1 protected · 0 skipped').waitFor();
+    await signIn.close();
+
+    // Discard a real receipt in the harness only. Never add a production test hook.
+    const lostReceipt = await reset();
+    await lostReceipt.evaluate(() => {
+      const inject = chrome.scripting.executeScript.bind(chrome.scripting);
+      chrome.scripting.executeScript = async request => {
+        const result = await inject(request);
+        if (request.args?.[2]?.op === 'apply') {
+          window.replayed = (await inject(request))[0].result;
+          throw Error('Simulated missing receipt');
+        }
+        return result;
+      };
+    });
+    await fill(lostReceipt);
+    await lostReceipt.getByText(/Unverified write/).waitFor();
+    assert.equal(await lostReceipt.evaluate(() => window.replayed), 'skipped');
+    assert.deepEqual(await values(), ['mira@campus.example', '', '', '', '']);
+    await lostReceipt.close();
+
+    const subset = await reset();
+    await subset.getByLabel('College email').uncheck();
+    await fill(subset);
+    await subset.getByText('2 verified · 0 skipped').waitFor();
+    assert.deepEqual(await values(), ['', 'mira@home.example', '8.68', '', '']);
+    await subset.close();
+    const cancelling = await reset();
+    await cancelling.evaluate(() => {
+      const inject = chrome.scripting.executeScript.bind(chrome.scripting);
+      chrome.scripting.executeScript = async request => {
+        const receipt = await inject(request);
+        if (request.args?.[2]?.op === 'apply') {
+          window.received = true;
+          await new Promise(resolve => { window.resume = resolve; });
+        }
+        return receipt;
+      };
+    });
+    await fill(cancelling);
+    await cancelling.waitForFunction(() => window.received);
+    await cancelling.evaluate(() => {
+      const later = Date.now() + 121000;
+      Date.now = () => later;
+      window.dispatchEvent(new Event('focus'));
+      window.resume();
+    });
+    await cancelling.getByText('Review expired').waitFor();
+    assert.deepEqual(await values(), ['mira@campus.example', '', '', '', '']);
+    await cancelling.close();
+    const sleeping = await reset();
+    const targets = await browserSession.send('Target.getTargets');
+    const background = targets.targetInfos.find(t => t.type === 'service_worker' && t.url === worker.url());
+    assert.ok(background, 'Expected a worker target before shutdown');
+    if (background) {
+      await browserSession.send('Target.closeTarget', { targetId: background.targetId });
+      await sleeping.waitForTimeout(250);
+      const after = await browserSession.send('Target.getTargets');
+      assert.ok(!after.targetInfos.some(t => t.targetId === background.targetId));
+    }
+    await fill(sleeping);
+    await sleeping.getByText('3 verified · 0 skipped').waitFor();
+    await sleeping.close();
     const interrupted = await reset();
     const secondWrite = source.waitForEvent('console', entry => entry.text() === 'second-write');
     await source.evaluate(() => {
@@ -469,6 +570,7 @@ try {
     await interrupted.close();
   }
   assert.equal(external, 0);
+  assert.equal(leaked, false);
   console.log('Packaged pages rendered, review closed, no HTTP(S) requests observed.');
 } finally {
   await context?.close();

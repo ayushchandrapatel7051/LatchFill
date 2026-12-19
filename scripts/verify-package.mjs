@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { unzipSync, strFromU8 } from 'fflate';
-import { verifyManifest } from './manifest.mjs';
+import { verifyAsset, verifyManifest } from './manifest.mjs';
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 const archive = `apps/extension/.output/latchfill-${version}-chrome.zip`;
@@ -13,8 +13,11 @@ assert.equal(manifest.options_ui?.page ?? manifest.options_page, 'options.html')
 for (const path of ['review.html', 'options.html', manifest.background.service_worker]) {
   assert.ok(files[path]?.length, 'Missing entry point: ' + path);
 }
-console.log('Verified', archive, manifest.permissions);
-for (const data of Object.values(files)) {
+const paths = new Set(Object.keys(files));
+for (const [path, data] of Object.entries(files)) {
+  if ((path === "assets/" || path === "chunks/") && data.length === 0) continue;
+  verifyAsset(path, strFromU8(data), paths);
   assert.doesNotMatch(strFromU8(data), /campus\.example|home\.example|placement\.example/,
     'Unexpected practice data in production');
 }
+console.log('Verified', archive, manifest.permissions);

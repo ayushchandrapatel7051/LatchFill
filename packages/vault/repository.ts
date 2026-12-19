@@ -42,8 +42,10 @@ async function transact(signal: AbortSignal, change?: {
         if (value !== undefined && typeof value !== 'string') return abort();
         if (!change) return;
         if (value !== change.expected || signal.aborted) return abort();
-        if (change.next === undefined) objectStore.delete(slot);
-        else objectStore.put(change.next, slot);
+        try {
+          if (change.next === undefined) objectStore.delete(slot);
+          else objectStore.put(change.next, slot);
+        } catch { abort(); }
       };
     });
   } finally { db.close(); }

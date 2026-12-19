@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { verifyManifest } from '../scripts/manifest.mjs';
+import { verifyManifest, verifyAsset } from '../scripts/manifest.mjs';
 
 const manifest = {
   manifest_version: 3,
@@ -27,4 +27,16 @@ it.each([
   { content_security_policy: { extension_pages: "script-src 'self'" } },
 ])('rejects an expanded or incomplete manifest %j', (change) => {
   expect(() => verifyManifest({ ...manifest, ...change })).toThrow();
+});
+
+it.each([
+  ['fixtures/practice.html', ''],
+  ['chunks/review.js.map', ''],
+  ['background.js', 'fetch(url)'],
+  ['chunks/review.js', 'navigator.sendBeacon(url, payload)'],
+  ['review.html', '<script src="https://assets.example/app.js"></script>'],
+  ['options.html', '<script src="/missing.js"></script>'],
+  ['assets/page.css', '@import "https://assets.example/fonts.css"'],
+])('refuses unsafe packaged asset %s', (path, text) => {
+  expect(() => verifyAsset(path, text, new Set())).toThrow();
 });

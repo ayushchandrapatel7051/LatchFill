@@ -14,3 +14,17 @@ export function verifyManifest(manifest) {
     assert.ok(!(key in manifest), 'Unexpected manifest entry: ' + key);
   }
 }
+
+export function verifyAsset(path, text, paths) {
+  assert.match(path, /^(manifest\.json|(?:options|review)\.html|background\.js|chunks\/[\w-]+\.js|assets\/[\w-]+\.css)$/);
+  if (path.endsWith('.html')) {
+    for (const [, link] of text.matchAll(/\b(?:src|href)=["']([^"']*)["']/gi)) {
+      assert.ok(link.startsWith('/') && paths.has(link.slice(1)), 'Missing or external page asset');
+    }
+  }
+  if (path.endsWith('.css')) assert.doesNotMatch(text, /@import|url\s*\(/i);
+  if (path.endsWith('.js')) {
+    assert.doesNotMatch(text, /\b(?:fetch|sendBeacon|WebSocket|EventSource|XMLHttpRequest|eval)\s*\(/);
+    assert.doesNotMatch(text, /\bimport\s*\(\s*['"`]?https?:/);
+  }
+}

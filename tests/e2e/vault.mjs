@@ -51,6 +51,10 @@ try {
       return request;
     };
     const interrupted = await Promise.allSettled([commit(next.envelope, third.envelope, signal)]);
+    IDBObjectStore.prototype.put = function () {
+      throw new DOMException('Simulated storage quota', 'QuotaExceededError');
+    };
+    const quota = await Promise.allSettled([commit(next.envelope, third.envelope, signal)]);
     IDBObjectStore.prototype.put = originalPut;
     const persisted = await readVault(signal);
     const wrong = async (input, attempt = phrase) => {
@@ -60,6 +64,7 @@ try {
     const tampered = { ...first.envelope };
     tampered.ciphertext = (tampered.ciphertext.startsWith('A') ? 'B' : 'A') + tampered.ciphertext.slice(1);
     return {
+      quota: quota[0].status === 'rejected',
       interrupted: interrupted[0].status === "rejected",
       conflict: writes.filter(r => r.status === "fulfilled").length === 1,
       aborted: refused.every(r => r.status === "rejected"),
