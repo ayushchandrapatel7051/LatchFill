@@ -6,7 +6,9 @@ import { unzipSync } from 'fflate';
 import { chromium } from 'playwright-core';
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
-const files = unzipSync(await readFile(`apps/extension/.output/latchfill-${version}-chrome.zip`));
+const practice = process.argv.includes("--fixture");
+const directory = practice ? ".fixture-output" : ".output";
+const files = unzipSync(await readFile(`apps/extension/${directory}/latchfill-${version}-chrome.zip`));
 const extension = await mkdtemp(join(tmpdir(), 'latchfill-'));
 let context;
 try {
@@ -70,6 +72,16 @@ try {
   await first.getByText('https://placement.example', { exact: true }).waitFor();
   await first.getByText("4 eligible · 1 protected · 0 skipped").waitFor();
   assert.equal(first.url(), new URL('review.html', base).href);
+  if (practice) {
+    await first.getByText('3 selected').waitFor();
+    await first.getByText('8.68', { exact: true }).waitFor();
+    await first.getByLabel('Personal email').uncheck();
+    await first.getByText('2 selected').waitFor();
+    assert.equal(await first.getByLabel('Aggregate').isDisabled(), true);
+  } else {
+    await first.getByText('0 selected').waitFor();
+  }
+  assert.deepEqual(await source.locator('input').evaluateAll(nodes => nodes.map(n => n.value)), Array(5).fill(''));
   const busy = await invoke();
   await busy.getByText('Another review is open').waitFor();
   await busy.close();

@@ -37,3 +37,7 @@ CHROMIUM_PATH=/usr/bin/brave-browser pnpm test:e2e
 ```
 
 The test unpacks a fresh ZIP into a temporary directory, starts a disposable browser profile, checks worker registration and opens both pages directly. It invokes the action via the Chromium debugging protocol on an intercepted HTTPS fixture, checks exclusive review ownership and replaces the document on the same origin. External HTTP(S) requests intercepted during the test are blocked and counted. A physical toolbar click and full network audit remain separate checks.
+
+## F01 practice build
+
+The browser suite also builds a separate ZIP under `apps/extension/.fixture-output`. Only this test build supplies fictional answers, restricted to the intercepted `https://placement.example` origin. The production build starts with an empty temporary profile. Previewing answers and changing checkboxes leave the page untouched.

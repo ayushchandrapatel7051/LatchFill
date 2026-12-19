@@ -18,3 +18,27 @@ button {
   cursor: pointer;
 }
 button:focus-visible { outline: 3px solid #1741a0; outline-offset: 4px; }
+.review { margin: 2rem auto; max-width: 43rem; overflow-wrap: anywhere; }
+header { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: space-between; }
+.destination { font: 600 1.1rem monospace; }
+ul { list-style: none; padding: 0; border-top: 1px solid #c6dad7; }
+li {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: baseline;
+  gap: .35rem .75rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid #c6dad7;
+}
+label { display: flex; align-items: center; gap: .6rem; font-weight: 600; }
+input { margin: 0; width: 1.25rem; height: 1.25rem; flex: none; accent-color: #096556; }
+.state { color: #345657; font-size: .95rem; text-transform: capitalize; }
+.answer, small { grid-column: 1 / -1; padding-left: 1.85rem; }
+small { color: #345657; }
+aside { border-left: .25rem solid #c7881a; background: #fff4d9; padding: .8rem 1rem; }
+button + button { margin-left: .75rem; }
+button:disabled { background: #536b6e; cursor: default; }
+@media (max-width: 26rem) {
+  li { grid-template-columns: 1fr; }
+  .state { padding-left: 1.85rem; }
+}

@@ -8,7 +8,7 @@ export default defineConfig({
     permissions: ['activeTab', 'scripting', 'storage'],
     incognito: 'not_allowed',
     action: { default_title: 'Review this form' },
-    ...(mode === 'production' && {
+    ...(mode !== 'development' && {
       content_security_policy: {
         extension_pages: "script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'",
       },

@@ -1,3 +1,4 @@
+import { Review } from '../../components/Review';
 import { scanDocument } from '../../../../packages/adapter/scan';
 import { createRoot } from 'react-dom/client';
 import { connected } from '../../../../packages/adapter/target';
@@ -46,13 +47,6 @@ void navigator.locks.request('latchfill-session', { ifAvailable: true }, async l
     window.addEventListener('pagehide', stop);
     window.addEventListener('focus', check);
     document.addEventListener('visibilitychange', check);
-    root.render(<main>
-      <strong>LatchFill</strong>
-      <h1>Review destination</h1>
-      <p dir="ltr">{target.origin}</p>
-      <p>{scan.fields.length} eligible · {scan.protectedCount} protected · {scan.skipped} skipped</p>
-      {scan.truncated && <p>Only part of this page was scanned.</p>}
-      <button type="button" onClick={() => { stop(); window.close(); }}>Cancel</button>
-    </main>);
+    root.render(<Review origin={target.origin} scan={scan} cancel={() => { stop(); window.close(); }} />);
   });
 }).catch(() => unavailable());

@@ -14,3 +14,7 @@ for (const path of ['review.html', 'options.html', manifest.background.service_w
   assert.ok(files[path]?.length, 'Missing entry point: ' + path);
 }
 console.log('Verified', archive, manifest.permissions);
+for (const data of Object.values(files)) {
+  assert.doesNotMatch(strFromU8(data), /campus\.example|home\.example|placement\.example/,
+    'Unexpected practice data in production');
+}

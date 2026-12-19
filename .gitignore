@@ -8,3 +8,4 @@ node_modules/
 .wxt/
 coverage/
 *.tsbuildinfo
+.fixture-output/
