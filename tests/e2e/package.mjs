@@ -125,6 +125,53 @@ try {
       await indexedDB.databases(), localStorage.length, sessionStorage.length,
     ]), [{}, {}, [], 0, 0]);
     await fresh.close();
+    const save = await invoke();
+    const passphrase = crypto.randomUUID();
+    const marker = crypto.randomUUID() + '@home.example';
+    await save.getByRole('button', { name: 'Quick setup' }).click();
+    await save.getByLabel('Personal email', { exact: true }).fill(marker);
+    await save.getByRole('button', { name: 'Use once' }).click();
+    await save.getByRole('button', { name: 'Save in vault' }).click();
+    await save.getByLabel('Passphrase', { exact: true }).fill(passphrase);
+    await save.getByLabel('Confirm passphrase').fill(passphrase);
+    await save.getByRole('button', { name: 'Create vault' }).click();
+    await save.getByText(/Saved profile/).waitFor();
+    const hidden = await save.evaluate(async ([marker, phrase]) => {
+      const raw = await new Promise(resolve => {
+        const request = indexedDB.open('latchfill');
+        request.onsuccess = () => {
+          const db = request.result;
+          const get = db.transaction('encrypted').objectStore('encrypted').get('current');
+          get.onsuccess = () => resolve(get.result);
+          db.close();
+        };
+      });
+      const surfaces = JSON.stringify([raw, location.href, await chrome.storage.session.get(null),
+        await chrome.storage.local.get(null), localStorage, sessionStorage]);
+      return !!raw && !surfaces.includes(marker) && !surfaces.includes(phrase);
+    }, [marker, passphrase]);
+    assert.ok(hidden);
+    await Promise.all([save.waitForEvent('close'),
+      save.getByRole('button', { name: 'Lock now' }).click().catch(e => { if (!save.isClosed()) throw e; })]);
+    const reopen = await invoke();
+    await reopen.getByRole('button', { name: 'Unlock vault' }).click();
+    const enter = async value => {
+      await reopen.getByLabel('Passphrase', { exact: true }).fill(value);
+      await reopen.getByRole('button', { name: 'Unlock', exact: true }).click();
+    };
+    await enter(crypto.randomUUID());
+    await reopen.getByText(/Could not open/).waitFor();
+    await enter(passphrase);
+    await reopen.getByText('1 selected', { exact: true }).waitFor();
+    assert.ok(await reopen.evaluate(m => document.body.innerText.includes(m), marker));
+    await reopen.evaluate(() => {
+      const future = Date.now() + 121000;
+      Date.now = () => future;
+      window.dispatchEvent(new Event('focus'));
+    });
+    await reopen.getByText('Review expired').waitFor();
+    assert.ok(await reopen.evaluate(m => !document.body.innerText.includes(m), marker));
+    await reopen.close();
   }
   await source.evaluate(() => {
     document.querySelector('#college').value = 'occupied';

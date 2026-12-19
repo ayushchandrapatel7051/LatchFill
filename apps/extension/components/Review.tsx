@@ -1,3 +1,4 @@
+import { VaultAccess } from './VaultAccess';
 import { Setup } from './Setup';
 import type { Profile } from '../../../packages/contracts';
 import { execute } from '../../../packages/adapter/execute';
@@ -21,14 +22,27 @@ export function Review(props: Props) {
   const [profile, setProfile] = useState<Profile>(sample ? practice :
     { id: 'empty', title: 'Empty temporary profile', results: [] });
   const [editing, edit] = useState(false);
+  const [access, showAccess] = useState(false);
+  const [saved, setSaved] = useState(false);
+  if (access) return <main>
+    <strong>LatchFill</strong>
+    <p dir="ltr">{origin}</p>
+    <VaultAccess signal={props.signal} draft={profile.id === 'empty' ? undefined : profile}
+      accept={current => { setProfile(current); setSaved(true); showAccess(false); }}
+      cancel={() => showAccess(false)} />
+    <button type="button" onClick={props.cancel}>Lock now</button>
+  </main>;
   if (editing) return <Setup origin={origin} cancel={() => edit(false)}
     useOnce={draft => { setProfile(draft); edit(false); }} />;
-  return <Plan key={profile.id} {...props} profile={profile} setup={() => edit(true)} />;
+  return <Plan key={profile.id} {...props} profile={profile} saved={saved}
+    access={sample ? undefined : () => showAccess(true)} setup={() => edit(true)} />;
 }
 
-function Plan({ target, run, signal, scan, cancel, profile, setup }: Props & {
+function Plan({ target, run, signal, scan, cancel, profile, setup, saved, access }: Props & {
   profile: Profile;
   setup: () => void;
+  saved: boolean;
+  access: (() => void) | undefined;
 }) {
   const { origin } = target;
   const rows = scan.fields.map(field => ({ ...decide(field, profile), label: field.label }));
@@ -90,6 +104,10 @@ function Plan({ target, run, signal, scan, cancel, profile, setup }: Props & {
     <h1>Review answers</h1>
     <p className="destination" dir="ltr">{origin}</p>
     {profile.id === 'empty' && <button type="button" onClick={setup}>Quick setup</button>}
+    {!status && !saved && access && <button type="button" onClick={access}>
+      {profile.id === 'empty' ? 'Unlock vault' : 'Save in vault'}
+    </button>}
+    {saved && <p>Saved profile · Locking clears the preview.</p>}
     <p>{scan.fields.length} eligible · {scan.protectedCount} protected · {scan.skipped} skipped</p>
     {scan.truncated && <p>Only part of this page was scanned.</p>}
     {scan.protectedCount > 0 && <p>Protected fields such as verification codes stay blank.</p>}
@@ -114,6 +132,6 @@ function Plan({ target, run, signal, scan, cancel, profile, setup }: Props & {
       <p>Closing this review ends undo. Undo cannot recall answers already read by the site.</p>
       <button type="button" onClick={undo}>Undo unchanged fields</button>
     </>}
-    <button type="button" onClick={cancel}>{status ? 'Close review' : 'Cancel'}</button>
+    <button type="button" onClick={cancel}>{saved ? 'Lock now' : status ? 'Close review' : 'Cancel'}</button>
   </main>;
 }

@@ -3,7 +3,7 @@ import { Review } from '../../components/Review';
 import { scanDocument } from '../../../../packages/adapter/scan';
 import { createRoot } from 'react-dom/client';
 import { connected } from '../../../../packages/adapter/target';
-import { tokenPattern } from '../../../../packages/contracts/target';
+import { tokenPattern, validTarget } from '../../../../packages/contracts/target';
 import { exchange } from '../../lib/offers';
 import '../style.css';
 
@@ -41,7 +41,19 @@ void navigator.locks.request('latchfill-session', { ifAvailable: true }, async l
       unavailable('Review expired');
       finish();
     };
-    const check = () => void connected(target, token).then(ok => { if (!ok) stop(); }, stop);
+    const check = () => {
+      if (!validTarget(target, Date.now())) return stop();
+      void connected(target, token).then(ok => { if (!ok) stop(); }, stop);
+    };
+    const guard = (event: Event) => {
+      if (validTarget(target, Date.now())) return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      stop();
+    };
+    for (const type of ['click', 'keydown', 'submit', 'input']) {
+      window.addEventListener(type, guard, { capture: true, signal: owner.signal });
+    }
     const removed = (id: number) => { if (id === target.tabId) stop(); };
     const updated = (id: number, change: { status?: string | undefined, url?: string | undefined }) => {
       if (id === target.tabId && (change.status === 'loading' || change.url)) stop();

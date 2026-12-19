@@ -2,7 +2,7 @@
 
 A desktop Chrome extension for reviewing saved answers before filling forms.
 
-Use the toolbar on an HTTPS page to review its origin. The request expires after two minutes and is tied to one top document. The review reports eligible native inputs, protected fields and skips. Use **Quick setup** to enter fictional details for one review. Closing or refreshing the tab discards the profile. The current matcher uses full name, phone and specific email labels. Other sections and custom details are drafts only. No vault is connected yet.
+Use the toolbar on an HTTPS page to review its origin. The request expires after two minutes and is tied to one top document. The review reports eligible native inputs, protected fields and skips. Use **Quick setup** to enter fictional details for one review. Closing or refreshing the tab discards the profile. The current matcher uses full name, phone and specific email labels. Other sections and custom details are drafts only. Choose **Save in vault** separately to persist a test profile. Use **Unlock vault** in a new review and **Lock now** to end the session.
 
 ## Build and load
 
@@ -49,3 +49,5 @@ In the F01 build, **Fill selected** sends one approved answer at a time to the c
 ## Vault prototype
 
 Use fictional data only. The local codec validates the current profile fields and a compact, versioned JSON envelope. Run the browser suite to test the codec against browser Web Crypto. The prototype has not received independent security review.
+
+The vault stores one encrypted record in IndexedDB. Each update checks the previously read encrypted record inside the write transaction. The review holds the exclusive session lock. This prototype uses the shorter two-minute target deadline for the whole session. Only synthetic data has been tested.

@@ -25,7 +25,7 @@ export function Setup({ origin, useOnce, cancel }: {
     <strong>LatchFill</strong>
     <h1>Quick setup</h1>
     <p dir="ltr">{origin}</p>
-    <aside>Use fictional details for testing. Nothing is saved. This review closes after two minutes.</aside>
+    <aside>Use fictional details for testing. Nothing is saved. This review expires two minutes after the toolbar click.</aside>
     <form autoComplete="off" onSubmit={event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);

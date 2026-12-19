@@ -7,7 +7,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 try {
   const page = await browser.newPage();
   const files = new Map();
-  for (const path of ['vault/codec', 'vault/schema', 'profiles/setup']) {
+  for (const path of ['vault/codec', 'vault/schema', 'vault/repository', 'profiles/setup']) {
     const source = await readFile('packages/' + path + '.ts', 'utf8');
     files.set('/' + path, ts.transpileModule(source, {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
@@ -30,6 +30,29 @@ try {
     const raw = JSON.stringify(first.envelope);
     const next = await revise(first, data);
     const again = await unlock(raw, phrase);
+    const { readVault, commit } = await import('/vault/repository');
+    const { signal } = new AbortController();
+    await commit(undefined, first.envelope, signal);
+    const writes = await Promise.allSettled([
+      commit(first.envelope, next.envelope, signal),
+      commit(first.envelope, next.envelope, signal),
+    ]);
+    const third = await revise(next, data);
+    const aborted = new AbortController();
+    aborted.abort();
+    const refused = await Promise.allSettled([
+      commit(next.envelope, third.envelope, aborted.signal),
+      commit(undefined, third.envelope, signal),
+    ]);
+    const originalPut = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      const request = originalPut.apply(this, args);
+      this.transaction.abort();
+      return request;
+    };
+    const interrupted = await Promise.allSettled([commit(next.envelope, third.envelope, signal)]);
+    IDBObjectStore.prototype.put = originalPut;
+    const persisted = await readVault(signal);
     const wrong = async (input, attempt = phrase) => {
       try { await unlock(input, attempt); } catch (e) { return e.message === 'Unable to open vault'; }
       return false;
@@ -37,6 +60,10 @@ try {
     const tampered = { ...first.envelope };
     tampered.ciphertext = (tampered.ciphertext.startsWith('A') ? 'B' : 'A') + tampered.ciphertext.slice(1);
     return {
+      interrupted: interrupted[0].status === "rejected",
+      conflict: writes.filter(r => r.status === "fulfilled").length === 1,
+      aborted: refused.every(r => r.status === "rejected"),
+      intact: persisted === JSON.stringify(next.envelope) && (await unlock(persisted, phrase)).data.profiles[0].title === title,
       roundTrip: JSON.stringify(again.data) === JSON.stringify(data),
       privateKey: !again.key.extractable,
       hidden: !raw.includes(phrase) && !raw.includes(title),
