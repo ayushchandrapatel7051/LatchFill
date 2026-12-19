@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="form-action 'none'; connect-src 'none'">
+    <title>Side label practice</title>
+    <style>
+      body { font: 16px sans-serif; margin: 16px; }
+      .columns { display: flex; gap: 32px; }
+      .column { display: flex; flex-direction: column; gap: 8px; }
+      .row { display: flex; gap: 8px; align-items: center; }
+      .row > div:first-child { width: 140px; }
+    </style>
+  </head>
+  <body>
+    <h1>Side label practice</h1>
+    <!-- Labels are plain text cells beside each input. The right column holds
+         a site passphrase, so the form mixes contact and credential fields.
+         The first input is named "name" on purpose: it shadows form.name. -->
+    <form>
+      <div class="columns">
+        <div class="column" id="contact">
+          <div class="row"><div>Full name</div><div><input id="name" name="name"></div></div>
+          <div class="row"><div>Personal email</div><div><input type="email" id="email"></div></div>
+          <div class="row" id="third"><div>City</div><div><input id="city"></div></div>
+        </div>
+        <div class="column">
+          <div class="row"><div>Site login</div><div><input id="login"></div></div>
+          <div class="row"><div>Site passphrase</div><div><input type="password" id="secret"></div></div>
+          <div class="row"><div>Repeat</div><div><input type="password" id="repeat"></div></div>
+        </div>
+      </div>
+    </form>
+  </body>
+</html>

@@ -93,7 +93,9 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
       .filter(h => form?.contains(h) || (!h.closest('form') &&
         !!(h.compareDocumentPosition(form ?? input) & Node.DOCUMENT_POSITION_FOLLOWING)));
     if (headings.length > 8) return;
-    const context = [document.title, form?.id ?? '', form?.name ?? '', form?.getAttribute('aria-label') ?? '',
+    // Read attributes, not properties: a control named "name" or "id" replaces
+    // form.name and form.id with an element.
+    const context = [document.title, form?.getAttribute('id') ?? '', form?.getAttribute('name') ?? '', form?.getAttribute('aria-label') ?? '',
       ...Array.from(headings, h => h.textContent ?? '')];
     const birth = kind === 'date' && label.toLowerCase() === 'date of birth';
     const safeDateKey = (key: string) => birth && /^(date of birth|dob|birthdate|birth_date)$/i.test(key) ? '' : key;
@@ -140,7 +142,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const options = input instanceof HTMLSelectElement ? Array.from(input.options) : [];
     const signature = () => JSON.stringify([input.id, input.name, input.required, input.inputMode,
       ...['pattern', 'minlength', 'min', 'max', 'step', 'value'].map(k => input.getAttribute(k)),
-      form?.action, form?.method, options.map(o => [o.label, o.value, o.disabled, o.hidden])]);
+      form?.getAttribute('action'), form?.getAttribute('method'), options.map(o => [o.label, o.value, o.disabled, o.hidden])]);
     const original = signature();
     const section = input.closest('fieldset');
     function unchanged(empty: boolean) {

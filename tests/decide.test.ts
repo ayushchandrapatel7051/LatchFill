@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { practice } from '../fixtures/profile';
-import { decide } from '../packages/matcher';
+import { decide, initiallySelected } from '../packages/matcher';
+import type { Profile } from '../packages/contracts';
 
 const base = { handle: 'field', kind: 'text', autocomplete: '', section: 'Student details',
   hint: '', maxLength: -1 } as const;
@@ -32,4 +33,57 @@ it('never borrows from another profile or substitutes personal email', () => {
   });
   expect(row.state).toBe('missing');
   expect(row.value).toBeUndefined();
+});
+
+it('asks to confirm an answer found through an adjacent label', () => {
+  const ready = decide({ ...base, label: 'College email' }, practice);
+  const adjacent = decide({ ...base, label: 'College email', adjacent: true }, practice);
+  expect(ready.state).toBe('ready');
+  expect(adjacent).toMatchObject({ state: 'review', value: practice.collegeEmail });
+  expect(adjacent.reason).toMatch(/Confirm the adjacent label\.$/);
+  expect(initiallySelected(adjacent)).toBe(false);
+  for (const label of ['Aggregate', 'One time password', 'CGPA through semester 3']) {
+    const row = decide({ ...base, label, adjacent: true }, practice);
+    expect(row.state).toBe(decide({ ...base, label }, practice).state);
+    expect(row.value).toBeUndefined();
+  }
+});
+
+const contact: Profile = {
+  id: 'contact', title: 'Contact', phone: '+1 555 0100', results: [],
+  modules: { Address: 'Springfield' },
+  details: { givenName: 'Ada', familyName: 'Lane', middleInitial: 'Q', homePhone: '555 0101',
+    workPhone: '555 0102', street: '1 Example Road', street2: 'Unit 2', state: 'Example State',
+    country: 'Exampleland', postalCode: '00000' },
+};
+const general = { ...base, section: '' };
+
+it.each([
+  ['First name', 'ready', 'Ada'],
+  ['Last name', 'ready', 'Lane'],
+  ['Middle initial', 'ready', 'Q'],
+  ['Home phone', 'ready', '555 0101'],
+  ['Work telephone', 'ready', '555 0102'],
+  ['Cell phone', 'review', '+1 555 0100'],
+  ['City', 'review', 'Springfield'],
+  ['Address line 1', 'review', '1 Example Road'],
+  ['Address line 2', 'review', 'Unit 2'],
+  ['State / Province', 'review', 'Example State'],
+  ['Country', 'review', 'Exampleland'],
+  ['Zip', 'review', '00000'],
+  ['Postal code', 'review', '00000'],
+] as const)('suggests %s from a general section', (label, state, value) => {
+  expect(decide({ ...general, label }, contact)).toMatchObject({ state, value });
+});
+
+it('keeps name, phone and address answers out of other sections and profiles', () => {
+  for (const section of ['Student details', 'Work details', 'Guardian', 'Billing address']) {
+    for (const label of ['First name', 'Home phone', 'Address line 1']) {
+      expect(decide({ ...base, section, label }, contact).value).toBeUndefined();
+    }
+  }
+  expect(decide({ ...general, label: 'First name' }, practice).state).toBe('missing');
+  expect(decide({ ...general, label: 'Home phone', kind: 'email' }, contact).value).toBeUndefined();
+  expect(decide({ ...general, label: 'City' }, { ...contact,
+    details: { ...contact.details, permanentCity: 'Elsewhere' } }).value).toBeUndefined();
 });

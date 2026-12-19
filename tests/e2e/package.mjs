@@ -304,6 +304,35 @@ try {
     await restored.getByText('1 selected', { exact: true }).waitFor();
     assert.ok(await restored.evaluate(m => document.body.innerText.includes(m), marker));
     await restored.close();
+    // Edit a saved detail in settings, lock, then reopen the review and fill.
+    const updated = crypto.randomUUID() + '@home.example';
+    markers.push(updated);
+    await options.bringToFront();
+    await press('View or edit profiles');
+    await options.getByLabel('Passphrase', { exact: true }).fill(passphrase);
+    await press('Unlock');
+    const saved = options.getByRole('group', { name: 'Personal', exact: true });
+    await saved.getByText(marker).waitFor();
+    await saved.getByRole('button', { name: 'Edit' }).click();
+    await options.getByLabel('Personal email', { exact: true }).fill(updated);
+    await press('Save profile');
+    await saved.getByText(updated).waitFor();
+    assert.equal(await saved.getByText(marker).count(), 0);
+    await press('Lock now');
+    await options.getByText('Session locked.').waitFor();
+    await source.goto('https://placement.example/second');
+    const edited = await invoke();
+    await edited.getByLabel('Passphrase', { exact: true }).fill(passphrase);
+    await edited.getByRole('button', { name: 'Unlock', exact: true }).click();
+    await edited.getByText('1 selected', { exact: true }).waitFor();
+    assert.ok(await edited.evaluate(([now, old]) => document.body.innerText.includes(now) &&
+      !document.body.innerText.includes(old), [updated, marker]));
+    await edited.getByRole('button', { name: 'Fill 1 selected' }).click();
+    await edited.getByText('1 verified · 0 skipped').waitFor();
+    assert.equal(await source.locator('#personal').inputValue(), updated);
+    await edited.getByRole('button', { name: 'Undo unchanged fields' }).click();
+    await edited.getByText('1 restored · 0 left unchanged').waitFor();
+    await edited.close();
     await source.evaluate(() => {
       document.body.innerHTML = '<form><fieldset><legend>Club membership</legend>' +
         '<label>Member reference<input id="member"></label></fieldset></form>';
@@ -524,6 +553,57 @@ try {
     const signIn = await invoke();
     await signIn.getByText('0 eligible · 1 protected · 0 skipped').waitFor();
     await signIn.close();
+
+    // Labels sit in a plain text cell beside each input, and a separate column
+    // holds a passphrase. Contact fields may be suggested but start unchecked.
+    const sidelabels = await readFile('fixtures/sidelabels.html', 'utf8');
+    await source.route('https://placement.example/sidelabels', route =>
+      route.fulfill({ contentType: 'text/html', body: sidelabels }));
+    const side = async (change = () => {}) => {
+      await source.goto('https://placement.example/sidelabels');
+      await source.evaluate(change);
+      return invoke();
+    };
+    const beside = await side();
+    await beside.getByText('3 eligible · 3 protected · 0 skipped').waitFor();
+    await beside.getByText('0 selected', { exact: true }).waitFor();
+    assert.equal(await beside.locator('small', { hasText: 'Confirm the adjacent label.' }).count(), 2);
+    assert.equal(await beside.getByLabel('City', { exact: true }).isDisabled(), true);
+    await beside.getByLabel('Full name', { exact: true }).check();
+    await beside.getByLabel('Personal email', { exact: true }).check();
+    await beside.getByText('2 selected', { exact: true }).waitFor();
+    await fill(beside);
+    await beside.getByText('2 verified · 0 skipped').waitFor();
+    assert.deepEqual(await values(), ['Practice Applicant', 'mira@home.example', '', '', '', '']);
+    await beside.close();
+    const refusals = [
+      // A button, an action URL, sensitive text or a credential in the same
+      // column keeps every field in the form protected.
+      [() => document.querySelector('form').insertAdjacentHTML('beforeend',
+        '<button type="button">Next</button>'), '0 eligible · 6 protected · 0 skipped'],
+      [() => document.querySelector('form').setAttribute('action', '/next'), '0 eligible · 6 protected · 0 skipped'],
+      [() => { document.querySelector('#third > div').textContent = 'User name'; },
+        '0 eligible · 6 protected · 0 skipped'],
+      [() => document.querySelector('#contact').append(document.querySelector('#repeat').closest('.row')),
+        '0 eligible · 6 protected · 0 skipped'],
+      // A label after its input is ambiguous, so only that field is skipped.
+      [() => { const row = document.querySelector('#third'); row.append(row.firstElementChild); },
+        '2 eligible · 3 protected · 1 skipped'],
+    ];
+    for (const [change, counts] of refusals) {
+      const page = await side(change);
+      await page.getByText(counts).waitFor();
+      assert.equal(await page.getByRole('button', { name: /^Fill / }).count(), 0);
+      await page.close();
+    }
+    const table = await side(() => {
+      document.body.innerHTML = '<form><table><tr><td>Personal email</td>' +
+        '<td><input type="email"></td></tr></table></form>';
+    });
+    await table.getByText('1 eligible · 0 protected · 0 skipped').waitFor();
+    await table.getByText('0 selected', { exact: true }).waitFor();
+    await table.close();
+    assert.deepEqual(await values(), ['']);
 
     // Discard a real receipt in the harness only. Never add a production test hook.
     const lostReceipt = await reset();
