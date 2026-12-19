@@ -5,7 +5,7 @@
 ## Tested build
 
 - Extension 0.1.0 at `a8b1eb7696e5f80bc7f5962080cb412c94e8516a`. Later pilot materials and verification notes are outside the extension.
-- Production ZIP SHA-256 `7aabd64cbf0bcedbf69d957335d13a4ae476379c8311d181c2c649f246bdfa08`. This identifies one build. ZIP timestamps can change the digest on rebuild.
+- Rechecked production ZIP in `apps/extension/.output/verified/` with SHA-256 `ee9b2b777e27d2128f18f8b033fa08dcc09869798982255af73ec18823fb3a47`. This identifies one build. ZIP timestamps can change the digest on rebuild.
 - Lockfile SHA-256 `5bad6f125714d8fd855089eea3ba6102529b071a8d7de9c82223a55640b87c13`.
 - Ubuntu 26.04.1 x86-64, Node 22.23.4, pnpm 10.28.2, WXT 0.20.27, React and React DOM 19.3.1, Scheduler 0.28.0. Playwright Core 1.61.0 drove headless Brave 159.1.101.63.
 - Checks run with `pnpm check`, `pnpm test`, `pnpm build`, `pnpm verify:package`, `pnpm test:corpus` and `CHROMIUM_PATH=/usr/bin/brave-browser pnpm test:e2e`. The suite runs both production and isolated practice builds. The action was triggered by Chromium's debugging protocol. No manual toolbar claim is made.
