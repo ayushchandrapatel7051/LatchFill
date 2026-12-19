@@ -20,6 +20,28 @@ export function Review({ target, run, signal, scan, cancel }: {
   const [masked, mask] = useState(false);
   const consumed = useRef(false);
   const [status, report] = useState('');
+  const written = useRef<string[]>([]);
+  const [canUndo, allowUndo] = useState(false);
+  async function undo() {
+    const handles = written.current.splice(0).reverse();
+    if (!handles.length || signal.aborted) return;
+    allowUndo(false);
+    report('Restoring unchanged fields…');
+    const deadline = Math.min(Date.now() + 30_000, target.expiresAt);
+    let restored = 0;
+    let skipped = 0;
+    for (const handle of handles) {
+      if (signal.aborted) return;
+      const outcome = await execute(target, run, { op: 'undo', handle, deadline });
+      if (outcome === 'restored') restored++;
+      else if (outcome === 'skipped') skipped++;
+      else {
+        report(restored + ' restored. Undo stopped. Check the form for remaining answers.');
+        return;
+      }
+    }
+    report(restored + ' restored · ' + skipped + ' left unchanged');
+  }
   async function approve() {
     if (consumed.current || signal.aborted || !selected.length || selected.length > 50) return;
     consumed.current = true;
@@ -32,7 +54,10 @@ export function Review({ target, run, signal, scan, cancel }: {
     for (const { handle, value } of batch) {
       if (signal.aborted || !value) return;
       const outcome = await execute(target, run, { op: 'apply', handle, value, deadline });
-      if (outcome === 'verified') verified++;
+      if (outcome === 'verified') {
+        verified++;
+        written.current.push(handle);
+      }
       else if (outcome === 'skipped') skipped++;
       else {
         warning = outcome === 'expired' ? ' Review expired. Start again.' :
@@ -40,6 +65,7 @@ export function Review({ target, run, signal, scan, cancel }: {
         break;
       }
     }
+    allowUndo(verified > 0);
     report(verified + ' verified · ' + skipped + ' skipped' +
       (skipped ? ' because the field changed or rejected the format.' : '') + warning);
   }
@@ -67,6 +93,10 @@ export function Review({ target, run, signal, scan, cancel }: {
     {!status && selected.length > 0 && <button type="button" onClick={approve}>
       Fill {selected.length} selected
     </button>}
+    {canUndo && <>
+      <p>Closing this review ends undo. Undo cannot recall answers already read by the site.</p>
+      <button type="button" onClick={undo}>Undo unchanged fields</button>
+    </>}
     <button type="button" onClick={cancel}>{status ? 'Close review' : 'Cancel'}</button>
   </main>;
 }

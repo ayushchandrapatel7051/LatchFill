@@ -27,7 +27,8 @@ export async function execute(target: Target, run: string, command: Operation): 
     ]);
     const [result] = results;
     if (results.length === 1 && result?.documentId === target.documentId && result.frameId === 0 &&
-        (result.result === 'verified' || result.result === 'skipped' || result.result === 'expired')) {
+        (result.result === (command.op === 'apply' ? 'verified' : 'restored') ||
+          result.result === 'skipped' || result.result === 'expired')) {
       return result.result;
     }
   } catch {

@@ -1,7 +1,9 @@
 import { offerLife, secureOrigin, validTarget, type Target } from '../contracts/target';
 
-export type Operation = { op: 'apply'; handle: string; value: string; deadline: number };
-export type Outcome = 'verified' | 'skipped' | 'uncertain' | 'expired';
+export type Operation =
+  | { op: 'undo'; handle: string; deadline: number }
+  | { op: 'apply'; handle: string; value: string; deadline: number };
+export type Outcome = 'restored' | 'verified' | 'skipped' | 'uncertain' | 'expired';
 type Binding = {
   active: () => boolean;
   clear: () => void;

@@ -126,7 +126,26 @@ try {
     assert.deepEqual(await values(), ['mira@campus.example', 'mira@home.example', '8.68', '', '']);
     assert.equal(await source.evaluate(() => window.submitted), 0);
     assert.equal(await approved.getByRole('button', { name: /^Fill / }).count(), 0);
+    await source.locator('#personal').fill('edited@home.example');
+    await approved.getByRole('button', { name: 'Undo unchanged fields' }).click();
+    await approved.getByText('2 restored · 1 left unchanged').waitFor();
+    assert.deepEqual(await values(), ['', 'edited@home.example', '', '', '']);
+    assert.equal(await source.evaluate(() => window.submitted), 0);
     await approved.close();
+
+    const retyped = await reset();
+    await fill(retyped);
+    await retyped.getByText('3 verified · 0 skipped').waitFor();
+    await source.locator('#college').fill('');
+    await source.locator('#college').fill('mira@campus.example');
+    await source.evaluate(() => {
+      const input = document.querySelector('#four');
+      input.replaceWith(input.cloneNode());
+    });
+    await retyped.getByRole('button', { name: 'Undo unchanged fields' }).click();
+    await retyped.getByText('1 restored · 2 left unchanged').waitFor();
+    assert.deepEqual(await values(), ['mira@campus.example', '', '8.68', '', '']);
+    await retyped.close();
 
     const changed = await reset();
     await changed.getByLabel('Personal email').uncheck();

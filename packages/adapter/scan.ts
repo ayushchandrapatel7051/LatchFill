@@ -1,6 +1,6 @@
 import { validScan, type Field, type Snapshot } from '../contracts/scan';
 import { validTarget, type Target } from '../contracts/target';
-import type { BoundWindow, Outcome } from './target';
+import type { BoundWindow, Outcome, Operation } from './target';
 
 // Keep helpers inside the injected function. No page event or shared DOM channel.
 function inspect(origin: string, run: string): Snapshot | null {
@@ -59,6 +59,7 @@ function inspect(origin: string, run: string): Snapshot | null {
     return field;
   }
 
+  const signal = binding.signal;
   function track(input: HTMLInputElement, field: Field) {
     const form = input.form;
     const label = input.labels?.[0];
@@ -70,7 +71,29 @@ function inspect(origin: string, run: string): Snapshot | null {
         original === signature() && JSON.stringify(describe(input, field.handle, empty)) === JSON.stringify(field);
     }
     let consumed = false;
-    return async (value: string, deadline: number): Promise<Outcome> => {
+    let verified: string | undefined;
+    let dirty = false;
+    const markDirty = () => { dirty = true; };
+    const edit = new Event('input', { bubbles: true });
+    const change = new Event('change', { bubbles: true });
+    const observe = (event: Event) => {
+      if (event !== edit && event !== change) markDirty();
+    };
+    return async (command: Operation): Promise<Outcome> => {
+      const { deadline } = command;
+      if (command.op === 'undo') {
+        const expected = verified;
+        verified = undefined;
+        if (!expected || dirty || input.value !== expected || !unchanged(false)) return 'skipped';
+        if (!active() || Date.now() >= deadline) return 'expired';
+        input.value = '';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        if (!unchanged(false) || input.value !== '') return 'uncertain';
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        await new Promise(resolve => setTimeout(resolve, 120));
+        return unchanged(true) ? 'restored' : 'uncertain';
+      }
+      const { value } = command;
       if (consumed) return 'skipped';
       consumed = true;
       if (!unchanged(true) || (field.maxLength >= 0 && value.length > field.maxLength) ||
@@ -79,12 +102,17 @@ function inspect(origin: string, run: string): Snapshot | null {
       probe.value = value;
       if (probe.value !== value || !probe.validity.valid || !input.willValidate) return 'skipped';
       if (!active() || Date.now() >= deadline) return 'expired';
+      for (const type of ['beforeinput', 'input', 'change']) {
+        input.addEventListener(type, observe, { signal, capture: true });
+      }
+      form?.addEventListener('reset', markDirty, { signal, capture: true });
       input.value = value;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(edit);
       if (!unchanged(false) || input.value !== value) return 'uncertain';
-      input.dispatchEvent(new Event('change', { bubbles: true }));
+      input.dispatchEvent(change);
       await new Promise(resolve => setTimeout(resolve, 120));
       if (!unchanged(false) || input.value !== value || !input.validity.valid) return 'uncertain';
+      verified = value;
       return 'verified';
     };
   }
@@ -109,12 +137,15 @@ function inspect(origin: string, run: string): Snapshot | null {
   }
   if (!active() || new TextEncoder().encode(JSON.stringify(scan)).length > 262144) return null;
   binding.execute = async command => {
-    if (!active() || !command || command.op !== 'apply' || Object.keys(command).length !== 4 ||
+    if (!active() || !command || typeof command.handle !== 'string' ||
         !Number.isSafeInteger(command.deadline) || command.deadline <= Date.now() ||
-        command.deadline > Date.now() + 30_000 || typeof command.value !== 'string' ||
-        !command.value || command.value.length > 1024 || typeof command.handle !== 'string') return 'expired';
-    const write = records.get(command.handle);
-    return write ? write(command.value, command.deadline) : 'skipped';
+        command.deadline > Date.now() + 30_000) return 'expired';
+    if (command.op === 'apply') {
+      if (Object.keys(command).length !== 4 || typeof command.value !== 'string' ||
+          !command.value || command.value.length > 1024) return 'expired';
+    } else if (command.op !== 'undo' || Object.keys(command).length !== 3) return 'expired';
+    const operate = records.get(command.handle);
+    return operate ? operate(command) : 'skipped';
   };
   return scan;
 }
