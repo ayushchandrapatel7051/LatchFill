@@ -117,6 +117,7 @@ export function Recovery({ signal, close }: { signal: AbortSignal; close: () => 
           return 'Local vault erased.';
         });
       }}>
+        <button type="submit" disabled hidden>Reset requires explicit confirmation</button>
         <label>Type RESET<input autoComplete="off" name="typed" required pattern="RESET" /></label>
         <button type="submit">Erase local vault</button>
         <button type="button" onClick={() => { confirm(undefined); show('Reset cancelled.'); }}>Cancel reset</button>

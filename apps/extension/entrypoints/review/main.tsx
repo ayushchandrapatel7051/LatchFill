@@ -1,3 +1,4 @@
+import { Heading } from '../../components/Heading';
 import { release } from '../../../../packages/adapter/execute';
 import { Review } from '../../components/Review';
 import { scanDocument } from '../../../../packages/adapter/scan';
@@ -11,10 +12,11 @@ const token = location.hash.slice(1);
 history.replaceState(null, '', location.pathname);
 const root = createRoot(document.getElementById('root')!);
 
-function unavailable(title = 'No form connected') {
+function unavailable(title = 'No form connected', progress = '') {
   root.render(<main>
     <strong>LatchFill</strong>
-    <h1>{title}</h1>
+    <Heading>{title}</Heading>
+    {progress && <p role="alert">{progress} No further writes will be sent. Undo has ended.</p>}
     <p>Open a supported HTTPS page and click the toolbar button again.</p>
     <button type="button" onClick={() => window.close()}>Close review</button>
   </main>);
@@ -27,6 +29,7 @@ void navigator.locks.request('latchfill-session', { ifAvailable: true }, async l
   if (!await connected(target, token)) return unavailable('Page changed');
   const scan = await scanDocument(target, token);
   await new Promise<void>(finish => {
+    let progress = '';
     const owner = new AbortController();
     const stop = () => {
       if (owner.signal.aborted) return;
@@ -38,7 +41,7 @@ void navigator.locks.request('latchfill-session', { ifAvailable: true }, async l
       window.removeEventListener('pagehide', stop);
       window.removeEventListener('focus', check);
       document.removeEventListener('visibilitychange', check);
-      unavailable('Review expired');
+      unavailable('Review expired', progress);
       finish();
     };
     const check = () => {
@@ -64,6 +67,6 @@ void navigator.locks.request('latchfill-session', { ifAvailable: true }, async l
     window.addEventListener('pagehide', stop);
     window.addEventListener('focus', check);
     document.addEventListener('visibilitychange', check);
-    root.render(<Review target={target} run={token} signal={owner.signal} scan={scan} cancel={() => { stop(); window.close(); }} />);
+    root.render(<Review progress={message => { progress = message; }} target={target} run={token} signal={owner.signal} scan={scan} cancel={() => { stop(); window.close(); }} />);
   });
 }).catch(() => unavailable());

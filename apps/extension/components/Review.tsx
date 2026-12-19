@@ -1,3 +1,4 @@
+import { Heading } from './Heading';
 import { Answer } from './Answer';
 import { manualAllowed, remembered } from '../../../packages/matcher/manual';
 import { revise } from '../../../packages/vault/codec';
@@ -16,6 +17,7 @@ import type { Snapshot } from '../../../packages/contracts/fields';
 import { decide, initiallySelected } from '../../../packages/matcher';
 
 type Props = {
+  progress: (message: string) => void;
   target: Target;
   run: string;
   signal: AbortSignal;
@@ -70,7 +72,7 @@ export function Review(props: Props) {
     access={sample ? undefined : () => showAccess(true)} setup={() => edit(true)} />;
 }
 
-function Plan({ target, run, signal, scan, cancel, profile, setup, saved, access, manage, persist }: Props & {
+function Plan({ progress, target, run, signal, scan, cancel, profile, setup, saved, access, manage, persist }: Props & {
   profile: Profile;
   setup: () => void;
   persist: ((draft: Profile) => Promise<void>) | undefined;
@@ -93,18 +95,23 @@ function Plan({ target, run, signal, scan, cancel, profile, setup, saved, access
     return { ...result, label: field.label, field };
   });
   const [selected, select] = useState(() => rows.filter(initiallySelected).slice(0, 50).map(r => r.handle));
+  const [shown, reveal] = useState<string[]>([]);
   const [masked, mask] = useState(false);
   const consumed = useRef(false);
   const [status, report] = useState('');
   const written = useRef<string[]>([]);
   const [canUndo, allowUndo] = useState(false);
+  function doneEditing() {
+    edit('');
+    requestAnimationFrame(() => document.getElementById('choose-' + editing)?.focus());
+  }
   const current = rows.find(row => row.handle === editing);
   if (!status && current && manualAllowed(current.field)) {
     return <Answer field={current.field} profile={profile} origin={origin} persist={persist}
-      close={() => edit('')} stage={(value, reason) => {
+      close={doneEditing} stage={(value, reason) => {
         setOverrides({ ...overrides, [editing]: { value, reason } });
         select(selected.filter(handle => handle !== editing));
-        edit('');
+        doneEditing();
       }} />;
   }
   async function undo() {
@@ -138,6 +145,7 @@ function Plan({ target, run, signal, scan, cancel, profile, setup, saved, access
     report('Filling approved answers…');
     for (const { handle, value, optionId } of batch) {
       if (signal.aborted || !value) return;
+      progress(verified + ' verified. A write may still be in progress.');
       const outcome = await execute(target, run, { op: 'apply', handle, value: optionId ?? value, deadline });
       if (outcome === 'verified') {
         verified++;
@@ -150,13 +158,14 @@ function Plan({ target, run, signal, scan, cancel, profile, setup, saved, access
         break;
       }
     }
+    progress(verified + ' verified.' + warning);
     allowUndo(verified > 0);
     report(verified + ' verified · ' + skipped + ' skipped' +
       (skipped ? ' because the field changed or rejected the format.' : '') + warning);
   }
   return <main className="review">
     <header><strong>LatchFill</strong><span>{profile.title}</span></header>
-    <h1>Review answers</h1>
+    <Heading>Review answers</Heading>
     <p className="destination" dir="ltr">{origin}</p>
     {!status && profile.id === 'empty' && <button type="button" onClick={setup}>Quick setup</button>}
     {!status && !saved && access && <button type="button" onClick={access}>
@@ -167,7 +176,7 @@ function Plan({ target, run, signal, scan, cancel, profile, setup, saved, access
     <p>{scan.fields.length} eligible · {scan.protectedCount} protected · {scan.skipped} skipped</p>
     {scan.truncated && <p>Only part of this page was scanned.</p>}
     {scan.protectedCount > 0 && <p>Protected fields such as verification codes stay blank.</p>}
-    <label><input type="checkbox" checked={masked} onChange={e => mask(e.target.checked)} /> Hide answers</label>
+    <label><input type="checkbox" checked={masked} onChange={e => { reveal([]); mask(e.target.checked); }} /> Hide answers</label>
     <ul>{rows.map(row => <li key={row.handle}>
       <label>
         <input type="checkbox" checked={selected.includes(row.handle)}
@@ -176,10 +185,15 @@ function Plan({ target, run, signal, scan, cancel, profile, setup, saved, access
         <bdi>{row.label}</bdi>
       </label>
       <span className="state">{row.state}</span>
-      {row.value && <div className="answer">{masked ? '••••••' : row.value}</div>}
+      {row.value && <div className="answer">{masked && !shown.includes(row.handle) ? '••••••' : row.value}
+        {masked && <button type="button" aria-label={'Reveal ' + row.label}
+          aria-pressed={shown.includes(row.handle)} onClick={() =>
+            reveal(shown.includes(row.handle) ? shown.filter(id => id !== row.handle) : [...shown, row.handle])}>
+          {shown.includes(row.handle) ? 'Hide' : 'Reveal'}
+        </button>}</div>}
       <small>{row.reason}</small>
       {!status && manualAllowed(row.field) && (row.state !== 'skip' || overrides[row.handle]) &&
-        <button type="button" onClick={() => edit(row.handle)}>Choose answer</button>}
+        <button type="button" id={'choose-' + row.handle} onClick={() => edit(row.handle)}>Choose answer</button>}
     </li>)}</ul>
     <p role="status">{status || selected.length + ' selected'}</p>
     <aside>The site can read inserted answers immediately, before you submit.</aside>
@@ -190,6 +204,9 @@ function Plan({ target, run, signal, scan, cancel, profile, setup, saved, access
       <p>Closing this review ends undo. Undo cannot recall answers already read by the site.</p>
       <button type="button" onClick={undo}>Undo unchanged fields</button>
     </>}
+    {status && <button type="button" onClick={() => {
+      void chrome.tabs.update(target.tabId, { active: true }).catch(() => report('Form unavailable.'));
+    }}>Return to form</button>}
     <button type="button" onClick={cancel}>{saved ? 'Lock now' : status ? 'Close review' : 'Cancel'}</button>
   </main>;
 }

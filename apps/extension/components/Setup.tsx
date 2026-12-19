@@ -1,3 +1,4 @@
+import { Heading } from './Heading';
 import { details, detailKeys, validDetail, validResults } from '../../../packages/profiles/details';
 import { useState } from 'react';
 import type { CustomFact, ModuleKey, Profile } from '../../../packages/contracts';
@@ -30,9 +31,11 @@ export function Setup({ origin, useOnce, cancel, initial, saving, busy }: {
   function change(id: string, patch: Partial<CustomFact>) {
     edit(custom.map(item => item.id === id ? { ...item, ...patch } : item));
   }
-  return <main className="review">
+  return <main className="review" onKeyDown={e => {
+    if (e.key === 'Escape' && !busy) cancel();
+  }}>
     <strong>LatchFill</strong>
-    <h1>{saving ? 'Profile details' : 'Quick setup'}</h1>
+    <Heading>{saving ? 'Profile details' : 'Quick setup'}</Heading>
     <p dir="ltr">{origin}</p>
     <aside>Use fictional details for testing. Only explicit saves persist. This review expires two minutes after the toolbar click.</aside>
     <form autoComplete="off" onSubmit={event => {

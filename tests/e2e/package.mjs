@@ -152,7 +152,7 @@ try {
     }, [marker, passphrase]);
     assert.ok(hidden);
     await Promise.all([save.waitForEvent('close'),
-      save.getByRole('button', { name: 'Lock now' }).click().catch(e => { if (!save.isClosed()) throw e; })]);
+      save.getByRole('button', { name: 'Lock now' }).press('Enter').catch(e => { if (!save.isClosed()) throw e; })]);
     const reopen = await invoke();
     await reopen.getByRole('button', { name: 'Unlock vault' }).click();
     const enter = async value => {
@@ -383,6 +383,27 @@ try {
     await lost.getByText(/Unverified write/).waitFor();
     assert.deepEqual(await values(), Array(5).fill(''));
     await lost.close();
+    const keyboard = await reset();
+    await keyboard.setViewportSize({ width: 640, height: 800 });
+    await keyboard.evaluate(() => { document.documentElement.style.zoom = '2'; });
+    assert.equal(await keyboard.evaluate(() =>
+      document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    await keyboard.keyboard.press('Tab');
+    await keyboard.keyboard.press('Space');
+    assert.equal(await keyboard.getByLabel('Hide answers').isChecked(), true);
+    assert.equal(await keyboard.getByText('8.68', { exact: true }).count(), 0);
+    const reveal = keyboard.getByRole('button', { name: 'Reveal CGPA through semester 4' });
+    await reveal.press('Enter');
+    await keyboard.getByText('8.68').waitFor();
+    await keyboard.getByRole('button', { name: 'Fill 3 selected' }).press('Enter');
+    await keyboard.getByText('3 verified · 0 skipped').waitFor();
+    await keyboard.getByRole('button', { name: 'Undo unchanged fields' }).press('Enter');
+    await keyboard.getByText('3 restored · 0 left unchanged').waitFor();
+    await keyboard.close();
+    const cancel = await reset();
+    await Promise.all([cancel.waitForEvent('close'),
+      cancel.getByRole('button', { name: 'Cancel' }).press('Enter').catch(e => { if (!cancel.isClosed()) throw e; })]);
+    assert.deepEqual(await values(), Array(5).fill(''));
     const controls = await readFile('fixtures/controls.html', 'utf8');
     await source.route('https://placement.example/controls', route =>
       route.fulfill({ contentType: 'text/html', body: controls }));

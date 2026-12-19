@@ -1,3 +1,4 @@
+import { Heading } from './Heading';
 import { useRef, useState } from 'react';
 import { revise, type Unlocked } from '../../../packages/vault/codec';
 import { commit } from '../../../packages/vault/repository';
@@ -42,7 +43,7 @@ export function Profiles({ vault, origin, signal, update, choose, close }: {
         profiles.map(item => item.id === profile.id ? profile : item)))} /> :
       <main className="review">
         <strong>LatchFill</strong>
-        <h1>Choose a profile</h1>
+        <Heading>Choose a profile</Heading>
         <p dir="ltr">{origin}</p>
         <p>Choosing a profile starts a fresh scan. Previous selections are discarded.</p>
         {profiles.map(profile => <fieldset disabled={busy} key={profile.id}>

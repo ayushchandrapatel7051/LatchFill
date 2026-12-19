@@ -61,3 +61,5 @@ On supported low-risk text questions, **Choose answer** offers a one-time value 
 Education supports Class 10 and 12 percentages and individual semester records for one program. The matcher leaves grade conversions, mismatched scales and unknown semesters blank. The F02–F05 unit fixtures also exercise address scope, professional details and volunteer registration.
 
 Native dates and skills text areas require individual selection. The graduation-year selector requires an empty placeholder and a unique compatible enabled option. Option replacement invalidates the reviewed control. F06–F09 browser checks cover changed controls, unsafe fields, native controls and explicit learning.
+
+Keyboard users can toggle checkboxes with Space, dismiss an answer draft with Escape and activate buttons with Enter. **Hide answers** masks the review and permits individual reveals. The browser checks exercise narrow layout with CSS zoom. Manual Chrome zoom and assistive technology checks remain pending.

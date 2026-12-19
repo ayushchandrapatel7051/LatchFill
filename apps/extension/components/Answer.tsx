@@ -1,3 +1,4 @@
+import { Heading } from './Heading';
 import { useRef, useState } from 'react';
 import type { Profile } from '../../../packages/contracts';
 import type { Field } from '../../../packages/contracts/fields';
@@ -45,10 +46,12 @@ export function Answer({ field, profile, origin, stage, persist, close }: {
       warn('Could not save. Check for a duplicate label or a changed vault.');
     } finally { pending.current = false; setBusy(false); }
   }
-  return <main className="review">
+  return <main className="review" onKeyDown={e => {
+    if (e.key === 'Escape' && !busy) close();
+  }}>
     <strong>{profile.title}</strong>
     <p dir="ltr">{origin}</p>
-    <h1><bdi>{field.label}</bdi></h1>
+    <Heading><bdi>{field.label}</bdi></Heading>
     <p>Review your answer before filling. Nothing is sent to the site here.</p>
     <fieldset disabled={busy}>
       <legend>Answer source</legend>

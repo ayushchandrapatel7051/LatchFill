@@ -55,3 +55,16 @@ input:not([type=checkbox]) {
   font: inherit;
   padding: .4rem;
 }
+:is(input, select, summary, button):focus-visible { outline: 3px solid #1741a0; outline-offset: 4px; }
+h1:focus { outline: none; }
+button, select, input { max-width: 100%; box-sizing: border-box; }
+button { overflow-wrap: anywhere; }
+select { font: inherit; min-width: 0; padding: .35rem; }
+.answer button { margin: 0 0 0 .5rem; padding: .3rem .6rem; font-size: .95rem; }
+@media (max-width: 34rem) {
+  main, .review { margin-block: 0; padding: 1rem; }
+  button + button { margin-left: 0; }
+  button { display: block; }
+  label { flex-wrap: wrap; }
+  fieldset { min-inline-size: 0; padding: .75rem; }
+}
