@@ -8,6 +8,7 @@ const header = { format: 1, id: crypto.randomUUID(), revision: 1, kdf: 'PBKDF2-S
 
 it('requires compact, unique, bounded envelope fields before derivation', () => {
   const raw = JSON.stringify(header);
+  expect(() => parseEnvelope("x".repeat(4 * 1024 * 1024 + 1))).toThrow();
   expect(parseEnvelope(raw)).toEqual(header);
   expect(() => parseEnvelope('{"format":1,' + raw.slice(1))).toThrow();
   for (const patch of [{ format: 2 }, { iterations: 1 }, { revision: -1 }, { extra: true },

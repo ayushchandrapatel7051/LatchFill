@@ -51,3 +51,5 @@ In the F01 build, **Fill selected** sends one approved answer at a time to the c
 Use fictional data only. The local codec validates the current profile fields and a compact, versioned JSON envelope. Run the browser suite to test the codec against browser Web Crypto. The prototype has not received independent security review.
 
 The vault stores one encrypted record in IndexedDB. Each update checks the previously read encrypted record inside the write transaction. The review holds the exclusive session lock. This prototype uses the shorter two-minute target deadline for the whole session. Only synthetic data has been tested.
+
+In extension options choose **Manage vault** to download the encrypted record, verify a compact backup up to 4 MiB, restore into empty storage or change a passphrase. Keep the original passphrase for older backups. Reset requires typing `RESET` and leaves external copies untouched. Lock the management session before invoking a form review. It locks automatically after five minutes idle or fifteen minutes total.

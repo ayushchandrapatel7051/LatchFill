@@ -14,7 +14,7 @@ function connect() {
 
 async function transact(signal: AbortSignal, change?: {
   expected: string | undefined;
-  next: string;
+  next: string | undefined;
 }) {
   signal.throwIfAborted();
   const db = await connect();
@@ -42,7 +42,8 @@ async function transact(signal: AbortSignal, change?: {
         if (value !== undefined && typeof value !== 'string') return abort();
         if (!change) return;
         if (value !== change.expected || signal.aborted) return abort();
-        objectStore.put(change.next, slot);
+        if (change.next === undefined) objectStore.delete(slot);
+        else objectStore.put(change.next, slot);
       };
     });
   } finally { db.close(); }
@@ -58,4 +59,9 @@ export async function commit(expected: Envelope | undefined, next: Envelope, sig
   if (expected && (checked.id !== expected.id || checked.revision !== expected.revision + 1)) throw Error();
   // Compare the whole previous encrypted record, including identity and revision.
   await transact(signal, { expected: expected && JSON.stringify(expected), next: raw });
+}
+
+export async function reset(expected: string, confirmation: string, signal: AbortSignal) {
+  if (confirmation !== 'RESET' || typeof expected !== 'string') throw Error();
+  await transact(signal, { expected, next: undefined });
 }

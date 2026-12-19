@@ -120,3 +120,9 @@ export function revise(current: Unlocked, draft: Vault) {
   const { salt, id, revision } = current.envelope;
   return seal(draft, current.key, salt, id, revision + 1);
 }
+
+export async function rotate(raw: string, current: string, replacement: string) {
+  const { data, envelope } = await unlock(raw, current);
+  const salt = base64(crypto.getRandomValues(new Uint8Array(16)));
+  return seal(data, await derive(replacement, salt), salt, envelope.id, envelope.revision + 1);
+}

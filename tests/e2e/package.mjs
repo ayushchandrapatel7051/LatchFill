@@ -172,6 +172,67 @@ try {
     await reopen.getByText('Review expired').waitFor();
     assert.ok(await reopen.evaluate(m => !document.body.innerText.includes(m), marker));
     await reopen.close();
+    await options.bringToFront();
+    const press = (name) => options.getByRole('button', { name, exact: true }).click();
+    await press('Manage vault');
+    const [download] = await Promise.all([options.waitForEvent('download'), press('Download backup')]);
+    const file = await readFile(await download.path());
+    assert.ok(!file.includes(marker) && !file.includes(passphrase));
+    const backup = async (buffer, phrase) => {
+      await options.getByLabel('Backup file').setInputFiles({ name: 'test.json', mimeType: 'application/json', buffer });
+      await options.getByLabel('Backup passphrase').fill(phrase);
+      await press('Verify backup');
+    };
+    const next = crypto.randomUUID();
+    await options.getByLabel('Current passphrase').fill(passphrase);
+    await options.getByLabel('New passphrase', { exact: true }).fill(next);
+    await options.getByLabel('Confirm new passphrase').fill(next);
+    await press('Change passphrase');
+    await options.getByText(/Passphrase changed/).waitFor();
+    await backup(file, next);
+    await options.getByText(/Could not complete/).waitFor();
+    await backup(file, passphrase);
+    await options.getByText(/Restore requires an empty vault/).waitFor();
+    assert.equal(await options.getByRole('button', { name: 'Restore verified backup' }).count(), 0);
+    await press('Reset vault');
+    await press('Cancel reset');
+    await options.getByText('Reset cancelled.').waitFor();
+    await press('Reset vault');
+    await options.getByLabel('Type RESET').fill('RESET');
+    await press('Erase local vault');
+    await options.getByText('Local vault erased.').waitFor();
+    await backup(Buffer.from('{"format":1,"format":2}'), passphrase);
+    await options.getByText(/Could not complete/).waitFor();
+    await backup(file, passphrase);
+    await press('Restore verified backup');
+    await options.getByText(/Backup restored/).waitFor();
+    await press('Lock now');
+    await options.getByText('Session locked.').waitFor();
+    const restored = await invoke();
+    await restored.getByRole('button', { name: 'Unlock vault' }).click();
+    await restored.getByLabel('Passphrase', { exact: true }).fill(passphrase);
+    await restored.getByRole('button', { name: 'Unlock', exact: true }).click();
+    await restored.getByText('1 selected', { exact: true }).waitFor();
+    assert.ok(await restored.evaluate(m => document.body.innerText.includes(m), marker));
+    await restored.close();
+    const clean = await chromium.launchPersistentContext('', {
+      executablePath: process.env.CHROMIUM_PATH, channel: 'chromium',
+      args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension,
+        '--host-resolver-rules=MAP * ~NOTFOUND'],
+    });
+    try {
+      clean.setDefaultTimeout(8000);
+      const manager = await clean.newPage();
+      await manager.goto(new URL('options.html', base).href);
+      await manager.getByRole('button', { name: 'Manage vault' }).click();
+      await manager.getByLabel('Backup file').setInputFiles({
+        name: 'test.json', mimeType: 'application/json', buffer: file,
+      });
+      await manager.getByLabel('Backup passphrase').fill(passphrase);
+      await manager.getByRole('button', { name: 'Verify backup' }).click();
+      await manager.getByRole('button', { name: 'Restore verified backup' }).click();
+      await manager.getByText(/Backup restored/).waitFor();
+    } finally { await clean.close(); }
   }
   await source.evaluate(() => {
     document.querySelector('#college').value = 'occupied';
