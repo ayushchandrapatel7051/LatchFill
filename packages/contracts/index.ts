@@ -10,6 +10,7 @@ export type Profile = {
   id: string;
   title: string;
   fullName?: string;
+  details?: Partial<Record<DetailKey, string>>;
   phone?: string;
   custom?: readonly CustomFact[];
   bindings?: readonly Binding[];
@@ -30,3 +31,6 @@ export type Binding = {
   customId: string;
   created: string;
 };
+
+export type DetailKey = 'school10' | 'school12' | 'usn' | 'gradYear' | 'branch' | 'workEmail'
+  | 'workTitle' | 'experienceMonths' | 'permanentCity' | 'mailingCity' | 'orcid';

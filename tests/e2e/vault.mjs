@@ -7,7 +7,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 try {
   const page = await browser.newPage();
   const files = new Map();
-  for (const path of ['contracts/target', 'vault/codec', 'vault/schema', 'vault/repository', 'profiles/setup']) {
+  for (const path of ['contracts/target', 'vault/codec', 'vault/schema', 'vault/repository', 'profiles/setup', 'profiles/details']) {
     const source = await readFile('packages/' + path + '.ts', 'utf8');
     files.set('/' + path, ts.transpileModule(source, {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },

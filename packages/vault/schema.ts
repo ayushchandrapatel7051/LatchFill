@@ -1,3 +1,4 @@
+import { detailKeys, validDetail, validResults } from '../profiles/details';
 import { secureOrigin } from '../contracts/target';
 import type { Profile } from '../contracts';
 import { modules, safeLabel } from '../profiles/setup';
@@ -20,7 +21,7 @@ function text(value: unknown, max: number): value is string {
 
 function profile(value: unknown): value is Profile {
   if (!record(value, ['id', 'title', 'fullName', 'phone', 'collegeEmail', 'personalEmail', 'results',
-    'custom', 'modules', 'bindings']) || !uuid(value.id) || !text(value.title, 60) || !value.title.trim()) return false;
+    'custom', 'modules', 'bindings', 'details']) || !uuid(value.id) || !text(value.title, 60) || !value.title.trim()) return false;
   if ('fullName' in value && !text(value.fullName, 160)) return false;
   if ('phone' in value && !text(value.phone, 32)) return false;
   for (const key of ['personalEmail', 'collegeEmail']) {
@@ -57,17 +58,12 @@ function profile(value: unknown): value is Profile {
     }
   }
   if (!Array.isArray(value.results) || value.results.length > 100) return false;
-  const seen = new Set<string>();
-  for (const r of value.results) {
-    if (!record(r, ['semester', 'metric', 'scale', 'value']) || typeof r.semester !== 'number' ||
-        !Number.isInteger(r.semester) || r.semester < 1 || r.semester > 99 ||
-        (r.metric !== 'CGPA' && r.metric !== 'SGPA') || (r.scale !== 4 && r.scale !== 10) ||
-        !text(r.value, 12) || !/^\d{1,2}(\.\d+)?$/.test(r.value) || Number(r.value) > r.scale) return false;
-    const key = [r.metric, r.semester, r.scale].join('/');
-    if (seen.has(key)) return false;
-    seen.add(key);
+  if ('details' in value) {
+    const d = value.details;
+    if (!record(d, detailKeys) || detailKeys.some(k => k in d && (!text(d[k], 256) || !validDetail(k, d[k])))) return false;
   }
-  return true;
+  return value.results.every(r => record(r, ['semester', 'metric', 'scale', 'value']) &&
+    text(r.value, 12)) && validResults(value.results);
 }
 
 export function validate(value: unknown): asserts value is Vault {

@@ -57,3 +57,5 @@ In extension options choose **Manage vault** to download the encrypted record, v
 After unlock, choose **Switch or manage profiles** before approving a batch. Changing profiles discards selections and scans the original document again. A completed batch must be closed before starting another review. Deleting a profile changes only the local encrypted vault.
 
 On supported low-risk text questions, **Choose answer** offers a one-time value or skip. With an unlocked profile, **Save and use** saves a named custom detail. **Remember this field on this form** is a separate opt-in for complete, distinguishable single forms. Remembered suggestions start unchecked. Revoke them under **Switch or manage profiles**. Protected fields have no override.
+
+Education supports Class 10 and 12 percentages and individual semester records for one program. The matcher leaves grade conversions, mismatched scales and unknown semesters blank. The F02–F05 unit fixtures also exercise address scope, professional details and volunteer registration.

@@ -5,7 +5,7 @@ import type { Field } from '../contracts/fields';
 // manual on the site and cannot become a route around the scanner.
 export function manualAllowed(field: Field) {
   if (field.kind !== 'text' || field.hint || !['', 'on', 'off'].includes(field.autocomplete)) return false;
-  if (!/^(|club membership|contact|personal|applicant|student|volunteer|preferences)( details| information)?$/i.test(field.section)) return false;
+  if (!/^(|club membership|contact|personal|applicant|student|volunteer registration|volunteer|preferences)( details| information)?$/i.test(field.section)) return false;
   return /^(preferred city|current city|member reference|club code|preferred editor|portfolio|project title|department|skills|full name|applicant name)$/i.test(field.label);
 }
 

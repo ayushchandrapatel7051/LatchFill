@@ -1,3 +1,4 @@
+import { details, detailKeys, validDetail, validResults } from '../../../packages/profiles/details';
 import { useState } from 'react';
 import type { CustomFact, ModuleKey, Profile } from '../../../packages/contracts';
 import { modules, roleList, safeLabel, sections, type Role } from '../../../packages/profiles/setup';
@@ -18,6 +19,11 @@ export function Setup({ origin, useOnce, cancel, initial, saving, busy }: {
   const [extra, add] = useState<ModuleKey[]>(Object.keys(initial?.modules ?? {}) as ModuleKey[]);
   const [answers, update] = useState<Partial<Record<ModuleKey, string>>>(initial?.modules ?? {});
   const [custom, edit] = useState<CustomFact[]>([...initial?.custom ?? []]);
+  const [facts, detail] = useState(initial?.details ?? {});
+  const [results, grade] = useState([...initial?.results ?? []]);
+  function changeResult(index: number, patch: Partial<Profile['results'][number]>) {
+    grade(results.map((r, i) => i === index ? { ...r, ...patch } : r));
+  }
   const [error, warn] = useState('');
   const suggested = sections(roles, extra);
   const keys = Object.keys(modules) as ModuleKey[];
@@ -39,10 +45,14 @@ export function Setup({ origin, useOnce, cancel, initial, saving, busy }: {
         warn('Use distinct, non-sensitive labels and fill each custom answer or remove it.');
         return;
       }
+      if (!validResults(results) || detailKeys.some(key => !validDetail(key, facts[key] ?? ''))) {
+        warn('Check years, percentages, contact formats and unique semester results against their scales.');
+        return;
+      }
       useOnce({
         ...initial, id: initial?.id ?? crypto.randomUUID(), title: get('title') || 'Personal', fullName: get('fullName'),
         phone: get('phone'), personalEmail: get('personalEmail'), collegeEmail: get('collegeEmail'),
-        results: initial?.results ?? [], custom, modules: answers,
+        results, details: facts, custom, modules: answers,
         bindings: (initial?.bindings ?? []).filter(b => custom.some(c => c.id === b.customId)),
       });
     }}>
@@ -72,6 +82,30 @@ export function Setup({ origin, useOnce, cancel, initial, saving, busy }: {
         <summary>{key}</summary>
         <label>{modules[key]}<input maxLength={256} value={answers[key] ?? ''}
           onChange={event => update({ ...answers, [key]: event.target.value })} /></label>
+        {detailKeys.filter(k => details[k][0] === key).map(k => <label key={k}>
+          {details[k][1]}<input maxLength={256} value={facts[k] ?? ''}
+            onChange={e => detail({ ...facts, [k]: e.target.value })} />
+        </label>)}
+        {key === 'Education' && <>
+          <p>Enter results for one program. Preserve the original scale.</p>
+          {results.map((result, i) => <fieldset key={i}>
+            <legend>Result {i + 1}</legend>
+            <label>Semester<input type="number" min={1} max={99} value={result.semester || ''}
+              onChange={e => changeResult(i, { semester: Number(e.target.value) })} /></label>
+            <label>Metric<select value={result.metric} onChange={e =>
+              changeResult(i, { metric: e.target.value === 'CGPA' ? 'CGPA' : 'SGPA' })}>
+              <option>CGPA</option><option>SGPA</option>
+            </select></label>
+            <label>Scale<select value={result.scale} onChange={e => changeResult(i, { scale: Number(e.target.value) })}>
+              <option>10</option><option>4</option>
+            </select></label>
+            <label>Grade<input inputMode="decimal" value={result.value} maxLength={12}
+              onChange={e => changeResult(i, { value: e.target.value })} /></label>
+            <button type="button" onClick={() => grade(results.filter((_, n) => n !== i))}>Remove result</button>
+          </fieldset>)}
+          <button type="button" disabled={results.length >= 100} onClick={() =>
+            grade([...results, { semester: 0, metric: 'CGPA', value: '', scale: 10 }])}>Add result</button>
+        </>}
       </details>)}
       <fieldset>
         <legend>Custom details</legend>
