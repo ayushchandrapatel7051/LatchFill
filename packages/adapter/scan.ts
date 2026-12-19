@@ -10,7 +10,7 @@ function inspect(origin: string, run: string): Snapshot | null {
     binding?.active() === true;
   if (!binding || binding.execute || !active()) return null;
 
-  const blocked = /password|passcode|otp|one.?time|verification|authenticat|security|captcha|credit|debit|card|cvv|cvc|cc-|payment|bank|account|routing|iban|swift|tax|government|national.?id|social.?security|ssn|aadha|passport|licen[cs]e|medical|health|disabil|insurance|diagnos|consent|terms|agree|legal|eligib|citizenship|visa|authoriz|declar|signature|gender|religion|caste|birth|\b(pin|pan|tin|dob)\b/i;
+  const blocked = /password|passcode|otp|two.?factor|2fa|mfa|identity|beneficiary|emergency|guardian|parent|spouse|relative|reference.?contact|referee|nominee|depend[ae]nt|one.?time|verification|authenticat|security|captcha|credit|debit|card|cvv|cvc|cc-|payment|bank|account|routing|iban|swift|tax|government|national.?id|social.?security|ssn|aadha|passport|licen[cs]e|medical|health|disabil|insurance|diagnos|consent|terms|agree|legal|eligib|citizenship|visa|authoriz|declar|signature|gender|religion|caste|birth|\b(pin|pan|tin|dob)\b/i;
   const unsafeForm = /sign.?in|log.?in|password|payment|checkout|billing|bank|credit.?card/i;
   const clean = (s: string) => s.normalize('NFKC').replace(/\s+/g, ' ').trim();
 
@@ -48,12 +48,14 @@ function inspect(origin: string, run: string): Snapshot | null {
     const autocomplete = clean(input.getAttribute('autocomplete') ?? '');
     const aria = clean(input.getAttribute('aria-label') ?? '');
     const form = input.form;
-    const context = [form?.id ?? '', form?.name ?? '', form?.getAttribute('aria-label') ?? '',
-      ...Array.from((form ?? document).querySelectorAll('h1,h2,h3,[role=heading]'), h => h.textContent ?? '')];
+    const context = [document.title, form?.id ?? '', form?.name ?? '', form?.getAttribute('aria-label') ?? '',
+      ...Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]'), h => h.textContent ?? '')];
     const signals = [label, section, hint, autocomplete, aria, input.name, input.id, ...context];
     if (signals.some(s => s.length > 160) || context.length > 12) return;
     if (signals.some(s => blocked.test(clean(s)) || unsafeForm.test(clean(s))) ||
         form?.querySelector('input[type=password],input[autocomplete^="cc-"]')) return 'protected';
+    if (input.closest('fieldset')?.parentElement?.closest('fieldset') ||
+        form?.matches('[onchange],[oninput]') || input.closest('[onchange],[oninput]')) return;
     if (!label || (aria && aria !== label)) return;
     const field: Field = { handle, kind, label, section, hint, autocomplete, maxLength: input.maxLength };
     return field;

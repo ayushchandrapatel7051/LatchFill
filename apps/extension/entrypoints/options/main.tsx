@@ -5,6 +5,6 @@ createRoot(document.getElementById('root')!).render(
   <main>
     <strong>LatchFill</strong>
     <h1>Profiles</h1>
-    <p>Profile setup is unavailable in this development build. No answers are stored.</p>
+    <p>Open an HTTPS form and choose Quick setup in the toolbar review. Temporary profiles end when the review closes.</p>
   </main>,
 );

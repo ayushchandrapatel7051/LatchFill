@@ -2,7 +2,7 @@
 
 A desktop Chrome extension for reviewing saved answers before filling forms.
 
-Use the toolbar on an HTTPS page to review its origin. The request expires after two minutes and is tied to one top document. The review reports eligible native inputs, protected fields and skips. This build does not store answers.
+Use the toolbar on an HTTPS page to review its origin. The request expires after two minutes and is tied to one top document. The review reports eligible native inputs, protected fields and skips. Use **Quick setup** to enter fictional details for one review. Closing or refreshing the tab discards the profile. The current matcher uses full name, phone and specific email labels. Other sections and custom details are drafts only. No vault is connected yet.
 
 ## Build and load
 

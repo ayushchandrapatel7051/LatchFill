@@ -92,6 +92,40 @@ try {
   await first.bringToFront();
   await first.getByText('Review expired').waitFor();
   await first.close();
+  if (!practice) {
+    const temporary = await invoke();
+    await temporary.getByRole('button', { name: 'Quick setup' }).click();
+    await temporary.getByLabel('Student', { exact: true }).check();
+    await temporary.getByText('Education', { exact: true }).filter({ visible: true }).click();
+    await temporary.getByLabel('Institution', { exact: true }).fill('Practice campus');
+    await temporary.getByLabel('Student', { exact: true }).uncheck();
+    await temporary.getByLabel('Job seeker', { exact: true }).check();
+    await temporary.getByText('Education', { exact: true }).filter({ visible: true }).click();
+    assert.equal(await temporary.getByLabel('Institution', { exact: true }).inputValue(), 'Practice campus');
+    await temporary.getByLabel('Personal email', { exact: true }).fill('practice@home.example');
+    await temporary.getByRole('button', { name: 'Add custom detail' }).click();
+    await temporary.getByLabel('Custom label').fill('OTP');
+    await temporary.getByLabel('Custom answer').fill('refuse');
+    await temporary.getByRole('button', { name: 'Use once' }).click();
+    await temporary.getByRole('alert').waitFor();
+    await temporary.getByRole('button', { name: 'Remove', exact: true }).click();
+    await temporary.getByRole('button', { name: 'Use once' }).click();
+    await temporary.getByText('1 selected', { exact: true }).waitFor();
+    assert.equal(await source.locator('#personal').inputValue(), '');
+    await temporary.getByRole('button', { name: 'Fill 1 selected' }).click();
+    await temporary.getByText('1 verified · 0 skipped').waitFor();
+    assert.equal(await source.locator('#personal').inputValue(), 'practice@home.example');
+    await temporary.getByRole('button', { name: 'Undo unchanged fields' }).click();
+    await temporary.getByText('1 restored · 0 left unchanged').waitFor();
+    await temporary.close();
+    const fresh = await invoke();
+    await fresh.getByText('0 selected', { exact: true }).waitFor();
+    assert.deepEqual(await fresh.evaluate(async () => [
+      await chrome.storage.local.get(null), await chrome.storage.session.get(null),
+      await indexedDB.databases(), localStorage.length, sessionStorage.length,
+    ]), [{}, {}, [], 0, 0]);
+    await fresh.close();
+  }
   await source.evaluate(() => {
     document.querySelector('#college').value = 'occupied';
     document.querySelector('#personal').disabled = true;

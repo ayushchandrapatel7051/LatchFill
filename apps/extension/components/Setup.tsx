@@ -1,0 +1,90 @@
+import { useState } from 'react';
+import type { CustomFact, ModuleKey, Profile } from '../../../packages/contracts';
+import { modules, roleList, safeLabel, sections, type Role } from '../../../packages/profiles/setup';
+
+function toggle<T>(items: T[], item: T) {
+  return items.includes(item) ? items.filter(x => x !== item) : [...items, item];
+}
+
+export function Setup({ origin, useOnce, cancel }: {
+  origin: string;
+  useOnce: (profile: Profile) => void;
+  cancel: () => void;
+}) {
+  const [roles, choose] = useState<Role[]>([]);
+  const [extra, add] = useState<ModuleKey[]>([]);
+  const [answers, update] = useState<Partial<Record<ModuleKey, string>>>({});
+  const [custom, edit] = useState<CustomFact[]>([]);
+  const [error, warn] = useState('');
+  const suggested = sections(roles, extra);
+  const keys = Object.keys(modules) as ModuleKey[];
+  function change(id: string, patch: Partial<CustomFact>) {
+    edit(custom.map(item => item.id === id ? { ...item, ...patch } : item));
+  }
+  return <main className="review">
+    <strong>LatchFill</strong>
+    <h1>Quick setup</h1>
+    <p dir="ltr">{origin}</p>
+    <aside>Use fictional details for testing. Nothing is saved. This review closes after two minutes.</aside>
+    <form autoComplete="off" onSubmit={event => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      const get = (key: string) => String(data.get(key) ?? '').trim();
+      const labels = custom.map(item => item.label.trim().normalize('NFKC').toLowerCase());
+      if (custom.some(item => !item.value.trim() || !safeLabel(item.label)) ||
+          new Set(labels).size !== labels.length) {
+        warn('Use distinct, non-sensitive labels and fill each custom answer or remove it.');
+        return;
+      }
+      useOnce({
+        id: crypto.randomUUID(), title: get('title') || 'Personal', fullName: get('fullName'),
+        phone: get('phone'), personalEmail: get('personalEmail'), collegeEmail: get('collegeEmail'),
+        results: [], custom, modules: answers,
+      });
+    }}>
+      <fieldset>
+        <legend>Suggest sections by role (optional)</legend>
+        {roleList.map(role => <label key={role}>
+          <input type="checkbox" checked={roles.includes(role)} onChange={() => choose(toggle(roles, role))} />
+          {role}
+        </label>)}
+      </fieldset>
+      <fieldset>
+        <legend>Basic details</legend>
+        <label>Profile nickname<input name="title" maxLength={60} defaultValue="Personal" /></label>
+        <label>Full name<input name="fullName" maxLength={160} /></label>
+        <label>Personal email<input name="personalEmail" type="email" maxLength={254} /></label>
+        <label>College email<input name="collegeEmail" type="email" maxLength={254} /></label>
+        <label>Phone<input name="phone" type="tel" maxLength={32} /></label>
+      </fieldset>
+      <details open={roles.includes('Custom profile')}>
+        <summary>All sections</summary>
+        {keys.map(key => <label key={key}>
+          <input type="checkbox" checked={extra.includes(key)} onChange={() => add(toggle(extra, key))} />
+          {key}
+        </label>)}
+      </details>
+      {suggested.map(key => <details key={key}>
+        <summary>{key}</summary>
+        <label>{modules[key]}<input maxLength={256} value={answers[key] ?? ''}
+          onChange={event => update({ ...answers, [key]: event.target.value })} /></label>
+      </details>)}
+      <fieldset>
+        <legend>Custom details</legend>
+        <p>Use plain text only. Custom answers are never selected automatically.</p>
+        {custom.map(item => <div key={item.id}>
+          <label>Custom label<input maxLength={80} value={item.label}
+            onChange={e => change(item.id, { label: e.target.value })} /></label>
+          <label>Custom answer<input maxLength={1024} value={item.value}
+            onChange={e => change(item.id, { value: e.target.value })} /></label>
+          <button type="button" onClick={() => edit(custom.filter(x => x.id !== item.id))}>Remove</button>
+        </div>)}
+        <button type="button" disabled={custom.length >= 20}
+          onClick={() => edit([...custom, { id: crypto.randomUUID(), label: '', value: '' }])}>Add custom detail</button>
+      </fieldset>
+      {error && <p role="alert">{error}</p>}
+      <button type="submit">Use once</button>
+      <button type="button" onClick={cancel}>Discard setup</button>
+    </form>
+  </main>;
+}

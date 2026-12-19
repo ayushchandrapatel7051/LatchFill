@@ -1,3 +1,5 @@
+import { Setup } from './Setup';
+import type { Profile } from '../../../packages/contracts';
 import { execute } from '../../../packages/adapter/execute';
 import type { Target } from '../../../packages/contracts/target';
 import { useState, useRef } from 'react';
@@ -5,16 +7,30 @@ import { practice } from '../../../fixtures/profile';
 import type { Snapshot } from '../../../packages/contracts/fields';
 import { decide, initiallySelected } from '../../../packages/matcher';
 
-export function Review({ target, run, signal, scan, cancel }: {
+type Props = {
   target: Target;
   run: string;
   signal: AbortSignal;
   scan: Snapshot;
   cancel: () => void;
+};
+
+export function Review(props: Props) {
+  const origin = props.target.origin;
+  const sample = import.meta.env.MODE === 'fixture' && origin === 'https://placement.example';
+  const [profile, setProfile] = useState<Profile>(sample ? practice :
+    { id: 'empty', title: 'Empty temporary profile', results: [] });
+  const [editing, edit] = useState(false);
+  if (editing) return <Setup origin={origin} cancel={() => edit(false)}
+    useOnce={draft => { setProfile(draft); edit(false); }} />;
+  return <Plan key={profile.id} {...props} profile={profile} setup={() => edit(true)} />;
+}
+
+function Plan({ target, run, signal, scan, cancel, profile, setup }: Props & {
+  profile: Profile;
+  setup: () => void;
 }) {
   const { origin } = target;
-  const profile = import.meta.env.MODE === 'fixture' && origin === 'https://placement.example'
-    ? practice : { id: 'empty', title: 'Empty temporary profile', results: [] };
   const rows = scan.fields.map(field => ({ ...decide(field, profile), label: field.label }));
   const [selected, select] = useState(() => rows.filter(initiallySelected).slice(0, 50).map(r => r.handle));
   const [masked, mask] = useState(false);
@@ -73,6 +89,7 @@ export function Review({ target, run, signal, scan, cancel }: {
     <header><strong>LatchFill</strong><span>{profile.title}</span></header>
     <h1>Review answers</h1>
     <p className="destination" dir="ltr">{origin}</p>
+    {profile.id === 'empty' && <button type="button" onClick={setup}>Quick setup</button>}
     <p>{scan.fields.length} eligible · {scan.protectedCount} protected · {scan.skipped} skipped</p>
     {scan.truncated && <p>Only part of this page was scanned.</p>}
     {scan.protectedCount > 0 && <p>Protected fields such as verification codes stay blank.</p>}

@@ -9,7 +9,15 @@ export type Decision = {
 export type Profile = {
   id: string;
   title: string;
+  fullName?: string;
+  phone?: string;
+  custom?: readonly CustomFact[];
+  modules?: Readonly<Partial<Record<ModuleKey, string>>>;
   collegeEmail?: string;
   personalEmail?: string;
   results: readonly { semester: number; metric: 'CGPA' | 'SGPA'; scale: number; value: string }[];
 };
+
+export type CustomFact = { id: string; label: string; value: string };
+export type ModuleKey = 'Education' | 'Employment' | 'Skills' | 'Projects' | 'Preferences'
+  | 'Teaching' | 'Research' | 'Business' | 'Address' | 'Social';

@@ -1,11 +1,10 @@
-import type { Decision } from '../contracts';
+import type { Decision, Profile } from '../contracts';
+import type { Field } from '../contracts/fields';
 
 export function initiallySelected(decision: Decision): boolean {
   return decision.state === 'ready';
 }
 
-import type { Profile } from '../contracts';
-import type { Field } from '../contracts/fields';
 
 export type Suggestion = Decision & { value?: string };
 
@@ -35,8 +34,15 @@ export function decide(field: Field, profile: Profile): Suggestion {
   const conflict = () => abstain('review', 'Check the field context and format.');
   if ((section && !student && !/^(contact|personal|applicant)( details| information)?$/.test(section)) ||
       (hint && hint !== label)) return conflict();
-  if (token && token !== 'on' && token !== 'off' && !(token === 'email' && label.includes('email'))) {
+  if (token && token !== 'on' && token !== 'off' && !((token === 'email' && label.includes('email')) ||
+      (token === 'name' && label === 'full name') || (token === 'tel' && /^(phone|mobile)/.test(label)))) {
     return conflict();
+  }
+  if (/^(full name|applicant name)$/.test(label) && kind === 'text') {
+    return suggest('person.fullName', profile.fullName, 'Full name from this profile.');
+  }
+  if (/^(phone|phone number|mobile number)$/.test(label) && (kind === 'text' || kind === 'tel')) {
+    return suggest('contact.phone', profile.phone, 'Phone from this profile.');
   }
   if (/^(college|institutional|university|personal) email( address)?$/.test(label)) {
     if (kind !== 'email' && kind !== 'text') return conflict();
