@@ -45,8 +45,8 @@ button:disabled { background: #536b6e; cursor: default; }
 fieldset, details { min-width: 0; margin: 1rem 0; padding: 1rem; border: 1px solid #a4bfbc; }
 summary { cursor: pointer; font-weight: 600; }
 form label { margin-block: .65rem; font-weight: 400; }
-form label:has(input:not([type=checkbox])) { display: grid; }
-form input:not([type=checkbox]) {
+label:has(input:not([type=checkbox])) { display: grid; }
+input:not([type=checkbox]) {
   box-sizing: border-box;
   width: 100%;
   height: auto;

@@ -3,7 +3,7 @@ import { validTarget, type Target } from '../contracts/target';
 import type { BoundWindow, Outcome, Operation } from './target';
 
 // Keep helpers inside the injected function. No page event or shared DOM channel.
-function inspect(origin: string, run: string): Snapshot | null {
+async function inspect(origin: string, run: string): Promise<Snapshot | null> {
   const host = window as BoundWindow;
   const binding = host.latchTargets?.get(run);
   const active = () => window === top && location.origin === origin &&
@@ -122,6 +122,7 @@ function inspect(origin: string, run: string): Snapshot | null {
   const scan: Snapshot = { fields: [], protectedCount: 0, skipped: 0, truncated: false };
   const nodes = document.querySelectorAll('input,textarea,select,[contenteditable=true]');
   const start = performance.now();
+  let singleForm = document.forms.length === 1;
   for (let index = 0; index < nodes.length; index++) {
     if (index === 500 || scan.fields.length === 100 || performance.now() - start > 200) {
       scan.truncated = true;
@@ -133,8 +134,24 @@ function inspect(origin: string, run: string): Snapshot | null {
     if (field === 'protected') scan.protectedCount++;
     else if (!field) scan.skipped++;
     else {
-      records.set(field.handle, track(input, field));
+      if (!input.form || input.form !== document.forms[0]) singleForm = false;
+      records.set(field.handle, track(input, { ...field }));
       scan.fields.push(field);
+    }
+  }
+  // A mapping requires a complete, distinguishable form. Never include a URL,
+  // existing value or opaque page ID in the stored structural fingerprint.
+  if (singleForm && !scan.truncated && !scan.skipped && !scan.protectedCount) {
+    const shape = scan.fields.map(f => [f.kind, f.label.toLowerCase(), f.section.toLowerCase(),
+      f.autocomplete, f.maxLength]);
+    const keys = shape.map(parts => JSON.stringify(parts.slice(0, 3)));
+    if (new Set(keys).size === keys.length) {
+      const form = JSON.stringify(shape);
+      await Promise.all(scan.fields.map(async (field, index) => {
+        const bytes = new TextEncoder().encode(index + ':' + form);
+        const digest = await crypto.subtle.digest('SHA-256', bytes);
+        field.fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+      }));
     }
   }
   if (!active() || new TextEncoder().encode(JSON.stringify(scan)).length > 262144) return null;

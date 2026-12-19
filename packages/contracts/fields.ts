@@ -1,5 +1,6 @@
 export type Field = {
   handle: string;
+  fingerprint?: string;
   kind: 'email' | 'text' | 'tel' | 'url';
   label: string;
   section: string;

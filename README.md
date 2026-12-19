@@ -2,7 +2,7 @@
 
 A desktop Chrome extension for reviewing saved answers before filling forms.
 
-Use the toolbar on an HTTPS page to review its origin. The request expires after two minutes and is tied to one top document. The review reports eligible native inputs, protected fields and skips. Use **Quick setup** to enter fictional details for one review. Closing or refreshing the tab discards the profile. The current matcher uses full name, phone and specific email labels. Other sections and custom details are drafts only. Choose **Save in vault** separately to persist a test profile. Use **Unlock vault** in a new review and **Lock now** to end the session.
+Use the toolbar on an HTTPS page to review its origin. The request expires after two minutes and is tied to one top document. The review reports eligible native inputs, protected fields and skips. Use **Quick setup** to enter fictional details for one review. Closing or refreshing the tab discards the profile. The current matcher uses full name, phone and specific email labels. Custom details require manual selection. Choose **Save in vault** separately to persist a test profile. Use **Unlock vault** in a new review and **Lock now** to end the session.
 
 ## Build and load
 
@@ -55,3 +55,5 @@ The vault stores one encrypted record in IndexedDB. Each update checks the previ
 In extension options choose **Manage vault** to download the encrypted record, verify a compact backup up to 4 MiB, restore into empty storage or change a passphrase. Keep the original passphrase for older backups. Reset requires typing `RESET` and leaves external copies untouched. Lock the management session before invoking a form review. It locks automatically after five minutes idle or fifteen minutes total.
 
 After unlock, choose **Switch or manage profiles** before approving a batch. Changing profiles discards selections and scans the original document again. A completed batch must be closed before starting another review. Deleting a profile changes only the local encrypted vault.
+
+On supported low-risk text questions, **Choose answer** offers a one-time value or skip. With an unlocked profile, **Save and use** saves a named custom detail. **Remember this field on this form** is a separate opt-in for complete, distinguishable single forms. Remembered suggestions start unchecked. Revoke them under **Switch or manage profiles**. Protected fields have no override.

@@ -238,6 +238,57 @@ try {
     await restored.getByText('1 selected', { exact: true }).waitFor();
     assert.ok(await restored.evaluate(m => document.body.innerText.includes(m), marker));
     await restored.close();
+    await source.evaluate(() => {
+      document.body.innerHTML = '<form><fieldset><legend>Club membership</legend>' +
+        '<label>Member reference<input id="member"></label></fieldset></form>';
+    });
+    async function club() {
+      const page = await invoke();
+      await page.getByRole('button', { name: 'Unlock vault' }).click();
+      await page.getByLabel('Passphrase', { exact: true }).fill(passphrase);
+      await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+      await page.getByText(/Saved profile/).waitFor();
+      return page;
+    }
+    const chooseAnswer = page => page.getByRole('button', { name: 'Choose answer' }).click();
+    const once = await club();
+    await chooseAnswer(once);
+    await once.getByLabel('Answer', { exact: true }).fill('CLUB042');
+    await once.getByRole('button', { name: 'Fill once' }).click();
+    await once.getByText('This review only').waitFor();
+    assert.equal(await source.locator('#member').inputValue(), '');
+    await chooseAnswer(once);
+    await once.getByRole('button', { name: 'Skip' }).click();
+    await once.getByText('Skipped by you.').waitFor();
+    await once.close();
+    const remember = await club();
+    assert.equal(await remember.getByText('CLUB042').count(), 0);
+    await chooseAnswer(remember);
+    await remember.getByLabel('Answer', { exact: true }).fill('CLUB042');
+    await remember.getByLabel('Saved detail label').fill('Club code');
+    await remember.getByLabel('Remember this field on this form').check();
+    await remember.getByRole('button', { name: 'Save and use' }).click();
+    await remember.getByText('Saved detail · Club code').waitFor();
+    assert.equal(await source.locator('#member').inputValue(), '');
+    await remember.close();
+    const linked = await club();
+    await linked.getByText('Remembered detail · Club code').waitFor();
+    assert.equal(await linked.getByLabel('Member reference').isChecked(), false);
+    await linked.close();
+    await source.evaluate(() => {
+      document.querySelector('form').insertAdjacentHTML('beforeend', '<label>Skills<input></label>');
+    });
+    const different = await club();
+    assert.equal(await different.getByText('CLUB042').count(), 0);
+    await different.getByRole('button', { name: 'Switch or manage profiles' }).click();
+    await different.getByRole('button', { name: 'Forget mapping' }).click();
+    await different.getByRole('button', { name: 'Forget mapping' }).waitFor({ state: 'detached' });
+    await different.close();
+    await source.evaluate(() => document.querySelector('form > label').remove());
+    const revoked = await club();
+    assert.equal(await revoked.getByText('CLUB042').count(), 0);
+    await revoked.close();
+    await source.goto('https://placement.example/second');
     const clean = await chromium.launchPersistentContext('', {
       executablePath: process.env.CHROMIUM_PATH, channel: 'chromium',
       args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension,

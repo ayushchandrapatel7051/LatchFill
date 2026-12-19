@@ -1,0 +1,77 @@
+import { useRef, useState } from 'react';
+import type { Profile } from '../../../packages/contracts';
+import type { Field } from '../../../packages/contracts/fields';
+import { safeLabel } from '../../../packages/profiles/setup';
+
+export function Answer({ field, profile, origin, stage, persist, close }: {
+  field: Field;
+  profile: Profile;
+  origin: string;
+  stage: (value: string, reason: string) => void;
+  persist: ((draft: Profile) => Promise<void>) | undefined;
+  close: () => void;
+}) {
+  const [id, choose] = useState('');
+  const [remember, learn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, warn] = useState('');
+  const pending = useRef(false);
+  const fact = profile.custom?.find(c => c.id === id);
+  const [label, rename] = useState('');
+  const [answer, change] = useState('');
+  const value = fact?.value ?? answer;
+  const valid = !!value.trim() && value.length <= 1024 &&
+    (field.maxLength < 0 || value.length <= field.maxLength);
+  const fingerprint = field.fingerprint;
+  async function save() {
+    if (!persist || pending.current || !valid) return;
+    if (!fact && (!safeLabel(label) || !label.trim())) {
+      warn('Choose a non-sensitive label for the saved detail.');
+      return;
+    }
+    const custom = fact ?? { id: crypto.randomUUID(), label: label.trim(), value };
+    const draft = { ...profile, custom: fact ? profile.custom! : [...profile.custom ?? [], custom] };
+    if (remember && fingerprint) {
+      const others = (profile.bindings ?? []).filter(b => b.origin !== origin || b.fingerprint !== fingerprint);
+      draft.bindings = [...others, { adapter: 1, fingerprint, origin, customId: custom.id,
+        created: new Date().toISOString().slice(0, 10) }];
+    }
+    pending.current = true;
+    setBusy(true);
+    try {
+      await persist(draft);
+      stage(value, 'Saved detail · ' + custom.label);
+    } catch {
+      warn('Could not save. Check for a duplicate label or a changed vault.');
+    } finally { pending.current = false; setBusy(false); }
+  }
+  return <main className="review">
+    <strong>{profile.title}</strong>
+    <p dir="ltr">{origin}</p>
+    <h1><bdi>{field.label}</bdi></h1>
+    <p>Review your answer before filling. Nothing is sent to the site here.</p>
+    <fieldset disabled={busy}>
+      <legend>Answer source</legend>
+      <label>Choose detail
+        <select value={id} onChange={e => choose(e.target.value)}>
+          <option value="">New answer</option>
+          {profile.custom?.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+        </select>
+      </label>
+      <label>Answer<input autoComplete="off" maxLength={1024} readOnly={!!fact}
+        value={value} onChange={e => change(e.target.value)} /></label>
+      <button type="button" disabled={!valid || remember} onClick={() => stage(value, 'This review only')}>Fill once</button>
+      <button type="button" onClick={() => stage('', 'Skipped by you.')}>Skip</button>
+      {persist && <>
+        {!fact && <label>Saved detail label<input autoComplete="off" maxLength={80}
+          value={label} onChange={e => rename(e.target.value)} /></label>}
+        {fingerprint && <label><input type="checkbox" checked={remember}
+          onChange={e => learn(e.target.checked)} />Remember this field on this form</label>}
+        {remember && <p>This replaces any previous link for this field. Future suggestions start unchecked.</p>}
+        <button type="button" onClick={save} disabled={!valid || (!fact && !label.trim())}>Save and use</button>
+      </>}
+      <button type="button" onClick={close}>Back</button>
+    </fieldset>
+    {error && <p role="alert">{error}</p>}
+  </main>;
+}

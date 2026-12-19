@@ -1,3 +1,4 @@
+import { secureOrigin } from '../contracts/target';
 import type { Profile } from '../contracts';
 import { modules, safeLabel } from '../profiles/setup';
 
@@ -19,7 +20,7 @@ function text(value: unknown, max: number): value is string {
 
 function profile(value: unknown): value is Profile {
   if (!record(value, ['id', 'title', 'fullName', 'phone', 'collegeEmail', 'personalEmail', 'results',
-    'custom', 'modules']) || !uuid(value.id) || !text(value.title, 60) || !value.title.trim()) return false;
+    'custom', 'modules', 'bindings']) || !uuid(value.id) || !text(value.title, 60) || !value.title.trim()) return false;
   if ('fullName' in value && !text(value.fullName, 160)) return false;
   if ('phone' in value && !text(value.phone, 32)) return false;
   for (const key of ['personalEmail', 'collegeEmail']) {
@@ -39,6 +40,20 @@ function profile(value: unknown): value is Profile {
       if (labels.has(label)) return false;
       ids.add(item.id);
       labels.add(label);
+    }
+  }
+  if ('bindings' in value) {
+    if (!Array.isArray(value.bindings) || value.bindings.length > 200 || !Array.isArray(value.custom)) return false;
+    const keys = new Set<string>();
+    for (const binding of value.bindings) {
+      if (!record(binding, ['origin', 'adapter', 'fingerprint', 'customId', 'created']) ||
+          binding.adapter !== 1 || !text(binding.origin, 512) || secureOrigin(binding.origin) !== binding.origin ||
+          !text(binding.fingerprint, 64) || !/^[a-f0-9]{64}$/.test(binding.fingerprint) ||
+          !uuid(binding.customId) || !value.custom.some(item => item.id === binding.customId) ||
+          !text(binding.created, 10) || !/^\d{4}-\d{2}-\d{2}$/.test(binding.created)) return false;
+      const key = binding.origin + ':' + binding.fingerprint;
+      if (keys.has(key)) return false;
+      keys.add(key);
     }
   }
   if (!Array.isArray(value.results) || value.results.length > 100) return false;

@@ -47,6 +47,13 @@ export function Profiles({ vault, origin, signal, update, choose, close }: {
         <p>Choosing a profile starts a fresh scan. Previous selections are discarded.</p>
         {profiles.map(profile => <fieldset disabled={busy} key={profile.id}>
           <legend><bdi>{profile.title}</bdi></legend>
+          {profile.bindings?.map(binding => <div key={binding.origin + binding.fingerprint}>
+            <bdi>{binding.origin}</bdi> · {profile.custom?.find(c => c.id === binding.customId)?.label} · {binding.created}
+            <button type="button" onClick={() => void attempt(() => save(profiles.map(p =>
+              p.id === profile.id ? { ...p, bindings: p.bindings!.filter(b => b !== binding) } : p)))}>
+              Forget mapping
+            </button>
+          </div>)}
           {deleting === profile.id ? <>
             <p>Delete this profile and its saved mappings? Backups and website entries will remain.</p>
             <button type="button" onClick={() => void attempt(() =>

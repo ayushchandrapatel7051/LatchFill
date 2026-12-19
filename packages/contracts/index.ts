@@ -12,6 +12,7 @@ export type Profile = {
   fullName?: string;
   phone?: string;
   custom?: readonly CustomFact[];
+  bindings?: readonly Binding[];
   modules?: Readonly<Partial<Record<ModuleKey, string>>>;
   collegeEmail?: string;
   personalEmail?: string;
@@ -21,3 +22,11 @@ export type Profile = {
 export type CustomFact = { id: string; label: string; value: string };
 export type ModuleKey = 'Education' | 'Employment' | 'Skills' | 'Projects' | 'Preferences'
   | 'Teaching' | 'Research' | 'Business' | 'Address' | 'Social';
+
+export type Binding = {
+  origin: string;
+  fingerprint: string;
+  adapter: 1;
+  customId: string;
+  created: string;
+};

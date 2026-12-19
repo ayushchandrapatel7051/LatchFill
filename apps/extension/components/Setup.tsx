@@ -43,6 +43,7 @@ export function Setup({ origin, useOnce, cancel, initial, saving, busy }: {
         ...initial, id: initial?.id ?? crypto.randomUUID(), title: get('title') || 'Personal', fullName: get('fullName'),
         phone: get('phone'), personalEmail: get('personalEmail'), collegeEmail: get('collegeEmail'),
         results: initial?.results ?? [], custom, modules: answers,
+        bindings: (initial?.bindings ?? []).filter(b => custom.some(c => c.id === b.customId)),
       });
     }}>
       <fieldset>

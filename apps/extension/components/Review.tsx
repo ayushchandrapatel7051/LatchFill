@@ -1,3 +1,7 @@
+import { Answer } from './Answer';
+import { manualAllowed, remembered } from '../../../packages/matcher/manual';
+import { revise } from '../../../packages/vault/codec';
+import { commit } from '../../../packages/vault/repository';
 import { Profiles } from './Profiles';
 import { scanDocument } from '../../../packages/adapter/scan';
 import type { Unlocked } from '../../../packages/vault/codec';
@@ -54,24 +58,55 @@ export function Review(props: Props) {
   if (editing) return <Setup origin={origin} cancel={() => edit(false)}
     useOnce={draft => { setProfile(draft); edit(false); }} />;
   return <Plan key={profile.id} {...props} scan={scan} profile={profile} saved={!!vault} manage={() => pick(true)}
+    persist={vault && (async draft => {
+      if (profile.id !== draft.id || props.signal.aborted) throw Error();
+      const next = await revise(vault, { schemaVersion: 1,
+        profiles: vault.data.profiles.map(p => p.id === draft.id ? draft : p) });
+      await commit(vault.envelope, next.envelope, props.signal);
+      props.signal.throwIfAborted();
+      setVault(next);
+      setProfile(draft);
+    })}
     access={sample ? undefined : () => showAccess(true)} setup={() => edit(true)} />;
 }
 
-function Plan({ target, run, signal, scan, cancel, profile, setup, saved, access, manage }: Props & {
+function Plan({ target, run, signal, scan, cancel, profile, setup, saved, access, manage, persist }: Props & {
   profile: Profile;
   setup: () => void;
+  persist: ((draft: Profile) => Promise<void>) | undefined;
   saved: boolean;
   manage: () => void;
   access: (() => void) | undefined;
 }) {
   const { origin } = target;
-  const rows = scan.fields.map(field => ({ ...decide(field, profile), label: field.label }));
+  const [editing, edit] = useState('');
+  const [overrides, setOverrides] = useState<Record<string, { value: string; reason: string }>>({});
+  const rows = scan.fields.map(field => {
+    const result = decide(field, profile);
+    const mapped = remembered(profile, field, origin);
+    const override = overrides[field.handle];
+    const proposal = override ?? (mapped && { value: mapped.value, reason: 'Remembered detail · ' + mapped.label });
+    if (result.state !== 'skip' && proposal && manualAllowed(field)) {
+      return { ...result, ...proposal, state: proposal.value ? 'review' as const : 'skip' as const,
+        label: field.label, field };
+    }
+    return { ...result, label: field.label, field };
+  });
   const [selected, select] = useState(() => rows.filter(initiallySelected).slice(0, 50).map(r => r.handle));
   const [masked, mask] = useState(false);
   const consumed = useRef(false);
   const [status, report] = useState('');
   const written = useRef<string[]>([]);
   const [canUndo, allowUndo] = useState(false);
+  const current = rows.find(row => row.handle === editing);
+  if (!status && current && manualAllowed(current.field)) {
+    return <Answer field={current.field} profile={profile} origin={origin} persist={persist}
+      close={() => edit('')} stage={(value, reason) => {
+        setOverrides({ ...overrides, [editing]: { value, reason } });
+        select(selected.filter(handle => handle !== editing));
+        edit('');
+      }} />;
+  }
   async function undo() {
     const handles = written.current.splice(0).reverse();
     if (!handles.length || signal.aborted) return;
@@ -123,7 +158,7 @@ function Plan({ target, run, signal, scan, cancel, profile, setup, saved, access
     <header><strong>LatchFill</strong><span>{profile.title}</span></header>
     <h1>Review answers</h1>
     <p className="destination" dir="ltr">{origin}</p>
-    {profile.id === 'empty' && <button type="button" onClick={setup}>Quick setup</button>}
+    {!status && profile.id === 'empty' && <button type="button" onClick={setup}>Quick setup</button>}
     {!status && !saved && access && <button type="button" onClick={access}>
       {profile.id === 'empty' ? 'Unlock vault' : 'Save in vault'}
     </button>}
@@ -143,6 +178,8 @@ function Plan({ target, run, signal, scan, cancel, profile, setup, saved, access
       <span className="state">{row.state}</span>
       {row.value && <div className="answer">{masked ? '••••••' : row.value}</div>}
       <small>{row.reason}</small>
+      {!status && manualAllowed(row.field) && (row.state !== 'skip' || overrides[row.handle]) &&
+        <button type="button" onClick={() => edit(row.handle)}>Choose answer</button>}
     </li>)}</ul>
     <p role="status">{status || selected.length + ' selected'}</p>
     <aside>The site can read inserted answers immediately, before you submit.</aside>
