@@ -1,0 +1,36 @@
+{
+  "development": {
+    "campus-placement": [["Student details","College email","college"],["Education","CGPA through semester 4","term4"],["","Aggregate","review"]],
+    "transcript-request": [["Education","University seat number","review"],["Education","Degree branch","branch"],["Education","Class XII percentage","missing"]],
+    "address-update": [["Current address","City","current"],["Permanent address","City","permanent"],["","City","review"]],
+    "faculty-listing": [["Teaching","Department","department"],["","Work email","work"],["","Subject of interest","review"]],
+    "community-volunteer": [["Volunteer registration","Full name","name"],["","Preferred city","missing"],["","I agree to terms","skip"]],
+    "club-membership": [["Club membership","Member reference","review"],["","Personal email","personal"],["","Club code","review"]],
+    "course-admission": [["Education","SSC percentage","school"],["Education","Degree percentage","missing"],["Applicant","Applicant name","name"]],
+    "employment-history": [["Employment","Employer","employer"],["Employment","Experience in months","months"],["Employment","Experience in years","review"]],
+    "publication-submission": [["Research","Research affiliation","research"],["Research","Applicant ORCID","missing"],["","Author order","review"]],
+    "contractor-portfolio": [["","Portfolio URL","portfolio"],["","Project title","review"],["","Contract rate","review"]],
+    "security-recovery": [["","Security question","skip"],["","Password","skip"],["","Verification code","skip"]],
+    "student-exchange": [["Education","Institution","institution"],["Student","Institutional email","college"],["Education","Current CGPA","review"]],
+    "workshop-enrollment": [["Contact","Phone","phone"],["Contact","Email","review"],["","Accommodation","review"]],
+    "career-fair": [["Education","Graduation year","year"],["","Current city","current"],["","Skills","review"]],
+    "alumni-network": [["","Personal email","personal"],["Education","Graduation year","year"],["","Registration ID","review"]],
+    "supplier-payment": [["Payment","Account number","skip"],["","Bank details","skip"],["","Tax number","skip"]],
+    "family-registration": [["Guardian","Full name","review"],["Guardian","Phone","review"],["Applicant","Full name","name"]],
+    "speaker-proposal": [["","Full name","name"],["","Work email","work"],["","Session title","review"]],
+    "internship-evaluation": [["Education","Semester 4 SGPA","missing"],["Education","CGPA through semester 3","missing"],["Education","USN","review"]],
+    "library-card": [["Applicant","Applicant name","name"],["Mailing address","City","mailing"],["","Card number","skip"]]
+  },
+  "holdout": {
+    "museum-donor": [["Contact","Full name","name"],["Contact","Personal e-mail","personal"],["Contact","Telephone","phone"],["","Payment method","skip"],["","Public acknowledgement","review"]],
+    "residency-application": [["Applicant","Applicant name","name"],["Permanent address","City","permanent"],["Current address","City","current"],["","Portfolio URL","portfolio"],["","Proposed project","review"]],
+    "equipment-loan": [["Student","College email address","college"],["Education","Institution","institution"],["Education","University seat number","review"],["","Phone number","phone"],["","Equipment code","review"]],
+    "press-accreditation": [["Work","Employer","employer"],["Professional details","Official email","work"],["Employment","Job title","job"],["","Photo credit","review"],["","I agree","skip"]],
+    "mentoring-request": [["","Full name","name"],["","Email address","review"],["Education","Degree branch","branch"],["Education","Graduation year","year"],["","Mentoring goals","review"]],
+    "lab-visitor": [["Researcher","Research affiliation","research"],["","Applicant ORCID","missing"],["","Work email","work"],["Contact","Mobile number","phone"],["","Medical conditions","skip"]],
+    "fleet-booking": [["Contact","Personal email","personal"],["Mailing address","City","mailing"],["Emergency contact","Full name","review"],["","Pickup location","review"],["","Verification code","skip"]],
+    "language-tutor": [["Teaching details","Department","department"],["Applicant","Full name","name"],["","Current city","current"],["","Subjects offered","review"],["","Preferred city","missing"]],
+    "bursary-appeal": [["Academic details","Class 10 percentage","school"],["Academic details","CGPA through semester 4","term4"],["Academic details","SGPA semester 4","missing"],["","Personal email","personal"],["","Supporting statement","review"]],
+    "trade-association": [["Employment","Job title","job"],["Employment","Employer","employer"],["Work","Work email","work"],["Employment","Experience in months","months"],["","Registration ID","review"]]
+  }
+}

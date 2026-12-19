@@ -449,6 +449,24 @@ try {
     assert.equal(await deceptive.locator('img').count(), 0);
     assert.equal(await deceptive.getByRole('button', { name: /^Fill / }).count(), 0);
     await deceptive.close();
+    const interrupted = await reset();
+    const secondWrite = source.waitForEvent('console', entry => entry.text() === 'second-write');
+    await source.evaluate(() => {
+      document.querySelector('#personal').addEventListener('input', () => console.info('second-write'));
+    });
+    await fill(interrupted);
+    await secondWrite;
+    await source.close();
+    await interrupted.getByText('Review expired').waitFor();
+    await interrupted.getByText(/1 verified\./).waitFor();
+    const replacement = await context.newPage();
+    await replacement.route('https://placement.example/**', route =>
+      route.fulfill({ contentType: 'text/html', body: fixture }));
+    await replacement.goto('https://placement.example/practice');
+    await replacement.waitForTimeout(300);
+    assert.deepEqual(await replacement.locator('input').evaluateAll(nodes =>
+      nodes.map(n => n.value)), Array(5).fill(''));
+    await interrupted.close();
   }
   assert.equal(external, 0);
   console.log('Packaged pages rendered, review closed, no HTTP(S) requests observed.');
