@@ -27,13 +27,17 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     return true;
   }
 
-  function describe(input: HTMLInputElement, handle: string, empty = true) {
-    const kind = input.type;
+  type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+  const optionIds = new WeakMap<HTMLOptionElement, string>();
+  function describe(input: Control, handle: string, empty = true) {
+    const kind = input instanceof HTMLSelectElement ? 'select' :
+      input instanceof HTMLTextAreaElement ? 'textarea' : input.type;
     if (kind === 'password') return 'protected';
-    if ((kind !== 'email' && kind !== 'text' && kind !== 'tel' && kind !== 'url') ||
+    if ((kind !== 'email' && kind !== 'text' && kind !== 'tel' && kind !== 'url' &&
+          kind !== 'date' && kind !== 'select' && kind !== 'textarea') ||
         !input.isConnected || input.getRootNode() !== document ||
         input.matches(':disabled,[readonly],[role],[list],[multiple],[aria-readonly=true],[onchange],[oninput]') ||
-        (empty && (input.value !== '' || input.defaultValue !== '')) || !visible(input)) return;
+        (empty && (input.value !== '' || ('defaultValue' in input && input.defaultValue !== ''))) || !visible(input)) return;
     const rect = input.getBoundingClientRect();
     if (document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) !== input) return;
     const labels = input.labels;
@@ -44,36 +48,63 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const label = clean(labelNode.innerText);
     const legend = input.closest('fieldset')?.querySelector(':scope > legend');
     const section = legend instanceof HTMLElement ? clean(legend.innerText) : '';
-    const hint = clean(input.placeholder);
+    const hint = 'placeholder' in input ? clean(input.placeholder) : '';
     const autocomplete = clean(input.getAttribute('autocomplete') ?? '');
     const aria = clean(input.getAttribute('aria-label') ?? '');
     const form = input.form;
     const context = [document.title, form?.id ?? '', form?.name ?? '', form?.getAttribute('aria-label') ?? '',
       ...Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]'), h => h.textContent ?? '')];
-    const signals = [label, section, hint, autocomplete, aria, input.name, input.id, ...context];
+    const birth = kind === 'date' && label.toLowerCase() === 'date of birth';
+    const safeDateKey = (key: string) => birth && /^(date of birth|dob|birthdate|birth_date)$/i.test(key) ? '' : key;
+    const signals = [safeDateKey(label), section, hint, autocomplete, safeDateKey(aria),
+      safeDateKey(input.name), safeDateKey(input.id), ...context];
     if (signals.some(s => s.length > 160) || context.length > 12) return;
     if (signals.some(s => blocked.test(clean(s)) || unsafeForm.test(clean(s))) ||
         form?.querySelector('input[type=password],input[autocomplete^="cc-"]')) return 'protected';
     if (input.closest('fieldset')?.parentElement?.closest('fieldset') ||
         form?.matches('[onchange],[oninput]') || input.closest('[onchange],[oninput]')) return;
     if (!label || (aria && aria !== label)) return;
-    const field: Field = { handle, kind, label, section, hint, autocomplete, maxLength: input.maxLength };
+    const field: Field = { handle, kind, label, section, hint, autocomplete, maxLength: 'maxLength' in input ? input.maxLength : -1 };
+    if (input instanceof HTMLSelectElement) {
+      if (input.size > 1 || input.options.length > 100 || !input.options.length ||
+          (empty && input.selectedIndex !== 0) || input.options[0]?.value !== '' ||
+          !/^(|[-–— ]*(select|choose)( (year|one|an option))?[-–— ]*)$/i.test(clean(input.options[0].label))) return;
+      field.choices = [];
+      const labels = new Set<string>();
+      for (const option of Array.from(input.options).slice(1)) {
+        const text = clean(option.label);
+        if (!text || text.length > 120 || labels.has(text) || option.defaultSelected) return;
+        labels.add(text);
+        if (option.matches(':disabled,[hidden]') || option.closest('optgroup[hidden]') || !option.value) continue;
+        const id = optionIds.get(option) ?? crypto.randomUUID();
+        optionIds.set(option, id);
+        field.choices.push({ id, text });
+      }
+      if (!field.choices.length) return;
+    }
     return field;
   }
 
   const signal = binding.signal;
-  function track(input: HTMLInputElement, field: Field) {
+  function track(input: Control, field: Field) {
     const form = input.form;
     const label = input.labels?.[0];
-    const signature = () => JSON.stringify([input.id, input.name, input.pattern, input.minLength,
-      input.required, input.inputMode, input.defaultValue, form?.action, form?.method]);
+    const options = input instanceof HTMLSelectElement ? Array.from(input.options) : [];
+    const signature = () => JSON.stringify([input.id, input.name, input.required, input.inputMode,
+      ...['pattern', 'minlength', 'min', 'max', 'step', 'value'].map(k => input.getAttribute(k)),
+      form?.action, form?.method, options.map(o => [o.label, o.value, o.disabled, o.hidden])]);
     const original = signature();
     function unchanged(empty: boolean) {
+      if (input instanceof HTMLSelectElement && (input.options.length !== options.length ||
+          options.some((o, i) => o !== input.options[i]))) return false;
       return active() && input.form === form && input.labels?.[0] === label &&
         original === signature() && JSON.stringify(describe(input, field.handle, empty)) === JSON.stringify(field);
     }
     let consumed = false;
     let verified: string | undefined;
+    let option: HTMLOptionElement | undefined;
+    const matches = (value: string) => input.value === value &&
+      (!(input instanceof HTMLSelectElement) || input.selectedOptions[0] === option);
     let dirty = false;
     const markDirty = () => { dirty = true; };
     const edit = new Event('input', { bubbles: true });
@@ -86,34 +117,43 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
       if (command.op === 'undo') {
         const expected = verified;
         verified = undefined;
-        if (!expected || dirty || input.value !== expected || !unchanged(false)) return 'skipped';
+        if (!expected || dirty || !matches(expected) || !unchanged(false)) return 'skipped';
         if (!active() || Date.now() >= deadline) return 'expired';
-        input.value = '';
+        if (input instanceof HTMLSelectElement) input.selectedIndex = 0;
+        else input.value = '';
         input.dispatchEvent(new Event('input', { bubbles: true }));
         if (!unchanged(false) || input.value !== '') return 'uncertain';
         input.dispatchEvent(new Event('change', { bubbles: true }));
         await new Promise(resolve => setTimeout(resolve, 120));
         return unchanged(true) ? 'restored' : 'uncertain';
       }
-      const { value } = command;
       if (consumed) return 'skipped';
       consumed = true;
-      if (!unchanged(true) || (field.maxLength >= 0 && value.length > field.maxLength) ||
-          value.length < input.minLength || input.pattern) return 'skipped';
-      const probe = input.cloneNode(false) as HTMLInputElement;
-      probe.value = value;
-      if (probe.value !== value || !probe.validity.valid || !input.willValidate) return 'skipped';
+      if (!unchanged(true) || !input.willValidate) return 'skipped';
+      let value = command.value;
+      if (input instanceof HTMLSelectElement) {
+        option = options.find(o => optionIds.get(o) === command.value);
+        if (!option || option.matches(':disabled') || !field.choices?.some(c => c.id === command.value)) return 'skipped';
+        value = option.value;
+      } else {
+        if ((field.maxLength >= 0 && value.length > field.maxLength) ||
+            value.length < input.minLength || input.hasAttribute('pattern')) return 'skipped';
+        const probe = input.cloneNode(false) as HTMLInputElement | HTMLTextAreaElement;
+        probe.value = value;
+        if (probe.value !== value || !probe.validity.valid) return 'skipped';
+      }
       if (!active() || Date.now() >= deadline) return 'expired';
       for (const type of ['beforeinput', 'input', 'change']) {
         input.addEventListener(type, observe, { signal, capture: true });
       }
       form?.addEventListener('reset', markDirty, { signal, capture: true });
-      input.value = value;
+      if (input instanceof HTMLSelectElement && option) input.selectedIndex = option.index;
+      else input.value = value;
       input.dispatchEvent(edit);
-      if (!unchanged(false) || input.value !== value) return 'uncertain';
+      if (!unchanged(false) || !matches(value)) return 'uncertain';
       input.dispatchEvent(change);
       await new Promise(resolve => setTimeout(resolve, 120));
-      if (!unchanged(false) || input.value !== value || !input.validity.valid) return 'uncertain';
+      if (!unchanged(false) || !matches(value) || !input.validity.valid) return 'uncertain';
       verified = value;
       return 'verified';
     };
@@ -129,7 +169,8 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
       break;
     }
     const input = nodes[index];
-    if (!(input instanceof HTMLInputElement)) { scan.skipped++; continue; }
+    if (!(input instanceof HTMLInputElement || input instanceof HTMLSelectElement ||
+        input instanceof HTMLTextAreaElement)) { scan.skipped++; continue; }
     const field = describe(input, crypto.randomUUID());
     if (field === 'protected') scan.protectedCount++;
     else if (!field) scan.skipped++;

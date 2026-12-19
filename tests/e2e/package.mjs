@@ -383,6 +383,51 @@ try {
     await lost.getByText(/Unverified write/).waitFor();
     assert.deepEqual(await values(), Array(5).fill(''));
     await lost.close();
+    const controls = await readFile('fixtures/controls.html', 'utf8');
+    await source.route('https://placement.example/controls', route =>
+      route.fulfill({ contentType: 'text/html', body: controls }));
+    await source.goto('https://placement.example/controls');
+    const native = await invoke();
+    await native.getByText('1 selected', { exact: true }).waitFor();
+    assert.equal(await native.getByLabel('Date of birth', { exact: true }).isChecked(), false);
+    await native.getByLabel('Date of birth', { exact: true }).check();
+    await native.getByLabel('Skills', { exact: true }).check();
+    await fill(native);
+    await native.getByText('3 verified · 0 skipped').waitFor();
+    const nativeValues = () => source.locator('select,textarea,input').evaluateAll(nodes => nodes.map(n => n.value));
+    assert.deepEqual(await nativeValues(), ['b', 'Testing', '2000-02-29', '']);
+    await native.getByRole('button', { name: 'Undo unchanged fields' }).click();
+    await native.getByText('3 restored · 0 left unchanged').waitFor();
+    assert.deepEqual(await nativeValues(), ['', '', '', '']);
+    await native.close();
+    const replaced = await invoke();
+    await replaced.getByText('1 selected', { exact: true }).waitFor();
+    await source.evaluate(() => {
+      const item = document.querySelector('option[value=b]');
+      item.replaceWith(item.cloneNode(true));
+    });
+    await fill(replaced);
+    await replaced.getByText(/0 verified · 1 skipped/).waitFor();
+    assert.equal(await source.locator('#year').inputValue(), '');
+    await replaced.close();
+    await source.evaluate(() => document.querySelector('select').add(new Option('2028', 'd')));
+    const duplicate = await invoke();
+    await duplicate.getByText('0 selected', { exact: true }).waitFor();
+    await duplicate.close();
+    await source.evaluate(() => {
+      document.body.innerHTML = '<form><label>College email<input hidden></label>' +
+        '<label>Personal email<input readonly></label>' +
+        '<label>Reference<input autocomplete="one-time-code"></label>' +
+        '<fieldset><legend>Payment</legend><label>Full name<input></label></fieldset>' +
+        '<label for="markup"></label><input id="markup"></form>';
+      document.querySelector('[for=markup]').textContent = '<img src=x onerror=alert(1)>';
+    });
+    const deceptive = await invoke();
+    await deceptive.getByText('1 eligible · 2 protected · 2 skipped').waitFor();
+    await deceptive.getByText('<img src=x onerror=alert(1)>').waitFor();
+    assert.equal(await deceptive.locator('img').count(), 0);
+    assert.equal(await deceptive.getByRole('button', { name: /^Fill / }).count(), 0);
+    await deceptive.close();
   }
   assert.equal(external, 0);
   console.log('Packaged pages rendered, review closed, no HTTP(S) requests observed.');

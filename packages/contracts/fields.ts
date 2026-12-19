@@ -1,7 +1,8 @@
 export type Field = {
   handle: string;
   fingerprint?: string;
-  kind: 'email' | 'text' | 'tel' | 'url';
+  kind: 'email' | 'text' | 'tel' | 'url' | 'date' | 'textarea' | 'select';
+  choices?: { id: string; text: string }[];
   label: string;
   section: string;
   hint: string;

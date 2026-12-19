@@ -59,3 +59,5 @@ After unlock, choose **Switch or manage profiles** before approving a batch. Cha
 On supported low-risk text questions, **Choose answer** offers a one-time value or skip. With an unlocked profile, **Save and use** saves a named custom detail. **Remember this field on this form** is a separate opt-in for complete, distinguishable single forms. Remembered suggestions start unchecked. Revoke them under **Switch or manage profiles**. Protected fields have no override.
 
 Education supports Class 10 and 12 percentages and individual semester records for one program. The matcher leaves grade conversions, mismatched scales and unknown semesters blank. The F02–F05 unit fixtures also exercise address scope, professional details and volunteer registration.
+
+Native dates and skills text areas require individual selection. The graduation-year selector requires an empty placeholder and a unique compatible enabled option. Option replacement invalidates the reviewed control. F06–F09 browser checks cover changed controls, unsafe fields, native controls and explicit learning.

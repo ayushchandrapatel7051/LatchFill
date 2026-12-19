@@ -21,3 +21,9 @@ it('rejects academic conflicts and out of range values', () => {
   expect(validDetail('school10', '100.1')).toBe(false);
   expect(validDetail('gradYear', '28')).toBe(false);
 });
+
+it('validates native date input with calendar rules', () => {
+  expect(validDetail('birthDate', '2000-02-29')).toBe(true);
+  expect(validDetail('birthDate', '2001-02-29')).toBe(false);
+  expect(validDetail('availableDate', '03/04/2027')).toBe(false);
+});

@@ -11,6 +11,8 @@ export const details: Record<DetailKey, [ModuleKey, string]> = {
   experienceMonths: ['Employment', 'Experience in months'],
   permanentCity: ['Address', 'Permanent city'],
   mailingCity: ['Address', 'Mailing city'],
+  birthDate: ['Address', 'Date of birth (YYYY-MM-DD)'],
+  availableDate: ['Preferences', 'Available date (YYYY-MM-DD)'],
   orcid: ['Research', 'ORCID'],
 };
 export const detailKeys = Object.keys(details) as DetailKey[];
@@ -18,6 +20,11 @@ export function validDetail(key: DetailKey, value: string) {
   if (typeof value !== 'string' || value.length > 256 || /[\u0000-\u001f]/.test(value)) return false;
   if (!value) return true;
   switch (key) {
+    case 'birthDate': case 'availableDate': {
+      if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
+      const date = new Date(value + 'T00:00:00Z');
+      return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+    }
     case 'school10': case 'school12':
       return /^\d{1,3}(\.\d+)?$/.test(value) && Number(value) <= 100;
     case 'gradYear': return /^[12]\d{3}$/.test(value);

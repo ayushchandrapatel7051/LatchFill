@@ -6,7 +6,7 @@ export function initiallySelected(decision: Decision): boolean {
 }
 
 
-export type Suggestion = Decision & { value?: string };
+export type Suggestion = Decision & { value?: string; optionId?: string };
 
 function normalize(text: string) {
   return text.normalize('NFKC').toLowerCase().replace(/e-mail/g, 'email')
@@ -33,7 +33,7 @@ export function decide(field: Field, profile: Profile): Suggestion {
   const student = /^(student|education|academic|college)( details| information)?$/.test(section);
   const conflict = () => abstain('review', 'Check the field context and format.');
   if (hint && hint !== label) return conflict();
-  if (token && token !== 'on' && token !== 'off' && !((token === 'email' && label.includes('email')) ||
+  if (token && !(kind === 'date' && token === 'bday' && label === 'date of birth') && token !== 'on' && token !== 'off' && !((token === 'email' && label.includes('email')) ||
       (token === 'name' && label === 'full name') || (token === 'tel' && /^(phone|mobile)/.test(label)))) {
     return conflict();
   }
@@ -48,6 +48,21 @@ export function decide(field: Field, profile: Profile): Suggestion {
     return row.value ? { ...row, state: 'review' } : row;
   }
 
+  if (kind === 'select') {
+    if (!student || label !== 'graduation year') return conflict();
+    const year = d?.gradYear;
+    if (!year) return abstain('missing', 'No graduation year.');
+    const matches = field.choices?.filter(c => c.text === year);
+    if (matches?.length !== 1 || !matches[0]) return conflict();
+    return { ...suggest('gradYear', year, 'Education · Exact graduation option.'), optionId: matches[0].id };
+  }
+  if (kind === 'date' && (general || student)) {
+    if (label === 'date of birth') return reviewOnly(suggest('birthDate', d?.birthDate, 'Confirm date of birth.'));
+    if (label === 'available date') return reviewOnly(suggest('availableDate', d?.availableDate, 'Confirm availability.'));
+  }
+  if (kind === 'textarea' && (general || student) && label === 'skills') {
+    return reviewOnly(suggest('skills', m?.Skills, 'Check formatting before sharing skills.'));
+  }
   if (text && student) {
     if (/^(ssc|class (10|x)) (percentage|marks in %)$/.test(label)) {
       return suggest('school10', d?.school10, 'Education · Class 10 percentage.');

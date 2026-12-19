@@ -11,13 +11,23 @@ export function validScan(raw: unknown): raw is Snapshot {
       new TextEncoder().encode(JSON.stringify(raw)).length > 262144) return false;
   const handles = new Set<string>();
   for (const field of scan.fields) {
-    if (!field || typeof field !== 'object' || Object.keys(field).length !== ('fingerprint' in field ? 8 : 7) ||
+    if (!field || typeof field !== 'object' || Object.keys(field).length !== 7 + Number('fingerprint' in field) + Number('choices' in field) ||
         ('fingerprint' in field && (typeof field.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(field.fingerprint))) ||
         typeof field.handle !== 'string' || !/^[a-f0-9-]{36}$/.test(field.handle) ||
-        handles.has(field.handle) || !['email', 'text', 'tel', 'url'].includes(field.kind) ||
+        handles.has(field.handle) || !['email', 'text', 'tel', 'url', 'date', 'textarea', 'select'].includes(field.kind) ||
         !Number.isSafeInteger(field.maxLength) || field.maxLength < -1 ||
         ![field.label, field.section, field.hint, field.autocomplete].every(
           s => typeof s === 'string' && s.length <= 160) || !field.label.trim()) return false;
+    if (field.kind === 'select') {
+      if (!Array.isArray(field.choices) || !field.choices.length || field.choices.length > 100) return false;
+      for (const option of field.choices) {
+        if (!option || Object.keys(option).length !== 2 || typeof option.id !== 'string' ||
+            !/^[a-f0-9-]{36}$/.test(option.id) || handles.has(option.id) ||
+            typeof option.text !== 'string' || !option.text.trim() || option.text.length > 120) return false;
+        handles.add(option.id);
+      }
+    } else if ('choices' in field) return false;
+    if (handles.has(field.handle)) return false;
     handles.add(field.handle);
   }
   return true;

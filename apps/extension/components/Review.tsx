@@ -136,9 +136,9 @@ function Plan({ target, run, signal, scan, cancel, profile, setup, saved, access
     let skipped = 0;
     let warning = '';
     report('Filling approved answers…');
-    for (const { handle, value } of batch) {
+    for (const { handle, value, optionId } of batch) {
       if (signal.aborted || !value) return;
-      const outcome = await execute(target, run, { op: 'apply', handle, value, deadline });
+      const outcome = await execute(target, run, { op: 'apply', handle, value: optionId ?? value, deadline });
       if (outcome === 'verified') {
         verified++;
         written.current.push(handle);

@@ -33,4 +33,4 @@ export type Binding = {
 };
 
 export type DetailKey = 'school10' | 'school12' | 'usn' | 'gradYear' | 'branch' | 'workEmail'
-  | 'workTitle' | 'experienceMonths' | 'permanentCity' | 'mailingCity' | 'orcid';
+  | 'workTitle' | 'experienceMonths' | 'permanentCity' | 'mailingCity' | 'orcid' | 'birthDate' | 'availableDate';
