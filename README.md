@@ -45,3 +45,7 @@ The browser suite also builds a separate ZIP under `apps/extension/.fixture-outp
 In the F01 build, **Fill selected** sends one approved answer at a time to the captured document. Approval expires after 30 seconds or when the review ends, whichever comes first. A missing or uncertain result stops the batch. Check the site before starting another review. Websites can read or act on inserted answers immediately.
 
 **Undo unchanged fields** restores verified writes in reverse order while the review is open. It leaves edited or replaced inputs alone, including observed edits back to the inserted text. Closing the review or leaving the document ends undo. Site side effects cannot be reversed.
+
+## Vault prototype
+
+Use fictional data only. The local codec validates the current profile fields and a compact, versioned JSON envelope. Run the browser suite to test the codec against browser Web Crypto. The prototype has not received independent security review.
