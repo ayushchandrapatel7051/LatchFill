@@ -140,16 +140,19 @@ try {
     await first.getByText('0 selected').waitFor();
   }
   assert.deepEqual(await source.locator('input').evaluateAll(nodes => nodes.map(n => n.value)), Array(5).fill(''));
-  const busy = await invoke();
-  await busy.getByText('Another review is open').waitFor();
-  await busy.close();
+  // Opening LatchFill again takes over. The older review stops and locks.
+  const newer = await invoke();
+  await newer.getByText("4 eligible · 1 protected · 0 skipped").waitFor();
+  await first.getByRole('heading', { name: 'Review closed' }).waitFor();
+  assert.equal(await first.getByRole('button', { name: /^Fill / }).count(), 0);
   assert.deepEqual(await options.evaluate(async () =>
     Object.keys(await chrome.storage.session.get(null))), []);
+  await first.close();
   await source.bringToFront();
   await source.goto('https://placement.example/second');
-  await first.bringToFront();
-  await first.getByText('Review expired').waitFor();
-  await first.close();
+  await newer.bringToFront();
+  await newer.getByText('Review expired').waitFor();
+  await newer.close();
   if (!practice) {
     const temporary = await invoke();
     await temporary.getByRole('button', { name: 'Quick setup' }).click();
@@ -318,10 +321,11 @@ try {
     await press('Save profile');
     await saved.getByText(updated).waitFor();
     assert.equal(await saved.getByText(marker).count(), 0);
-    await press('Lock now');
-    await options.getByText('Session locked.').waitFor();
     await source.goto('https://placement.example/second');
+    // The popup takes over from the open settings session, which locks itself.
     const edited = await invoke();
+    await options.getByText(/Locked because LatchFill was opened from the toolbar/).waitFor();
+    assert.equal(await options.getByText(updated).count(), 0);
     await edited.getByLabel('Passphrase', { exact: true }).fill(passphrase);
     await edited.getByRole('button', { name: 'Unlock', exact: true }).click();
     await edited.getByText('1 selected', { exact: true }).waitFor();
@@ -569,8 +573,14 @@ try {
     await beside.getByText('0 selected', { exact: true }).waitFor();
     assert.equal(await beside.locator('small', { hasText: 'Confirm the adjacent label.' }).count(), 2);
     assert.equal(await beside.getByLabel('City', { exact: true }).isDisabled(), true);
+    // Select all available picks every row with an answer, never one without.
+    await beside.getByRole('button', { name: 'Select all available (2)' }).click();
+    await beside.getByText('2 selected', { exact: true }).waitFor();
+    assert.equal(await beside.getByLabel('City', { exact: true }).isChecked(), false);
+    await beside.getByRole('button', { name: 'Clear selection' }).click();
+    await beside.getByText('0 selected', { exact: true }).waitFor();
     await beside.getByLabel('Full name', { exact: true }).check();
-    await beside.getByLabel('Personal email', { exact: true }).check();
+    await beside.getByRole('button', { name: 'Select all available (2)' }).click();
     await beside.getByText('2 selected', { exact: true }).waitFor();
     await fill(beside);
     await beside.getByText('2 verified · 0 skipped').waitFor();

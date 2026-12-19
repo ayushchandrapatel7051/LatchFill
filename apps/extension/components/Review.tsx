@@ -11,7 +11,8 @@ import { Setup } from './Setup';
 import type { Profile } from '../../../packages/contracts';
 import { execute } from '../../../packages/adapter/execute';
 import type { Target } from '../../../packages/contracts/target';
-import { useState, useRef } from 'react';
+import { useState, useRef, type ReactNode } from 'react';
+import { Icon } from './Icon';
 import { practice } from '../../../fixtures/profile';
 import type { Snapshot } from '../../../packages/contracts/fields';
 import { decide, initiallySelected } from '../../../packages/matcher';
@@ -36,17 +37,16 @@ export function Review(props: Props) {
   const [vault, setVault] = useState<Unlocked>();
   const [picking, pick] = useState(false);
   const [scan, setScan] = useState(props.scan);
-  if (vault && picking) return <Profiles vault={vault} origin={origin} signal={props.signal}
+  if (vault && picking) return <Frame><Profiles vault={vault} origin={origin} signal={props.signal}
     close={props.cancel} update={setVault} choose={async current => {
       const fresh = await scanDocument(props.target, props.run);
       if (props.signal.aborted) return;
       setScan(fresh);
       setProfile(current);
       pick(false);
-    }} />;
-  if (access) return <main>
-    <strong>LatchFill</strong>
-    <p dir="ltr">{origin}</p>
+    }} /></Frame>;
+  if (access) return <Frame>
+    <p className="origin" dir="ltr"><Icon name="globe" />{origin}</p>
     <VaultAccess signal={props.signal} draft={profile.id === 'empty' ? undefined : profile}
       accept={current => {
         setVault(current);
@@ -56,11 +56,13 @@ export function Review(props: Props) {
         showAccess(false);
       }}
       cancel={() => showAccess(false)} />
-    <button type="button" onClick={() => void chrome.runtime.openOptionsPage()}>Profile settings</button>
-    <button type="button" onClick={props.cancel}>Lock now</button>
-  </main>;
-  if (editing) return <Setup origin={origin} cancel={() => edit(false)}
-    useOnce={draft => { setProfile(draft); edit(false); }} />;
+    <div className="actions split">
+      <button type="button" className="btn text" onClick={() => void chrome.runtime.openOptionsPage()}><Icon name="sliders" />Profile settings</button>
+      <button type="button" className="btn text" onClick={props.cancel}><Icon name="lock" />Lock now</button>
+    </div>
+  </Frame>;
+  if (editing) return <Frame><Setup origin={origin} cancel={() => edit(false)}
+    useOnce={draft => { setProfile(draft); edit(false); }} /></Frame>;
   return <Plan key={profile.id} {...props} scan={scan} profile={profile} saved={!!vault} manage={() => pick(true)}
     persist={vault && (async draft => {
       if (profile.id !== draft.id || props.signal.aborted) throw Error();
@@ -109,12 +111,12 @@ function Plan({ hasVault, progress, target, run, signal, scan, cancel, profile, 
   }
   const current = rows.find(row => row.handle === editing);
   if (!status && current && manualAllowed(current.field)) {
-    return <Answer field={current.field} profile={profile} origin={origin} persist={persist}
+    return <Frame title={profile.title}><Answer field={current.field} profile={profile} origin={origin} persist={persist}
       close={doneEditing} stage={(value, reason) => {
         setOverrides({ ...overrides, [editing]: { value, reason } });
         select(selected.filter(handle => handle !== editing));
         doneEditing();
-      }} />;
+      }} /></Frame>;
   }
   async function undo() {
     const handles = written.current.splice(0).reverse();
@@ -165,51 +167,80 @@ function Plan({ hasVault, progress, target, run, signal, scan, cancel, profile, 
     report(verified + ' verified · ' + skipped + ' skipped' +
       (skipped ? ' because the field changed or rejected the format.' : '') + warning);
   }
-  return <main className="review">
-    <header><strong>LatchFill</strong><span>{profile.title}</span></header>
-    <Heading>Review answers</Heading>
-    <p className="destination" dir="ltr">{origin}</p>
-    {!status && profile.id === 'empty' && <button type="button" onClick={setup}>Quick setup</button>}
-    {!status && !saved && access && (hasVault || profile.id !== 'empty') && <button type="button" onClick={access}>
-      {profile.id === 'empty' ? 'Unlock vault' : 'Save in vault'}
-    </button>}
-    {saved && !status && <button type="button" onClick={manage}>Switch or manage profiles</button>}
-    {!status && !saved && <button type="button" onClick={() => void chrome.runtime.openOptionsPage()}>Profile settings</button>}
-    {saved && <p>Saved profile · Closing locks the vault.</p>}
-    <p>{scan.fields.length} eligible · {scan.protectedCount} protected · {scan.skipped} skipped</p>
-    {scan.truncated && <p>Only part of this page was scanned.</p>}
-    {scan.protectedCount > 0 && <p>Protected fields such as verification codes stay blank.</p>}
-    {!scan.fields.length && <p>No visible, empty fields with clear labels. Scroll the form to the fields you need, then reopen LatchFill.</p>}
-    {!!scan.fields.length && <label><input type="checkbox" checked={masked} onChange={e => { reveal([]); mask(e.target.checked); }} /> Hide answers</label>}
-    <ul>{rows.map(row => <li key={row.handle}>
-      <label>
-        <input type="checkbox" checked={selected.includes(row.handle)}
-          disabled={!!status || !row.value || (!selected.includes(row.handle) && selected.length >= 50)}
-          onChange={e => select(e.target.checked ? [...selected, row.handle] : selected.filter(id => id !== row.handle))} />
-        <bdi>{row.label}</bdi>
-      </label>
-      <span className="state">{row.state}</span>
-      {row.value && <div className="answer">{masked && !shown.includes(row.handle) ? '••••••' : row.value}
-        {masked && <button type="button" aria-label={'Reveal ' + row.label}
-          aria-pressed={shown.includes(row.handle)} onClick={() =>
-            reveal(shown.includes(row.handle) ? shown.filter(id => id !== row.handle) : [...shown, row.handle])}>
-          {shown.includes(row.handle) ? 'Hide' : 'Reveal'}
-        </button>}</div>}
-      <small>{row.reason}</small>
-      {!status && manualAllowed(row.field) && (row.state !== 'skip' || overrides[row.handle]) &&
-        <button type="button" id={'choose-' + row.handle} onClick={() => edit(row.handle)}>Choose answer</button>}
-    </li>)}</ul>
-    <footer>
-    <p role="status">{status || selected.length + ' selected'}</p>
-    {!!selected.length && !status && <aside>The site can read answers as soon as they’re inserted, before submission.</aside>}
-    {!status && selected.length > 0 && <button type="button" onClick={approve}>
-      Fill {selected.length} selected
-    </button>}
-    {canUndo && <>
-      <p>Closing the popup ends undo. The site may already have read these answers.</p>
-      <button type="button" onClick={undo}>Undo unchanged fields</button>
-    </>}
-    <button type="button" onClick={cancel}>{saved ? 'Lock now' : status ? 'Close review' : 'Cancel'}</button>
+  // Answers the user can choose to fill. Selecting them is still followed by
+  // the explicit Fill step, so nothing is written without approval.
+  const available = rows.filter(row => row.value).slice(0, 50).map(row => row.handle);
+  const everything = available.length > 0 && available.every(handle => selected.includes(handle));
+  return <main className="app popup">
+    <PopupBar title={profile.title} />
+    <div className="scroll">
+      <Heading>Review answers</Heading>
+      <p className="origin" dir="ltr"><Icon name="globe" />{origin}</p>
+      <div className="intro-actions">
+        {!status && profile.id === 'empty' && <button type="button" className="btn primary" onClick={setup}>Quick setup</button>}
+        {!status && !saved && access && (hasVault || profile.id !== 'empty') &&
+          <button type="button" className="btn tonal" onClick={access}><Icon name="lock" />
+            {profile.id === 'empty' ? 'Unlock vault' : 'Save in vault'}</button>}
+        {saved && !status && <button type="button" className="btn tonal" onClick={manage}><Icon name="user" />Switch or manage profiles</button>}
+        {!status && !saved && <button type="button" className="btn text" onClick={() => void chrome.runtime.openOptionsPage()}>
+          <Icon name="sliders" />Profile settings</button>}
+      </div>
+      {saved && <p className="vault-note"><Icon name="shield" />Saved profile · Closing locks the vault.</p>}
+      <p className="stats"><b>{scan.fields.length}</b> eligible · <b>{scan.protectedCount}</b> protected · <b>{scan.skipped}</b> skipped</p>
+      {scan.truncated && <p className="notice"><Icon name="info" />Only part of this page was scanned.</p>}
+      {scan.protectedCount > 0 && <p className="notice"><Icon name="info" />Protected fields such as verification codes stay blank.</p>}
+      {!scan.fields.length && <p className="notice"><Icon name="info" />No visible, empty fields with clear labels. Scroll the form to the fields you need, then reopen LatchFill.</p>}
+      {!!scan.fields.length && <div className="toolbar-row">
+        <label className="switch"><input type="checkbox" checked={masked} onChange={e => { reveal([]); mask(e.target.checked); }} /> Hide answers</label>
+        {!status && available.length > 0 && <button type="button" className="btn text small"
+          onClick={() => select(everything ? [] : available)}>
+          {everything ? 'Clear selection' : 'Select all available (' + available.length + ')'}</button>}
+      </div>}
+      <ul className="rows">{rows.map(row => <li key={row.handle} className="row" data-state={row.state}
+        data-selected={selected.includes(row.handle) || undefined}>
+        <label className="row-main">
+          <input type="checkbox" className="check" checked={selected.includes(row.handle)}
+            disabled={!!status || !row.value || (!selected.includes(row.handle) && selected.length >= 50)}
+            onChange={e => select(e.target.checked ? [...selected, row.handle] : selected.filter(id => id !== row.handle))} />
+          <bdi className="row-label">{row.label}</bdi>
+        </label>
+        <span className="badge" data-state={row.state}>{row.state}</span>
+        {row.value && <div className="answer"><bdi>{masked && !shown.includes(row.handle) ? '••••••' : row.value}</bdi>
+          {masked && <button type="button" className="btn text small" aria-label={'Reveal ' + row.label}
+            aria-pressed={shown.includes(row.handle)} onClick={() =>
+              reveal(shown.includes(row.handle) ? shown.filter(id => id !== row.handle) : [...shown, row.handle])}>
+            {shown.includes(row.handle) ? 'Hide' : 'Reveal'}
+          </button>}</div>}
+        <small className="reason">{row.reason}</small>
+        {!status && manualAllowed(row.field) && (row.state !== 'skip' || overrides[row.handle]) &&
+          <button type="button" className="btn text small choose" id={'choose-' + row.handle} onClick={() => edit(row.handle)}>Choose answer</button>}
+      </li>)}</ul>
+    </div>
+    <footer className="action-bar">
+      <p className="selected-count" role="status">{status || selected.length + ' selected'}</p>
+      {!!selected.length && !status && <p className="risk"><Icon name="alert" /><span>The site can read answers as soon as they’re inserted, before submission.</span></p>}
+      {canUndo && <p className="risk"><Icon name="alert" /><span>Closing the popup ends undo. The site may already have read these answers.</span></p>}
+      <div className="actions">
+        {!status && selected.length > 0 && <button type="button" className="btn primary" onClick={approve}>
+          Fill {selected.length} selected
+        </button>}
+        {canUndo && <button type="button" className="btn outlined" onClick={undo}><Icon name="undo" />Undo unchanged fields</button>}
+        <button type="button" className={status && !canUndo ? 'btn primary' : 'btn outlined'} onClick={cancel}>
+          {saved && <Icon name="lock" />}{saved ? 'Lock now' : status ? 'Close review' : 'Cancel'}</button>
+      </div>
     </footer>
   </main>;
+}
+
+// The popup header and scrolling body around a single screen.
+export function PopupBar({ title }: { title?: string | undefined }) {
+  return <header className="app-bar">
+    <span className="brand"><Icon name="logo" />LatchFill</span>
+    {title && <span className="profile-chip"><span className="avatar" aria-hidden="true">{[...title][0]?.toUpperCase()}</span>
+      <bdi>{title}</bdi></span>}
+  </header>;
+}
+
+function Frame({ title, children }: { title?: string | undefined; children: ReactNode }) {
+  return <main className="app popup"><PopupBar title={title} /><div className="scroll">{children}</div></main>;
 }

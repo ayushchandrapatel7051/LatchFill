@@ -3,6 +3,7 @@ import { details, detailKeys, validDetail, validResults } from '../../../package
 import { useState } from 'react';
 import type { CustomFact, ModuleKey, Profile } from '../../../packages/contracts';
 import { modules, roleList, safeLabel, sections, type Role } from '../../../packages/profiles/setup';
+import { Icon } from './Icon';
 
 function toggle<T>(items: T[], item: T) {
   return items.includes(item) ? items.filter(x => x !== item) : [...items, item];
@@ -36,14 +37,20 @@ export function Setup({ origin, useOnce, cancel, initial, saving, busy, onboardi
   function change(id: string, patch: Partial<CustomFact>) {
     edit(custom.map(item => item.id === id ? { ...item, ...patch } : item));
   }
-  return <main className="review" onKeyDown={e => {
+
+  const count = (key: ModuleKey) => [answers[key], ...detailKeys.filter(k => details[k][0] === key).map(k => facts[k]),
+    ...(key === 'Education' ? results.map(r => r.value) : [])].filter(Boolean).length;
+  return <section className="screen setup" onKeyDown={e => {
     if (e.key === 'Escape' && !busy) cancel();
   }}>
-    <strong>LatchFill</strong>
+    {onboarding && <ol className="steps" aria-label="Setup steps">
+      <li aria-current="step"><b>1</b>Profile details</li><li><b>2</b>Encrypt</li><li><b>3</b>Use the toolbar</li>
+    </ol>}
     <Heading>{saving ? 'Profile details' : onboarding ? 'Set up your profile' : 'Quick setup'}</Heading>
-    {origin && <p dir="ltr">{origin}</p>}
-    <aside>Use fictional details for testing. {origin ? 'This popup closes when you click outside it.' : 'Save locally with a passphrase. You can edit your details later.'}</aside>
-    <form autoComplete="off" onSubmit={event => {
+    {onboarding && <p className="lede">Add the answers you reuse on forms. Everything stays on this device, encrypted with your passphrase.</p>}
+    {origin && <p className="origin" dir="ltr"><Icon name="globe" />{origin}</p>}
+    <p className="callout"><Icon name="info" /><span>Use fictional details for testing. {origin ? 'This popup closes when you click outside it.' : 'Save locally with a passphrase. You can edit your details later.'}</span></p>
+    <form className="stack-form" autoComplete="off" onSubmit={event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
       const get = (key: string) => String(data.get(key) ?? '').trim();
@@ -64,73 +71,80 @@ export function Setup({ origin, useOnce, cancel, initial, saving, busy, onboardi
         bindings: (initial?.bindings ?? []).filter(b => custom.some(c => c.id === b.customId)),
       });
     }}>
-      <fieldset>
-        <legend>Suggest sections by role (optional)</legend>
-        {roleList.map(role => <label key={role}>
+      <fieldset className="card">
+        <legend>Suggest sections by role <span className="optional">(optional)</span></legend>
+        <div className="chips">{roleList.map(role => <label key={role} className="chip">
           <input type="checkbox" checked={roles.includes(role)} onChange={() => choose(toggle(roles, role))} />
           {role}
-        </label>)}
+        </label>)}</div>
       </fieldset>
-      <fieldset>
+      <fieldset className="card">
         <legend>Basic details</legend>
-        <label>Profile nickname<input name="title" maxLength={60} defaultValue={initial?.title ?? 'Personal'} /></label>
-        <label>Full name<input name="fullName" defaultValue={initial?.fullName} maxLength={160} /></label>
-        <label>Personal email<input name="personalEmail" defaultValue={initial?.personalEmail} type="email" maxLength={254} /></label>
-        <label>College email<input name="collegeEmail" defaultValue={initial?.collegeEmail} type="email" maxLength={254} /></label>
-        <label>Phone<input name="phone" defaultValue={initial?.phone} type="tel" maxLength={32} /></label>
+        <div className="grid-2">
+          <label className="field"><span>Profile nickname</span><input name="title" maxLength={60} defaultValue={initial?.title ?? 'Personal'} /></label>
+          <label className="field"><span>Full name</span><input name="fullName" defaultValue={initial?.fullName} maxLength={160} /></label>
+          <label className="field"><span>Personal email</span><input name="personalEmail" defaultValue={initial?.personalEmail} type="email" maxLength={254} /></label>
+          <label className="field"><span>College email</span><input name="collegeEmail" defaultValue={initial?.collegeEmail} type="email" maxLength={254} /></label>
+          <label className="field"><span>Phone</span><input name="phone" defaultValue={initial?.phone} type="tel" maxLength={32} /></label>
+        </div>
       </fieldset>
-      <details open={roles.includes('Custom profile')}>
+      <details className="card section" open={roles.includes('Custom profile')}>
         <summary>All sections</summary>
-        {keys.map(key => <label key={key}>
+        <div className="chips">{keys.map(key => <label key={key} className="chip">
           <input type="checkbox" checked={extra.includes(key)} onChange={() => add(toggle(extra, key))} />
           {key}
-        </label>)}
+        </label>)}</div>
       </details>
-      {suggested.map(key => <details key={key} open={!!initial && extra.includes(key)}>
+      {suggested.map(key => <details key={key} className="card section" open={!!initial && extra.includes(key)}
+        data-count={count(key) ? count(key) + ' filled' : 'Empty'}>
         <summary>{key}</summary>
-        <label>{modules[key]}<input maxLength={256} value={answers[key] ?? ''}
-          onChange={event => update({ ...answers, [key]: event.target.value })} /></label>
-        {detailKeys.filter(k => details[k][0] === key).map(k => <label key={k}>
-          {details[k][1]}<input maxLength={256} value={facts[k] ?? ''}
-            onChange={e => detail({ ...facts, [k]: e.target.value })} />
-        </label>)}
+        <div className="grid-2">
+          <label className="field"><span>{modules[key]}</span><input maxLength={256} value={answers[key] ?? ''}
+            onChange={event => update({ ...answers, [key]: event.target.value })} /></label>
+          {detailKeys.filter(k => details[k][0] === key).map(k => <label key={k} className="field">
+            <span>{details[k][1]}</span><input maxLength={256} value={facts[k] ?? ''}
+              onChange={e => detail({ ...facts, [k]: e.target.value })} />
+          </label>)}
+        </div>
         {key === 'Education' && <>
-          <p>Enter results for one program. Preserve the original scale.</p>
-          {results.map((result, i) => <fieldset key={i}>
+          <p className="muted">Enter results for one program. Preserve the original scale.</p>
+          {results.map((result, i) => <fieldset key={i} className="result-row">
             <legend>Result {i + 1}</legend>
-            <label>Semester<input type="number" min={1} max={99} value={result.semester || ''}
+            <label className="field"><span>Semester</span><input type="number" min={1} max={99} value={result.semester || ''}
               onChange={e => changeResult(i, { semester: Number(e.target.value) })} /></label>
-            <label>Metric<select value={result.metric} onChange={e =>
+            <label className="field"><span>Metric</span><select value={result.metric} onChange={e =>
               changeResult(i, { metric: e.target.value === 'CGPA' ? 'CGPA' : 'SGPA' })}>
               <option>CGPA</option><option>SGPA</option>
             </select></label>
-            <label>Scale<select value={result.scale} onChange={e => changeResult(i, { scale: Number(e.target.value) })}>
+            <label className="field"><span>Scale</span><select value={result.scale} onChange={e => changeResult(i, { scale: Number(e.target.value) })}>
               <option>10</option><option>4</option>
             </select></label>
-            <label>Grade<input inputMode="decimal" value={result.value} maxLength={12}
+            <label className="field"><span>Grade</span><input inputMode="decimal" value={result.value} maxLength={12}
               onChange={e => changeResult(i, { value: e.target.value })} /></label>
-            <button type="button" onClick={() => grade(results.filter((_, n) => n !== i))}>Remove result</button>
+            <button type="button" className="btn text small danger" onClick={() => grade(results.filter((_, n) => n !== i))}>Remove result</button>
           </fieldset>)}
-          <button type="button" disabled={results.length >= 100} onClick={() =>
-            grade([...results, { semester: 0, metric: 'CGPA', value: '', scale: 10 }])}>Add result</button>
+          <button type="button" className="btn outlined small" disabled={results.length >= 100} onClick={() =>
+            grade([...results, { semester: 0, metric: 'CGPA', value: '', scale: 10 }])}><Icon name="plus" />Add result</button>
         </>}
       </details>)}
-      <fieldset>
+      <fieldset className="card">
         <legend>Custom details</legend>
-        <p>Use plain text only. Custom answers are never selected automatically.</p>
-        {custom.map(item => <div key={item.id}>
-          <label>Custom label<input maxLength={80} value={item.label}
+        <p className="muted">Use plain text only. Custom answers are never selected automatically.</p>
+        {custom.map(item => <div key={item.id} className="grid-2 custom-row">
+          <label className="field"><span>Custom label</span><input maxLength={80} value={item.label}
             onChange={e => change(item.id, { label: e.target.value })} /></label>
-          <label>Custom answer<input maxLength={1024} value={item.value}
+          <label className="field"><span>Custom answer</span><input maxLength={1024} value={item.value}
             onChange={e => change(item.id, { value: e.target.value })} /></label>
-          <button type="button" onClick={() => edit(custom.filter(x => x.id !== item.id))}>Remove</button>
+          <button type="button" className="btn text small danger" onClick={() => edit(custom.filter(x => x.id !== item.id))}>Remove</button>
         </div>)}
-        <button type="button" disabled={custom.length >= 20}
-          onClick={() => edit([...custom, { id: crypto.randomUUID(), label: '', value: '' }])}>Add custom detail</button>
+        <button type="button" className="btn outlined" disabled={custom.length >= 20}
+          onClick={() => edit([...custom, { id: crypto.randomUUID(), label: '', value: '' }])}><Icon name="plus" />Add custom detail</button>
       </fieldset>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>{saving ? 'Save profile' : onboarding ? 'Continue to encryption' : 'Use once'}</button>
-      <button type="button" disabled={busy} onClick={cancel}>{onboarding ? 'Skip for now' : 'Discard setup'}</button>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="form-actions">
+        <button type="submit" className="btn primary" disabled={busy}>{saving ? 'Save profile' : onboarding ? 'Continue to encryption' : 'Use once'}</button>
+        <button type="button" className="btn text" disabled={busy} onClick={cancel}>{onboarding ? 'Skip for now' : 'Discard setup'}</button>
+      </div>
     </form>
-  </main>;
+  </section>;
 }

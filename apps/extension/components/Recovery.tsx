@@ -66,49 +66,54 @@ export function Recovery({ signal, close }: { signal: AbortSignal; close: () => 
     await commit(JSON.parse(raw), rotated.envelope, signal);
     return 'Passphrase changed. Create a new backup.';
   }
-  return <section>
-    <h2>Backup and recovery</h2>
-    <p>Use fictional data only. Older backups still require their original passphrase.</p>
-    <button type="button" onClick={close}>Lock now</button>
-    <p role="status">{message}</p>
-    <fieldset disabled={busy}>
+  return <section className="screen">
+    <div className="content-head">
+      <div>
+        <h2 className="page-title">Vault and backup</h2>
+        <p className="lede">Use fictional data only. Older backups still require their original passphrase.</p>
+      </div>
+      <button type="button" className="btn primary" onClick={close}>Lock now</button>
+    </div>
+    <p className="form-status" role="status">{message}</p>
+    <fieldset className="card" disabled={busy}>
       <legend>Encrypted backup</legend>
-      <button type="button" onClick={() => void perform(download)}>Download backup</button>
-      <form autoComplete="off" onChange={() => offer(undefined)} onSubmit={e => {
+      <button type="button" className="btn tonal" onClick={() => void perform(download)}>Download backup</button>
+      <form className="grid-2" autoComplete="off" onChange={() => offer(undefined)} onSubmit={e => {
         e.preventDefault();
         const form = e.currentTarget;
         void perform(() => verify(form));
       }}>
-        <label>Backup file<input type="file" name="backup" required /></label>
-        <label>Backup passphrase<input type="password" name="phrase" required /></label>
-        <button type="submit">Verify backup</button>
+        <label className="field"><span>Backup file</span><input type="file" name="backup" required /></label>
+        <label className="field"><span>Backup passphrase</span><input type="password" name="phrase" required /></label>
+        <div className="actions"><button type="submit" className="btn outlined">Verify backup</button></div>
       </form>
-      {verified && <button type="button" onClick={() => void perform(async () => {
+      {verified && <button type="button" className="btn primary" onClick={() => void perform(async () => {
         await commit(undefined, verified, signal);
         offer(undefined);
         return 'Backup restored. Unlock from a new review.';
       })}>Restore verified backup</button>}
     </fieldset>
-    <fieldset disabled={busy}>
+    <fieldset className="card" disabled={busy}>
       <legend>Change passphrase</legend>
-      <form autoComplete="off" onSubmit={e => {
+      <form className="grid-2" autoComplete="off" onSubmit={e => {
         e.preventDefault();
         const form = e.currentTarget;
         void perform(() => change(form));
       }}>
-        <label>Current passphrase<input type="password" name="current" required /></label>
-        <label>New passphrase<input type="password" name="next" required /></label>
-        <label>Confirm new passphrase<input type="password" name="confirm" required /></label>
-        <button type="submit">Change passphrase</button>
+        <label className="field"><span>Current passphrase</span><input type="password" name="current" required /></label>
+        <span />
+        <label className="field"><span>New passphrase</span><input type="password" name="next" required /></label>
+        <label className="field"><span>Confirm new passphrase</span><input type="password" name="confirm" required /></label>
+        <div className="actions"><button type="submit" className="btn outlined">Change passphrase</button></div>
       </form>
     </fieldset>
-    <fieldset disabled={busy}>
+    <fieldset className="card danger-zone" disabled={busy}>
       <legend>Local reset</legend>
-      <p>Download a backup first. Reset erases all local profiles. Exported files and answers already sent to sites remain.</p>
-      {resetting === undefined ? <button type="button" onClick={() => void perform(async () => {
+      <p className="muted">Download a backup first. Reset erases all local profiles. Exported files and answers already sent to sites remain.</p>
+      {resetting === undefined ? <button type="button" className="btn outlined danger" onClick={() => void perform(async () => {
         confirm(await existing());
         return 'Confirm below to erase this vault.';
-      })}>Reset vault</button> : <form onSubmit={e => {
+      })}>Reset vault</button> : <form className="stack" onSubmit={e => {
         e.preventDefault();
         const typed = String(new FormData(e.currentTarget).get('typed'));
         void perform(async () => {
@@ -118,9 +123,11 @@ export function Recovery({ signal, close }: { signal: AbortSignal; close: () => 
         });
       }}>
         <button type="submit" disabled hidden>Reset requires explicit confirmation</button>
-        <label>Type RESET<input autoComplete="off" name="typed" required pattern="RESET" /></label>
-        <button type="submit">Erase local vault</button>
-        <button type="button" onClick={() => { confirm(undefined); show('Reset cancelled.'); }}>Cancel reset</button>
+        <label className="field"><span>Type RESET</span><input autoComplete="off" name="typed" required pattern="RESET" /></label>
+        <div className="actions">
+          <button type="submit" className="btn danger-fill">Erase local vault</button>
+          <button type="button" className="btn text" onClick={() => { confirm(undefined); show('Reset cancelled.'); }}>Cancel reset</button>
+        </div>
       </form>}
     </fieldset>
   </section>;

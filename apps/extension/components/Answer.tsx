@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import type { Profile } from '../../../packages/contracts';
 import type { Field } from '../../../packages/contracts/fields';
 import { safeLabel } from '../../../packages/profiles/setup';
+import { Icon } from './Icon';
 
 export function Answer({ field, profile, origin, stage, persist, close }: {
   field: Field;
@@ -46,35 +47,36 @@ export function Answer({ field, profile, origin, stage, persist, close }: {
       warn('Could not save. Check for a duplicate label or a changed vault.');
     } finally { pending.current = false; setBusy(false); }
   }
-  return <main className="review" onKeyDown={e => {
+  return <section className="screen" onKeyDown={e => {
     if (e.key === 'Escape' && !busy) close();
   }}>
-    <strong>{profile.title}</strong>
-    <p dir="ltr">{origin}</p>
+    <p className="origin" dir="ltr"><Icon name="globe" />{origin}</p>
     <Heading><bdi>{field.label}</bdi></Heading>
-    <p>Review your answer before filling. Nothing is sent to the site here.</p>
-    <fieldset disabled={busy}>
+    <p className="muted">Review your answer before filling. Nothing is sent to the site here.</p>
+    <fieldset className="card" disabled={busy}>
       <legend>Answer source</legend>
-      <label>Choose detail
+      <label className="field"><span>Choose detail</span>
         <select value={id} onChange={e => choose(e.target.value)}>
           <option value="">New answer</option>
           {profile.custom?.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
       </label>
-      <label>Answer<input autoComplete="off" maxLength={1024} readOnly={!!fact}
+      <label className="field"><span>Answer</span><input autoComplete="off" maxLength={1024} readOnly={!!fact}
         value={value} onChange={e => change(e.target.value)} /></label>
-      <button type="button" disabled={!valid || remember} onClick={() => stage(value, 'This review only')}>Fill once</button>
-      <button type="button" onClick={() => stage('', 'Skipped by you.')}>Skip</button>
-      {persist && <>
-        {!fact && <label>Saved detail label<input autoComplete="off" maxLength={80}
+      <div className="actions wrap">
+        <button type="button" className="btn primary" disabled={!valid || remember} onClick={() => stage(value, 'This review only')}>Fill once</button>
+        <button type="button" className="btn outlined" onClick={() => stage('', 'Skipped by you.')}>Skip</button>
+      </div>
+      {persist && <div className="save-block">
+        {!fact && <label className="field"><span>Saved detail label</span><input autoComplete="off" maxLength={80}
           value={label} onChange={e => rename(e.target.value)} /></label>}
-        {fingerprint && <label><input type="checkbox" checked={remember}
+        {fingerprint && <label className="inline-check"><input type="checkbox" className="check" checked={remember}
           onChange={e => learn(e.target.checked)} />Remember this field on this form</label>}
-        {remember && <p>This replaces any previous link for this field. Future suggestions start unchecked.</p>}
-        <button type="button" onClick={save} disabled={!valid || (!fact && !label.trim())}>Save and use</button>
-      </>}
-      <button type="button" onClick={close}>Back</button>
+        {remember && <p className="muted">This replaces any previous link for this field. Future suggestions start unchecked.</p>}
+        <button type="button" className="btn tonal" onClick={save} disabled={!valid || (!fact && !label.trim())}>Save and use</button>
+      </div>}
     </fieldset>
-    {error && <p role="alert">{error}</p>}
-  </main>;
+    <button type="button" className="btn text" onClick={close}>Back</button>
+    {error && <p className="error" role="alert">{error}</p>}
+  </section>;
 }

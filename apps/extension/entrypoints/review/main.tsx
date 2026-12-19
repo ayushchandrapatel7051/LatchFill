@@ -6,21 +6,33 @@ import { scanDocument } from '../../../../packages/adapter/scan';
 import { createRoot } from 'react-dom/client';
 import { capture, connected } from '../../../../packages/adapter/target';
 import { validTarget } from '../../../../packages/contracts/target';
+import { Icon } from '../../components/Icon';
 import '../style.css';
 import './popup.css';
 
 const token = crypto.randomUUID().replaceAll('-', '');
 const root = createRoot(document.getElementById('root')!);
 
+const explain: Record<string, string> = {
+  'No form connected': 'Open a supported HTTPS page and click the toolbar button again.',
+  'Review closed': 'LatchFill was opened from another tab or from settings, so this review stopped. Click the toolbar button to start again.',
+};
+
 function unavailable(title = 'No form connected', progress = '') {
-  root.render(<main>
-    <strong>LatchFill</strong>
-    <Heading>{title}</Heading>
-    {progress && <p role="alert">{progress} No further writes will be sent. Undo has ended.</p>}
-    <p>{title === 'Another review is open' ? 'Lock your open profile settings or other review, then try again.' :
-      'Open a supported HTTPS page and click the toolbar button again.'}</p>
-    <button type="button" onClick={() => void chrome.runtime.openOptionsPage()}>Profile settings</button>
-    <button type="button" onClick={() => window.close()}>Close review</button>
+  root.render(<main className="app popup">
+    <header className="app-bar"><span className="brand"><Icon name="logo" />LatchFill</span></header>
+    <div className="scroll center">
+      <div className="hero-icon muted-icon"><Icon name={title === 'No form connected' ? 'globe' : 'lock'} /></div>
+      <Heading>{title}</Heading>
+      {progress && <p className="notice warn" role="alert"><Icon name="alert" />
+        <span>{progress} No further writes will be sent. Undo has ended.</span></p>}
+      <p className="muted">{explain[title] ?? 'Click the toolbar button to start a new review.'}</p>
+    </div>
+    <footer className="action-bar"><div className="actions">
+      <button type="button" className="btn secondary" onClick={() => void chrome.runtime.openOptionsPage()}>
+        <Icon name="sliders" />Profile settings</button>
+      <button type="button" className="btn primary" onClick={() => window.close()}>Close review</button>
+    </div></footer>
   </main>);
 }
 
@@ -29,8 +41,11 @@ function unavailable(title = 'No form connected', progress = '') {
 const invoked = chrome.extension.getViews({ type: 'popup' }).includes(window)
   ? chrome.tabs.query({ active: true, currentWindow: true })
   : Promise.resolve([]);
-void navigator.locks.request('latchfill-session', { ifAvailable: true }, async lock => {
-  if (!lock) return unavailable('Another review is open');
+// One unlocked session at a time. The newest review takes over: settings or an
+// older review that held the lock stops, aborts its writes and locks itself.
+let ended: ((title: string) => void) | undefined;
+let lost = false;
+void navigator.locks.request('latchfill-session', { steal: true }, async () => {
   const tabs = await invoked;
   if (tabs.length !== 1 || !tabs[0]) return unavailable();
   const target = await capture(tabs[0], token);
@@ -43,22 +58,23 @@ void navigator.locks.request('latchfill-session', { ifAvailable: true }, async l
   await new Promise<void>(finish => {
     let progress = '';
     const owner = new AbortController();
-    const stop = () => {
+    const stop = (title = 'Review expired') => {
       if (owner.signal.aborted) return;
       owner.abort();
       void release(target, token).catch(() => undefined);
       clearTimeout(timer);
       chrome.tabs.onUpdated.removeListener(updated);
       chrome.tabs.onRemoved.removeListener(removed);
-      window.removeEventListener('pagehide', stop);
+      window.removeEventListener('pagehide', hide);
       window.removeEventListener('focus', check);
       document.removeEventListener('visibilitychange', check);
-      unavailable('Review expired', progress);
+      unavailable(title, progress);
       finish();
     };
+    ended = stop;
     const check = () => {
       if (!validTarget(target, Date.now())) return stop();
-      void connected(target, token).then(ok => { if (!ok) stop(); }, stop);
+      void connected(target, token).then(ok => { if (!ok) stop(); }, () => stop());
     };
     const guard = (event: Event) => {
       if (validTarget(target, Date.now())) return;
@@ -76,9 +92,15 @@ void navigator.locks.request('latchfill-session', { ifAvailable: true }, async l
     chrome.tabs.onUpdated.addListener(updated);
     chrome.tabs.onRemoved.addListener(removed);
     const timer = setTimeout(stop, target.expiresAt - Date.now());
-    window.addEventListener('pagehide', stop);
+    const hide = () => stop();
+    window.addEventListener('pagehide', hide);
     window.addEventListener('focus', check);
     document.addEventListener('visibilitychange', check);
+    if (lost) return stop('Review closed');
     root.render(<Review hasVault={hasVault} progress={message => { progress = message; }} target={target} run={token} signal={owner.signal} scan={scan} cancel={() => { stop(); window.close(); }} />);
   });
-}).catch(() => unavailable());
+}).catch((error: unknown) => {
+  lost = error instanceof DOMException && error.name === 'AbortError';
+  if (ended) ended(lost ? 'Review closed' : 'Review expired');
+  else unavailable(lost ? 'Review closed' : undefined);
+});

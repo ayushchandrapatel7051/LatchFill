@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import type { Profile } from '../../../packages/contracts';
 import { create, unlock, type Unlocked } from '../../../packages/vault/codec';
 import { commit, readVault } from '../../../packages/vault/repository';
+import { Icon } from './Icon';
 
 export function VaultAccess({ draft, signal, accept, cancel }: {
   draft?: Profile | undefined;
@@ -50,15 +51,16 @@ export function VaultAccess({ draft, signal, accept, cancel }: {
       setBusy(false);
     }
   }
-  return <section>
+  return <section className="vault-access">
+    <div className="hero-icon"><Icon name={draft ? 'shield' : 'lock'} /></div>
     <h2>{draft ? 'Create a local vault' : 'Unlock your vault'}</h2>
-    <p>{draft ? 'Choose a unique passphrase of at least 12 characters. Losing it can make your profile inaccessible.' : 'Your saved answers stay encrypted between sessions.'}</p>
-    <form autoComplete="off" onSubmit={e => { e.preventDefault(); void submit(e.currentTarget); }}>
-      <label>Passphrase<input type="password" name="phrase" autoComplete="off" maxLength={4096} required /></label>
-      {draft && <label>Confirm passphrase<input type="password" name="confirm" autoComplete="off" required /></label>}
-      <button type="submit" disabled={busy}>{draft ? 'Create vault' : 'Unlock'}</button>
-      <button type="button" disabled={busy} onClick={cancel}>Back</button>
+    <p className="muted">{draft ? 'Choose a unique passphrase of at least 12 characters. Losing it can make your profile inaccessible.' : 'Your saved answers stay encrypted between sessions.'}</p>
+    <form className="stack" autoComplete="off" onSubmit={e => { e.preventDefault(); void submit(e.currentTarget); }}>
+      <label className="field"><span>Passphrase</span><input type="password" name="phrase" autoComplete="off" maxLength={4096} required /></label>
+      {draft && <label className="field"><span>Confirm passphrase</span><input type="password" name="confirm" autoComplete="off" required /></label>}
+      <button type="submit" className="btn primary block" disabled={busy}>{draft ? 'Create vault' : 'Unlock'}</button>
+      <button type="button" className="btn text" disabled={busy} onClick={cancel}>Back</button>
     </form>
-    <p role="status">{busy ? 'Checking vault…' : error}</p>
+    <p className="form-status" role="status">{busy ? 'Checking vault…' : error}</p>
   </section>;
 }
