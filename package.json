@@ -7,6 +7,7 @@
     "dev": "wxt apps/extension",
     "check": "wxt prepare apps/extension && tsc --noEmit && tsc -p packages/matcher",
     "test": "vitest run",
+    "test:e2e": "pnpm verify:package && node tests/e2e/package.mjs",
     "build": "wxt build apps/extension",
     "verify:package": "wxt zip apps/extension && node scripts/verify-package.mjs"
   },
@@ -20,6 +21,7 @@
     "@types/react-dom": "^19.2.0",
     "@wxt-dev/module-react": "^1.1.5",
     "fflate": "^0.8.2",
+    "playwright-core": "1.61.0",
     "typescript": "~5.9.3",
     "vitest": "^4.0.0",
     "wxt": "^0.20.15"

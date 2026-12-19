@@ -27,3 +27,13 @@ Use `pnpm dev` for local UI development. Only the production build is intended f
 - `packages/matcher` handles decision policy. A separate compiler check excludes browser and Node globals.
 - `tests` covers decisions and rejection of unsafe manifests.
 - `scripts` checks packaged output. Production requests only `activeTab`, `scripting` and `storage`.
+
+## Browser smoke test
+
+With an extension-capable Chromium executable installed, run the following command using its path.
+
+```sh
+CHROMIUM_PATH=/usr/bin/brave-browser pnpm test:e2e
+```
+
+The test unpacks a fresh ZIP into a temporary directory, starts a disposable browser profile, checks worker registration and opens both pages directly. It blocks and counts HTTP(S) requests intercepted while exercising the pages. This leaves the real toolbar click and full network audit for separate testing.
