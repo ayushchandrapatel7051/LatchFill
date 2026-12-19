@@ -1,6 +1,6 @@
 import { offerLife, secureOrigin, validTarget, type Target } from '../contracts/target';
 
-type BoundWindow = Window & { latchTargets?: Map<string, () => boolean> };
+export type BoundWindow = Window & { latchTargets?: Map<string, () => boolean> };
 
 // This function runs without module scope in the isolated world.
 function bind(origin: string, token: string, deadline: number) {

@@ -1,3 +1,4 @@
+import { scanDocument } from '../../../../packages/adapter/scan';
 import { createRoot } from 'react-dom/client';
 import { connected } from '../../../../packages/adapter/target';
 import { tokenPattern } from '../../../../packages/contracts/target';
@@ -22,6 +23,7 @@ void navigator.locks.request('latchfill-session', { ifAvailable: true }, async l
   if (!tokenPattern.test(token) || !target) return unavailable();
   if (!lock) return unavailable('Another review is open');
   if (!await connected(target, token)) return unavailable('Page changed');
+  const scan = await scanDocument(target, token);
   await new Promise<void>(finish => {
     const stop = () => {
       clearTimeout(timer);
@@ -48,6 +50,8 @@ void navigator.locks.request('latchfill-session', { ifAvailable: true }, async l
       <strong>LatchFill</strong>
       <h1>Review destination</h1>
       <p dir="ltr">{target.origin}</p>
+      <p>{scan.fields.length} eligible · {scan.protectedCount} protected · {scan.skipped} skipped</p>
+      {scan.truncated && <p>Only part of this page was scanned.</p>}
       <button type="button" onClick={() => { stop(); window.close(); }}>Cancel</button>
     </main>);
   });

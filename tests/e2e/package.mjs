@@ -68,6 +68,7 @@ try {
   }
   const first = await invoke();
   await first.getByText('https://placement.example', { exact: true }).waitFor();
+  await first.getByText("4 eligible · 1 protected · 0 skipped").waitFor();
   assert.equal(first.url(), new URL('review.html', base).href);
   const busy = await invoke();
   await busy.getByText('Another review is open').waitFor();
@@ -79,6 +80,18 @@ try {
   await first.bringToFront();
   await first.getByText('Review expired').waitFor();
   await first.close();
+  await source.evaluate(() => {
+    document.querySelector('#college').value = 'occupied';
+    document.querySelector('#personal').disabled = true;
+    document.querySelector('#four').parentElement.style.opacity = '0';
+    document.querySelector('label[for=aggregate]').textContent = 'x'.repeat(161);
+    document.body.appendChild(document.createElement('iframe')).srcdoc =
+      '<label>College email<input type=email></label>';
+  });
+  const refused = await invoke();
+  await refused.getByText('0 eligible · 1 protected · 4 skipped').waitFor();
+  assert.equal(await refused.getByText('occupied').count(), 0);
+  await refused.close();
   assert.equal(external, 0);
   console.log('Packaged pages rendered, review closed, no HTTP(S) requests observed.');
 } finally {
