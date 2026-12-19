@@ -8,6 +8,7 @@ type Binding = {
   active: () => boolean;
   clear: () => void;
   signal: AbortSignal;
+  attempted?: boolean;
   execute?: (command: Operation) => Promise<Outcome>;
 };
 export type BoundWindow = Window & { latchTargets?: Map<string, Binding> };

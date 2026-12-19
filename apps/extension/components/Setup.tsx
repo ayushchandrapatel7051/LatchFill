@@ -6,15 +6,18 @@ function toggle<T>(items: T[], item: T) {
   return items.includes(item) ? items.filter(x => x !== item) : [...items, item];
 }
 
-export function Setup({ origin, useOnce, cancel }: {
+export function Setup({ origin, useOnce, cancel, initial, saving, busy }: {
   origin: string;
+  initial?: Profile | undefined;
+  saving?: boolean;
+  busy?: boolean;
   useOnce: (profile: Profile) => void;
   cancel: () => void;
 }) {
   const [roles, choose] = useState<Role[]>([]);
-  const [extra, add] = useState<ModuleKey[]>([]);
-  const [answers, update] = useState<Partial<Record<ModuleKey, string>>>({});
-  const [custom, edit] = useState<CustomFact[]>([]);
+  const [extra, add] = useState<ModuleKey[]>(Object.keys(initial?.modules ?? {}) as ModuleKey[]);
+  const [answers, update] = useState<Partial<Record<ModuleKey, string>>>(initial?.modules ?? {});
+  const [custom, edit] = useState<CustomFact[]>([...initial?.custom ?? []]);
   const [error, warn] = useState('');
   const suggested = sections(roles, extra);
   const keys = Object.keys(modules) as ModuleKey[];
@@ -23,9 +26,9 @@ export function Setup({ origin, useOnce, cancel }: {
   }
   return <main className="review">
     <strong>LatchFill</strong>
-    <h1>Quick setup</h1>
+    <h1>{saving ? 'Profile details' : 'Quick setup'}</h1>
     <p dir="ltr">{origin}</p>
-    <aside>Use fictional details for testing. Nothing is saved. This review expires two minutes after the toolbar click.</aside>
+    <aside>Use fictional details for testing. Only explicit saves persist. This review expires two minutes after the toolbar click.</aside>
     <form autoComplete="off" onSubmit={event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
@@ -37,9 +40,9 @@ export function Setup({ origin, useOnce, cancel }: {
         return;
       }
       useOnce({
-        id: crypto.randomUUID(), title: get('title') || 'Personal', fullName: get('fullName'),
+        ...initial, id: initial?.id ?? crypto.randomUUID(), title: get('title') || 'Personal', fullName: get('fullName'),
         phone: get('phone'), personalEmail: get('personalEmail'), collegeEmail: get('collegeEmail'),
-        results: [], custom, modules: answers,
+        results: initial?.results ?? [], custom, modules: answers,
       });
     }}>
       <fieldset>
@@ -51,11 +54,11 @@ export function Setup({ origin, useOnce, cancel }: {
       </fieldset>
       <fieldset>
         <legend>Basic details</legend>
-        <label>Profile nickname<input name="title" maxLength={60} defaultValue="Personal" /></label>
-        <label>Full name<input name="fullName" maxLength={160} /></label>
-        <label>Personal email<input name="personalEmail" type="email" maxLength={254} /></label>
-        <label>College email<input name="collegeEmail" type="email" maxLength={254} /></label>
-        <label>Phone<input name="phone" type="tel" maxLength={32} /></label>
+        <label>Profile nickname<input name="title" maxLength={60} defaultValue={initial?.title ?? 'Personal'} /></label>
+        <label>Full name<input name="fullName" defaultValue={initial?.fullName} maxLength={160} /></label>
+        <label>Personal email<input name="personalEmail" defaultValue={initial?.personalEmail} type="email" maxLength={254} /></label>
+        <label>College email<input name="collegeEmail" defaultValue={initial?.collegeEmail} type="email" maxLength={254} /></label>
+        <label>Phone<input name="phone" defaultValue={initial?.phone} type="tel" maxLength={32} /></label>
       </fieldset>
       <details open={roles.includes('Custom profile')}>
         <summary>All sections</summary>
@@ -83,8 +86,8 @@ export function Setup({ origin, useOnce, cancel }: {
           onClick={() => edit([...custom, { id: crypto.randomUUID(), label: '', value: '' }])}>Add custom detail</button>
       </fieldset>
       {error && <p role="alert">{error}</p>}
-      <button type="submit">Use once</button>
-      <button type="button" onClick={cancel}>Discard setup</button>
+      <button type="submit" disabled={busy}>{saving ? 'Save profile' : 'Use once'}</button>
+      <button type="button" disabled={busy} onClick={cancel}>Discard setup</button>
     </form>
   </main>;
 }

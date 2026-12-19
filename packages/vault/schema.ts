@@ -59,5 +59,6 @@ export function validate(value: unknown): asserts value is Vault {
   if (!record(value, ['schemaVersion', 'profiles']) || value.schemaVersion !== 1 ||
       !Array.isArray(value.profiles) || value.profiles.length > 20 ||
       !value.profiles.every(profile) ||
+      new Set(value.profiles.map(p => p.title.trim().normalize('NFKC').toLowerCase())).size !== value.profiles.length ||
       new Set(value.profiles.map(p => p.id)).size !== value.profiles.length) throw Error('Invalid vault data');
 }

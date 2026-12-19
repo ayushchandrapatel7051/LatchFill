@@ -1,3 +1,6 @@
+import { Profiles } from './Profiles';
+import { scanDocument } from '../../../packages/adapter/scan';
+import type { Unlocked } from '../../../packages/vault/codec';
 import { VaultAccess } from './VaultAccess';
 import { Setup } from './Setup';
 import type { Profile } from '../../../packages/contracts';
@@ -23,25 +26,42 @@ export function Review(props: Props) {
     { id: 'empty', title: 'Empty temporary profile', results: [] });
   const [editing, edit] = useState(false);
   const [access, showAccess] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [vault, setVault] = useState<Unlocked>();
+  const [picking, pick] = useState(false);
+  const [scan, setScan] = useState(props.scan);
+  if (vault && picking) return <Profiles vault={vault} origin={origin} signal={props.signal}
+    close={props.cancel} update={setVault} choose={async current => {
+      const fresh = await scanDocument(props.target, props.run);
+      if (props.signal.aborted) return;
+      setScan(fresh);
+      setProfile(current);
+      pick(false);
+    }} />;
   if (access) return <main>
     <strong>LatchFill</strong>
     <p dir="ltr">{origin}</p>
     <VaultAccess signal={props.signal} draft={profile.id === 'empty' ? undefined : profile}
-      accept={current => { setProfile(current); setSaved(true); showAccess(false); }}
+      accept={current => {
+        setVault(current);
+        const [only] = current.data.profiles;
+        if (only && current.data.profiles.length === 1) setProfile(only);
+        else pick(true);
+        showAccess(false);
+      }}
       cancel={() => showAccess(false)} />
     <button type="button" onClick={props.cancel}>Lock now</button>
   </main>;
   if (editing) return <Setup origin={origin} cancel={() => edit(false)}
     useOnce={draft => { setProfile(draft); edit(false); }} />;
-  return <Plan key={profile.id} {...props} profile={profile} saved={saved}
+  return <Plan key={profile.id} {...props} scan={scan} profile={profile} saved={!!vault} manage={() => pick(true)}
     access={sample ? undefined : () => showAccess(true)} setup={() => edit(true)} />;
 }
 
-function Plan({ target, run, signal, scan, cancel, profile, setup, saved, access }: Props & {
+function Plan({ target, run, signal, scan, cancel, profile, setup, saved, access, manage }: Props & {
   profile: Profile;
   setup: () => void;
   saved: boolean;
+  manage: () => void;
   access: (() => void) | undefined;
 }) {
   const { origin } = target;
@@ -107,6 +127,7 @@ function Plan({ target, run, signal, scan, cancel, profile, setup, saved, access
     {!status && !saved && access && <button type="button" onClick={access}>
       {profile.id === 'empty' ? 'Unlock vault' : 'Save in vault'}
     </button>}
+    {saved && !status && <button type="button" onClick={manage}>Switch or manage profiles</button>}
     {saved && <p>Saved profile · Locking clears the preview.</p>}
     <p>{scan.fields.length} eligible · {scan.protectedCount} protected · {scan.skipped} skipped</p>
     {scan.truncated && <p>Only part of this page was scanned.</p>}

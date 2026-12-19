@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import type { Profile } from '../../../packages/contracts';
-import { create, unlock } from '../../../packages/vault/codec';
+import { create, unlock, type Unlocked } from '../../../packages/vault/codec';
 import { commit, readVault } from '../../../packages/vault/repository';
 
 export function VaultAccess({ draft, signal, accept, cancel }: {
   draft?: Profile | undefined;
   signal: AbortSignal;
-  accept: (profile: Profile) => void;
+  accept: (vault: Unlocked) => void;
   cancel: () => void;
 }) {
   const pending = useRef(false);
@@ -33,15 +33,14 @@ export function VaultAccess({ draft, signal, accept, cancel }: {
         }
         const next = await create({ schemaVersion: 1, profiles: [draft] }, phrase);
         await commit(undefined, next.envelope, signal);
-        if (!signal.aborted) accept(draft);
+        if (!signal.aborted) accept(next);
       } else {
         if (raw === undefined) {
           warn('No saved profile yet. Start with Quick setup.');
           return;
         }
-        const { data } = await unlock(raw, phrase);
-        if (data.profiles.length !== 1 || !data.profiles[0]) throw Error();
-        if (!signal.aborted) accept(data.profiles[0]);
+        const current = await unlock(raw, phrase);
+        if (!signal.aborted) accept(current);
       }
     } catch {
       warn(draft ? 'Could not save. Check your vault before retrying.' :

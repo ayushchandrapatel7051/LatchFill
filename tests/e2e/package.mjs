@@ -214,6 +214,29 @@ try {
     await restored.getByRole('button', { name: 'Unlock', exact: true }).click();
     await restored.getByText('1 selected', { exact: true }).waitFor();
     assert.ok(await restored.evaluate(m => document.body.innerText.includes(m), marker));
+    const button = name => restored.getByRole('button', { name, exact: true });
+    const manage = () => button('Switch or manage profiles').click();
+    const group = name => restored.getByRole('group', { name, exact: true });
+    await manage();
+    await button('Add profile').click();
+    await restored.getByLabel('Profile nickname').fill('Second');
+    await button('Save profile').click();
+    await group('Second').getByRole('button', { name: 'Edit' }).click();
+    await restored.getByLabel('Profile nickname').fill('Blank profile');
+    await button('Save profile').click();
+    await source.locator('#college').fill('edited@campus.example');
+    await group('Blank profile').getByRole('button', { name: 'Review with this profile' }).click();
+    await restored.getByText('0 selected', { exact: true }).waitFor();
+    await restored.getByText('3 eligible · 1 protected · 1 skipped').waitFor();
+    assert.ok(await restored.evaluate(m => !document.body.innerText.includes(m), marker));
+    assert.equal(await restored.getByRole('button', { name: /^Fill / }).count(), 0);
+    await manage();
+    await group('Blank profile').getByRole('button', { name: 'Delete' }).click();
+    await button('Confirm deletion').click();
+    await group('Blank profile').waitFor({ state: 'detached' });
+    await group('Personal').getByRole('button', { name: 'Review with this profile' }).click();
+    await restored.getByText('1 selected', { exact: true }).waitFor();
+    assert.ok(await restored.evaluate(m => document.body.innerText.includes(m), marker));
     await restored.close();
     const clean = await chromium.launchPersistentContext('', {
       executablePath: process.env.CHROMIUM_PATH, channel: 'chromium',

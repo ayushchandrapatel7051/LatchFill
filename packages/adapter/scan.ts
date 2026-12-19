@@ -8,7 +8,7 @@ function inspect(origin: string, run: string): Snapshot | null {
   const binding = host.latchTargets?.get(run);
   const active = () => window === top && location.origin === origin &&
     binding?.active() === true;
-  if (!binding || binding.execute || !active()) return null;
+  if (!binding || binding.attempted || !active()) return null;
 
   const blocked = /password|passcode|otp|two.?factor|2fa|mfa|identity|beneficiary|emergency|guardian|parent|spouse|relative|reference.?contact|referee|nominee|depend[ae]nt|one.?time|verification|authenticat|security|captcha|credit|debit|card|cvv|cvc|cc-|payment|bank|account|routing|iban|swift|tax|government|national.?id|social.?security|ssn|aadha|passport|licen[cs]e|medical|health|disabil|insurance|diagnos|consent|terms|agree|legal|eligib|citizenship|visa|authoriz|declar|signature|gender|religion|caste|birth|\b(pin|pan|tin|dob)\b/i;
   const unsafeForm = /sign.?in|log.?in|password|payment|checkout|billing|bank|credit.?card/i;
@@ -146,6 +146,7 @@ function inspect(origin: string, run: string): Snapshot | null {
       if (Object.keys(command).length !== 4 || typeof command.value !== 'string' ||
           !command.value || command.value.length > 1024) return 'expired';
     } else if (command.op !== 'undo' || Object.keys(command).length !== 3) return 'expired';
+    binding.attempted = true;
     const operate = records.get(command.handle);
     return operate ? operate(command) : 'skipped';
   };
