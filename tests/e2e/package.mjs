@@ -22,6 +22,7 @@ try {
     executablePath: process.env.CHROMIUM_PATH,
     channel: 'chromium',
     args: [
+      '--enable-unsafe-extension-debugging',
       '--disable-extensions-except=' + extension,
       '--load-extension=' + extension,
       '--host-resolver-rules=MAP * ~NOTFOUND',
@@ -49,8 +50,35 @@ try {
   await review.getByRole('heading', { name: 'No form connected' }).waitFor();
   await Promise.all([
     review.waitForEvent('close'),
-    review.getByRole('button', { name: 'Close review' }).click(),
+    review.getByRole('button', { name: 'Close review' }).click().catch(error => { if (!review.isClosed()) throw error; }),
   ]);
+  const fixture = await readFile('fixtures/placement.html', 'utf8');
+  const source = await context.newPage();
+  await source.route('https://placement.example/**', route =>
+    route.fulfill({ contentType: 'text/html', body: fixture }));
+  await source.goto('https://placement.example/first');
+  const browserSession = await context.browser().newBrowserCDPSession();
+  const { targetInfos } = await browserSession.send('Target.getTargets', { filter: [{ type: 'tab' }] });
+  const targetInfo = targetInfos.find(info => info.url === source.url());
+  async function invoke() {
+    await source.bringToFront();
+    const opened = context.waitForEvent('page');
+    await Promise.all([opened, browserSession.send('Extensions.triggerAction', { id: base.hostname, targetId: targetInfo.targetId })]);
+    return opened;
+  }
+  const first = await invoke();
+  await first.getByText('https://placement.example', { exact: true }).waitFor();
+  assert.equal(first.url(), new URL('review.html', base).href);
+  const busy = await invoke();
+  await busy.getByText('Another review is open').waitFor();
+  await busy.close();
+  assert.deepEqual(await options.evaluate(async () =>
+    Object.keys(await chrome.storage.session.get(null))), []);
+  await source.bringToFront();
+  await source.goto('https://placement.example/second');
+  await first.bringToFront();
+  await first.getByText('Review expired').waitFor();
+  await first.close();
   assert.equal(external, 0);
   console.log('Packaged pages rendered, review closed, no HTTP(S) requests observed.');
 } finally {

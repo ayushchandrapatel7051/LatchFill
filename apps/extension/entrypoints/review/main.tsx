@@ -1,11 +1,54 @@
 import { createRoot } from 'react-dom/client';
+import { connected } from '../../../../packages/adapter/target';
+import { tokenPattern } from '../../../../packages/contracts/target';
+import { exchange } from '../../lib/offers';
 import '../style.css';
 
-createRoot(document.getElementById('root')!).render(
-  <main>
+const token = location.hash.slice(1);
+history.replaceState(null, '', location.pathname);
+const root = createRoot(document.getElementById('root')!);
+
+function unavailable(title = 'No form connected') {
+  root.render(<main>
     <strong>LatchFill</strong>
-    <h1>No form connected</h1>
-    <p>This development build cannot scan or fill forms. Your page is unchanged.</p>
+    <h1>{title}</h1>
+    <p>Open a supported HTTPS page and click the toolbar button again.</p>
     <button type="button" onClick={() => window.close()}>Close review</button>
-  </main>,
-);
+  </main>);
+}
+
+void navigator.locks.request('latchfill-session', { ifAvailable: true }, async lock => {
+  const target = await exchange(token);
+  if (!tokenPattern.test(token) || !target) return unavailable();
+  if (!lock) return unavailable('Another review is open');
+  if (!await connected(target, token)) return unavailable('Page changed');
+  await new Promise<void>(finish => {
+    const stop = () => {
+      clearTimeout(timer);
+      chrome.tabs.onUpdated.removeListener(updated);
+      chrome.tabs.onRemoved.removeListener(removed);
+      window.removeEventListener('pagehide', stop);
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+      unavailable('Review expired');
+      finish();
+    };
+    const check = () => void connected(target, token).then(ok => { if (!ok) stop(); }, stop);
+    const removed = (id: number) => { if (id === target.tabId) stop(); };
+    const updated = (id: number, change: { status?: string | undefined, url?: string | undefined }) => {
+      if (id === target.tabId && (change.status === 'loading' || change.url)) stop();
+    };
+    chrome.tabs.onUpdated.addListener(updated);
+    chrome.tabs.onRemoved.addListener(removed);
+    const timer = setTimeout(stop, target.expiresAt - Date.now());
+    window.addEventListener('pagehide', stop);
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
+    root.render(<main>
+      <strong>LatchFill</strong>
+      <h1>Review destination</h1>
+      <p dir="ltr">{target.origin}</p>
+      <button type="button" onClick={() => { stop(); window.close(); }}>Cancel</button>
+    </main>);
+  });
+}).catch(() => unavailable());

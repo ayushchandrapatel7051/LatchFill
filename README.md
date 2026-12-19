@@ -2,7 +2,7 @@
 
 A desktop Chrome extension for reviewing saved answers before filling forms.
 
-This development build opens a review tab from the toolbar. It does not read form fields, collect answers, or write to websites. Profile setup is unavailable.
+Use the toolbar on an HTTPS page to review its origin. The request expires after two minutes and is tied to one top document. This build does not store answers.
 
 ## Build and load
 
@@ -16,7 +16,7 @@ pnpm build
 pnpm verify:package
 ```
 
-Open `chrome://extensions`, enable Developer mode, choose **Load unpacked** and select `apps/extension/.output/chrome-mv3`. Pin LatchFill and click its toolbar button. Confirm the review tab opens and closes without changing the original page. Open **Extension options** to check the profiles page.
+Open `chrome://extensions`, enable Developer mode, choose **Load unpacked** and select `apps/extension/.output/chrome-mv3`. Pin LatchFill and click its toolbar button. Confirm the origin and cancel without changing the original page. Open **Extension options** to check the profiles page.
 
 Use `pnpm dev` for local UI development. Only the production build is intended for permission checks. The package check creates a ZIP and inspects its manifest and entry points. It does not exercise Chrome's toolbar grant or measure network traffic.
 
@@ -36,4 +36,4 @@ With an extension-capable Chromium executable installed, run the following comma
 CHROMIUM_PATH=/usr/bin/brave-browser pnpm test:e2e
 ```
 
-The test unpacks a fresh ZIP into a temporary directory, starts a disposable browser profile, checks worker registration and opens both pages directly. It blocks and counts HTTP(S) requests intercepted while exercising the pages. This leaves the real toolbar click and full network audit for separate testing.
+The test unpacks a fresh ZIP into a temporary directory, starts a disposable browser profile, checks worker registration and opens both pages directly. It invokes the action via the Chromium debugging protocol on an intercepted HTTPS fixture, checks exclusive review ownership and replaces the document on the same origin. External HTTP(S) requests intercepted during the test are blocked and counted. A physical toolbar click and full network audit remain separate checks.
