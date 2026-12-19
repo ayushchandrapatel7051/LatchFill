@@ -1,11 +1,49 @@
-# Planning files (kept local for now)
+# Planning and agent notes (kept local for now)
 AGENTS.md
 START_HERE.md
 docs/
+PROGRESS.md
+MEMORY.md
 
+# Dependencies
 node_modules/
+.pnpm-store/
+
+# Build output
 .output/
 .wxt/
-coverage/
+dist/
 *.tsbuildinfo
+
+# Test output
+coverage/
 .fixture-output/
+test-results/
+playwright-report/
+blob-report/
+
+# Extension signing keys and packed builds
+*.pem
+*.crx
+*.zip
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Editor, OS and local tool files
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+.claude/
+.codex/
+.gitnexus/
+graphify-out/
