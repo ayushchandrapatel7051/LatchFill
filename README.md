@@ -69,3 +69,5 @@ Keyboard users can toggle checkboxes with Space, dismiss an answer draft with Es
 Run `pnpm test:corpus` to print raw counts and matcher timing per synthetic family. The frozen input and checksum live in `fixtures/families.json` and `fixtures/families.sha256`. The report in `verification/corpus.csv` covers decision logic only. A missed suggestion is counted in the report. Incorrect preselection also fails the safety test. F10 exercises interrupted browser writes and backup recovery in disposable contexts.
 
 The current evaluation has 20 development families and 10 held out. There are only 30 preselected holdout answers. Extend the evaluation before quoting precision or beginning a participant pilot. Collect independent labels and fresh families without tuning on this holdout.
+
+See [private verification status](verification/STATUS.md) for the tested build, limitations and open review gates. The prototype is on hold for independent review.
