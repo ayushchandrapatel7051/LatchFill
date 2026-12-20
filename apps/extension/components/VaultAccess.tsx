@@ -1,3 +1,4 @@
+import { rememberVault } from '../session';
 import { useRef, useState } from 'react';
 import type { Profile } from '../../../packages/contracts';
 import { create, unlock, type Unlocked } from '../../../packages/vault/codec';
@@ -25,6 +26,8 @@ export function VaultAccess({ draft, signal, accept, cancel }: {
     pending.current = true;
     setBusy(true);
     warn('');
+    const bytes = new Uint8Array(32);
+    let current: Unlocked | undefined;
     try {
       const raw = await readVault(signal);
       if (draft) {
@@ -32,21 +35,27 @@ export function VaultAccess({ draft, signal, accept, cancel }: {
           warn('A vault already exists. Your saved details were left untouched.');
           return;
         }
-        const next = await create({ schemaVersion: 1, profiles: [draft] }, phrase);
-        await commit(undefined, next.envelope, signal);
-        if (!signal.aborted) accept(next);
+        current = await create({ schemaVersion: 1, profiles: [draft] }, phrase, bytes);
+        await commit(undefined, current.envelope, signal);
       } else {
         if (raw === undefined) {
           warn('No saved profile yet. Start with Quick setup.');
           return;
         }
-        const current = await unlock(raw, phrase);
-        if (!signal.aborted) accept(current);
+        current = await unlock(raw, phrase, bytes);
       }
+      try {
+        await rememberVault(bytes, signal);
+      } catch {
+        warn(draft ? 'Vault saved. Reopen LatchFill to unlock it.' : 'Could not start the browser session. Try again.');
+        return;
+      }
+      if (!signal.aborted) accept(current);
     } catch {
       warn(draft ? 'Could not save. Check your vault before retrying.' :
         'Could not open the vault. Check the passphrase and try again.');
     } finally {
+      bytes.fill(0);
       pending.current = false;
       setBusy(false);
     }
@@ -55,6 +64,7 @@ export function VaultAccess({ draft, signal, accept, cancel }: {
     <div className="hero-icon"><Icon name={draft ? 'shield' : 'lock'} /></div>
     <h2>{draft ? 'Create a local vault' : 'Unlock your vault'}</h2>
     <p className="muted">{draft ? 'Choose a unique passphrase of at least 12 characters. Losing it can make your profile inaccessible.' : 'Your saved answers stay encrypted between sessions.'}</p>
+    <p className="muted">Anyone using this browser can view saved profiles until you quit the browser or choose Lock now.</p>
     <form className="stack" autoComplete="off" onSubmit={e => { e.preventDefault(); void submit(e.currentTarget); }}>
       <label className="field"><span>Passphrase</span><input type="password" name="phrase" autoComplete="off" maxLength={4096} required /></label>
       {draft && <label className="field"><span>Confirm passphrase</span><input type="password" name="confirm" autoComplete="off" required /></label>}

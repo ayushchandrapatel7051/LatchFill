@@ -79,10 +79,14 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
       if (document.elementFromPoint(rect.x + rect.width * factor, rect.y + rect.height / 2) !== input) return;
     }
     const labelNode = labelFor(input);
-    if (!labelNode || !visible(labelNode) ||
-        labelNode.querySelector('textarea,select,[contenteditable]') ||
-        input.hasAttribute('aria-labelledby') || input.hasAttribute('aria-describedby')) return;
-    const label = clean(labelNode.innerText);
+    if (!labelNode || !visible(labelNode) || input.hasAttribute('aria-labelledby') ||
+        input.hasAttribute('aria-describedby')) return;
+    // A wrapping label's innerText can include the entire option list.
+    const wrapped = input instanceof HTMLSelectElement && input.parentElement === labelNode &&
+      labelNode.childElementCount === 1;
+    if (!wrapped && labelNode.querySelector('textarea,select,[contenteditable]')) return;
+    const label = clean(wrapped ? Array.from(labelNode.childNodes, node =>
+      node.nodeType === Node.TEXT_NODE ? node.textContent : '').join(' ') : labelNode.innerText);
     const legend = input.closest('fieldset')?.querySelector(':scope > legend');
     const section = legend instanceof HTMLElement ? clean(legend.innerText) : '';
     const hint = 'placeholder' in input ? clean(input.placeholder) : '';
@@ -97,10 +101,15 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     // form.name and form.id with an element.
     const context = [document.title, form?.getAttribute('id') ?? '', form?.getAttribute('name') ?? '', form?.getAttribute('aria-label') ?? '',
       ...Array.from(headings, h => h.textContent ?? '')];
-    const birth = kind === 'date' && label.toLowerCase() === 'date of birth';
-    const safeDateKey = (key: string) => birth && /^(date of birth|dob|birthdate|birth_date)$/i.test(key) ? '' : key;
-    const signals = [safeDateKey(label), section, hint, autocomplete, safeDateKey(aria),
-      safeDateKey(input.name), safeDateKey(input.id), ...context];
+    const fullDate = /^(date of birth|dob|birth date)\s*[*:]?$/i;
+    const part = /^(day|month|year)$/i;
+    const birthGroup = fullDate.test(section);
+    const birth = (kind === 'date' && fullDate.test(label)) || (kind === 'select' && (
+      fullDate.test(label) || /^(?:(?:date of birth|dob|birth) (day|month|year)|(day|month|year) of birth)$/i.test(label) ||
+      (part.test(label) && (birthGroup || autocomplete.toLowerCase() === 'bday-' + label.toLowerCase()))));
+    const safeDateKey = (key: string) => birth && /^(dob|birth|birth[_-]?date|date[_-]?of[_-]?birth)([_-]?(day|month|year))?$/i.test(key) ? '' : key;
+    const signals = [birth ? '' : label, birth && birthGroup ? '' : section, hint, autocomplete,
+      birth && aria === label ? '' : aria, safeDateKey(input.name), safeDateKey(input.id), ...context];
     if (signals.some(s => typeof s !== 'string' || s.length > 160 || /[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(s)) || context.length > 12) return;
     if (signals.some(s => blocked.test(clean(s)) || unsafeForm.test(clean(s))) ||
         (form?.querySelector('input[type=password],input[autocomplete^="cc-"]') &&
@@ -116,9 +125,11 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const field: Field = { handle, kind, label, section, hint, autocomplete, maxLength: 'maxLength' in input ? input.maxLength : -1 };
     if (!input.labels?.length) field.adjacent = true;
     if (input instanceof HTMLSelectElement) {
-      if (input.size > 1 || input.options.length > 100 || !input.options.length ||
+      const placeholder = clean(input.options[0]?.label ?? '');
+      const datePrompt = birth && /^[-–— ]*((select|choose) )?(day|month|year|dd|mm|yyyy|dob|date of birth)[-–— ]*$/i.test(placeholder);
+      if (input.size > 1 || input.options.length > (birth ? 151 : 100) || !input.options.length ||
           (empty && input.selectedIndex !== 0) || input.options[0]?.value !== '' ||
-          !/^(|[-–— ]*(select|choose)( (year|one|an option))?[-–— ]*)$/i.test(clean(input.options[0].label))) return;
+          (!datePrompt && !/^(|[-–— ]*(select|choose)( (year|one|an option))?[-–— ]*)$/i.test(placeholder))) return;
       field.choices = [];
       const labels = new Set<string>();
       for (const option of Array.from(input.options).slice(1)) {

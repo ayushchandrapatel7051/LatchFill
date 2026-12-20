@@ -2,7 +2,7 @@
 
 A desktop Chrome extension for reviewing saved answers before filling forms.
 
-Use the toolbar on an HTTPS page to review its origin. The request expires after two minutes and is tied to one top document. The review reports eligible native inputs, protected fields and skips. Use **Quick setup** to enter fictional details for one review. Closing or refreshing the tab discards the profile. The current matcher uses full name, phone and specific email labels. Custom details require manual selection. Choose **Save in vault** separately to persist a test profile. Use **Unlock vault** in a new review and **Lock now** to end the session.
+Use the toolbar on an HTTPS page to review its origin. The request expires after two minutes and is tied to one top document. The review reports eligible native inputs, protected fields and skips. Use **Quick setup** to enter fictional details for one review. Closing or refreshing the tab discards the profile. The current matcher uses full name, phone and specific email labels. Custom details require manual selection. Choose **Save in vault** separately to persist a test profile. Unlock once per browser session. Use **Lock now** before sharing the browser.
 
 ## Build and load
 
@@ -50,17 +50,19 @@ In the F01 build, **Fill selected** sends one approved answer at a time to the c
 
 Use fictional data only. The local codec validates the current profile fields and a compact, versioned JSON envelope. Run the browser suite to test the codec against browser Web Crypto. The prototype has not received independent security review.
 
-The vault stores one encrypted record in IndexedDB. Each update checks the previously read encrypted record inside the write transaction. The review holds the exclusive session lock. This prototype uses the shorter two-minute target deadline for the whole session. Only synthetic data has been tested.
+The vault stores one encrypted record in IndexedDB. Each update checks the previously read encrypted record inside the write transaction. The newest review or settings tab holds exclusive access. Opening another view discards the old preview and any unsaved changes. Closing the popup ends undo. Each form review expires after two minutes.
 
-In extension options choose **Manage vault** to download the encrypted record, verify a compact backup up to 4 MiB, restore into empty storage or change a passphrase. Keep the original passphrase for older backups. Reset requires typing `RESET` and leaves external copies untouched. Lock the management session before invoking a form review. It locks automatically after five minutes idle or fifteen minutes total.
+Unlocking or creating a vault keeps the derived AES key bytes in the extension’s [memory-only browser session storage](https://developer.chrome.com/docs/extensions/reference/api/storage#storage_areas). The passphrase, profiles and approvals stay out of that storage. Each view authenticates the latest encrypted record. There is no idle lock. Anyone using the same browser profile can reopen saved answers until you choose **Lock now** or quit the browser. Closing a window can leave the browser running. Extension reloads, updates, passphrase changes, reset and restore also end the unlock.
 
-After unlock, choose **Switch or manage profiles** before approving a batch. Changing profiles discards selections and scans the original document again. A completed batch must be closed before starting another review. Deleting a profile changes only the local encrypted vault.
+Choose **Settings** in the popup, then **Vault and backup** to download the encrypted record, verify a compact backup up to 4 MiB, restore into empty storage or change a passphrase. Keep the original passphrase for older backups. Reset requires typing `RESET` and leaves external copies untouched.
 
-On supported low-risk text questions, **Choose answer** offers a one-time value or skip. With an unlocked profile, **Save and use** saves a named custom detail. **Remember this field on this form** is a separate opt-in for complete, distinguishable single forms. Remembered suggestions start unchecked. Revoke them under **Switch or manage profiles**. Protected fields have no override.
+When several profiles exist, each review starts with a profile picker. Choose **Switch profile** in the bottom bar to return to the picker before approving a batch. **Settings** opens a full tab with a summary card for each profile. Click a card or press Enter on it to view all its saved details, edit it or delete it. **Back to profiles** or Escape returns to the cards. Changing profiles discards selections and scans the original document again. A completed batch must be closed before starting another review. Deleting a profile changes only the local encrypted vault.
+
+On supported low-risk text questions, **Choose answer** offers a one-time value or skip. With an unlocked profile, **Save and use** saves a named custom detail. **Remember this field on this form** is a separate opt-in for complete, distinguishable single forms. Remembered suggestions start unchecked. Revoke them under **Switch profile**. Protected fields have no override.
 
 Education supports Class 10 and 12 percentages and individual semester records for one program. The matcher leaves grade conversions, mismatched scales and unknown semesters blank. The F02–F05 unit fixtures also exercise address scope, professional details and volunteer registration.
 
-Native dates and skills text areas require individual selection. The graduation-year selector requires an empty placeholder and a unique compatible enabled option. Option replacement invalidates the reviewed control. F06–F09 browser checks cover changed controls, unsafe fields, native controls and explicit learning.
+Use the date picker in **Basic details** to save a date of birth. Native dates, birth date dropdowns and skills text areas start unchecked. A dropdown can offer an exact YYYY-MM-DD date or a clearly identified day, month or year. Numeric months and full or three-letter English month names are supported. Ambiguous options stay blank. The graduation-year selector requires an empty placeholder and a unique compatible enabled option. Option replacement invalidates the reviewed control. F06–F09 browser checks cover changed controls, unsafe fields, native controls and explicit learning.
 
 Keyboard users can toggle checkboxes with Space, dismiss an answer draft with Escape and activate buttons with Enter. **Hide answers** masks the review and permits individual reveals. The browser checks exercise narrow layout with CSS zoom. Manual Chrome zoom and assistive technology checks remain pending.
 

@@ -1,4 +1,5 @@
 const paths = {
+  arrow: <path d="M4 12h16m-7-7 7 7-7 7" />,
   logo: <><rect x="3" y="3" width="18" height="18" rx="5" /><path d="M8 12.5l2.6 2.6L16.2 9.5" /></>,
   lock: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   shield: <><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /><path d="M9 12l2 2 4-4" /></>,

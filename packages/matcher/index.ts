@@ -1,3 +1,4 @@
+import { validDetail } from '../profiles/details';
 import type { Decision, Profile } from '../contracts';
 import type { Field } from '../contracts/fields';
 
@@ -11,6 +12,27 @@ export type Suggestion = Decision & { value?: string; optionId?: string };
 function normalize(text: string) {
   return text.normalize('NFKC').toLowerCase().replace(/e-mail/g, 'email')
     .replace(/[\s:*,?]+/g, ' ').trim();
+}
+
+const months = ['january', 'february', 'march', 'april', 'may', 'june',
+  'july', 'august', 'september', 'october', 'november', 'december'];
+
+function birthPart(label: string, section: string, token: string) {
+  const full = /^(date of birth|dob|birth date)$/;
+  if (full.test(label)) return 'date';
+  const explicit = /^(?:date of birth|dob|birth) (day|month|year)$/.exec(label) ??
+    /^(day|month|year) of birth$/.exec(label);
+  if (explicit) return explicit[1];
+  if (/^(day|month|year)$/.test(label) && (full.test(section) || token === 'bday-' + label)) return label;
+}
+
+function matchesBirthOption(text: string, part: string, date: string) {
+  if (part === 'date') return text === date;
+  if (part === 'year') return text === date.slice(0, 4);
+  const digits = part === 'day' ? date.slice(8) : date.slice(5, 7);
+  if (text === digits || text === String(Number(digits))) return true;
+  const month = months[Number(digits) - 1];
+  return part === 'month' && !!month && (text.toLowerCase() === month || text.toLowerCase() === month.slice(0, 3));
 }
 
 export function decide(field: Field, profile: Profile): Suggestion {
@@ -41,11 +63,27 @@ function match(field: Field, profile: Profile): Suggestion {
   const student = /^(student|education|academic|college)( details| information)?$/.test(section);
   const conflict = () => abstain('review', 'Check the field context and format.');
   if (hint && hint !== label) return conflict();
-  if (token && !(kind === 'date' && token === 'bday' && label === 'date of birth') && token !== 'on' && token !== 'off' && !((token === 'email' && label.includes('email')) ||
+  const general = !section || /^(contact|personal|applicant|volunteer)( registration| details| information)?$/.test(section);
+  const birth = (kind === 'select' || kind === 'date') && birthPart(label, section, token);
+  if (birth) {
+    const expected = birth === 'date' ? 'bday' : 'bday-' + birth;
+    if (token && !['on', 'off', expected].includes(token)) return conflict();
+    if (!student && !general &&
+        !/^(date of birth|dob|birth date)$/.test(section)) return conflict();
+    const date = profile.details?.birthDate;
+    if (!date) return abstain('missing', 'No date of birth in this profile.');
+    if (!validDetail('birthDate', date)) return conflict();
+    if (kind === 'date') return birth === 'date' ?
+      reviewOnly(suggest('birthDate', date, 'Confirm date of birth.')) : conflict();
+    const options = field.choices?.filter(c => matchesBirthOption(c.text, birth, date));
+    if (options?.length !== 1 || !options[0]) return conflict();
+    const row = suggest('birthDate', options[0].text, 'Date of birth · Confirm the ' + birth + '.');
+    return row.value ? { ...reviewOnly(row), optionId: options[0].id } : row;
+  }
+  if (token && token !== 'on' && token !== 'off' && !((token === 'email' && label.includes('email')) ||
       (token === 'name' && label === 'full name') || (token === 'tel' && /^(phone|mobile)/.test(label)))) {
     return conflict();
   }
-  const general = !section || /^(contact|personal|applicant|volunteer)( registration| details| information)?$/.test(section);
   const work = /^(work|employment|professional)( details| information)?$/.test(section);
   const research = /^(research|researcher)( details| information)?$/.test(section);
   const teaching = /^(teacher|teaching|faculty)( details| information)?$/.test(section);
@@ -65,7 +103,6 @@ function match(field: Field, profile: Profile): Suggestion {
     return { ...suggest('gradYear', year, 'Education · Exact graduation option.'), optionId: matches[0].id };
   }
   if (kind === 'date' && (general || student)) {
-    if (label === 'date of birth') return reviewOnly(suggest('birthDate', d?.birthDate, 'Confirm date of birth.'));
     if (label === 'available date') return reviewOnly(suggest('availableDate', d?.availableDate, 'Confirm availability.'));
   }
   if (kind === 'textarea' && (general || student) && label === 'skills') {

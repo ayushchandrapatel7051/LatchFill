@@ -21,6 +21,7 @@ coverage/
 test-results/
 playwright-report/
 blob-report/
+samples/
 
 # Extension signing keys and packed builds
 *.pem

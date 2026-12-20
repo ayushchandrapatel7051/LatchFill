@@ -55,15 +55,19 @@ export function parseEnvelope(raw: string): Envelope {
   return e as Envelope;
 }
 
-async function derive(phrase: string, salt: string) {
+async function derive(phrase: string, salt: string, session?: Uint8Array) {
   if (typeof phrase !== 'string' || !phrase.length || phrase.length > 4096) throw Error();
   const bytes = encoder.encode(phrase);
   try {
     if (new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) !== phrase) throw Error();
-    const material = await crypto.subtle.importKey('raw', bytes, 'PBKDF2', false, ['deriveKey']);
-    return await crypto.subtle.deriveKey({
+    const material = await crypto.subtle.importKey('raw', bytes, 'PBKDF2', false, ['deriveBits']);
+    const derived = new Uint8Array(await crypto.subtle.deriveBits({
       name: 'PBKDF2', hash: 'SHA-256', salt: decode(salt, 16), iterations,
-    }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    }, material, 256));
+    try {
+      session?.set(derived);
+      return await importKey(derived);
+    } finally { derived.fill(0); }
   } finally { bytes.fill(0); }
 }
 
@@ -86,10 +90,21 @@ async function decrypt(envelope: Envelope, key: CryptoKey) {
   } finally { bytes.fill(0); }
 }
 
-export async function unlock(raw: string, phrase: string): Promise<Unlocked> {
+function importKey(bytes: Uint8Array<ArrayBuffer>) {
+  return crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+export async function resume(raw: string, bytes: Uint8Array<ArrayBuffer>): Promise<Unlocked> {
+  const envelope = parseEnvelope(raw);
+  if (bytes.length !== 32) throw Error();
+  const key = await importKey(bytes);
+  return { key, envelope, data: await decrypt(envelope, key) };
+}
+
+export async function unlock(raw: string, phrase: string, session?: Uint8Array): Promise<Unlocked> {
   try {
     const envelope = parseEnvelope(raw);
-    const key = await derive(phrase, envelope.salt);
+    const key = await derive(phrase, envelope.salt, session);
     return { key, envelope, data: await decrypt(envelope, key) };
   } catch { throw Error('Unable to open vault'); }
 }
@@ -111,9 +126,9 @@ async function seal(data: Vault, key: CryptoKey, salt: string, id: string, revis
   } finally { bytes.fill(0); }
 }
 
-export async function create(data: Vault, phrase: string) {
+export async function create(data: Vault, phrase: string, session?: Uint8Array) {
   const salt = base64(crypto.getRandomValues(new Uint8Array(16)));
-  return seal(data, await derive(phrase, salt), salt, crypto.randomUUID(), 1);
+  return seal(data, await derive(phrase, salt, session), salt, crypto.randomUUID(), 1);
 }
 
 export function revise(current: Unlocked, draft: Vault) {

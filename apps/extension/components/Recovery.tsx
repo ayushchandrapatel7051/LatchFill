@@ -1,3 +1,4 @@
+import { lockVault } from '../session';
 import { useRef, useState } from 'react';
 import { maxBackup, rotate, unlock, type Envelope } from '../../../packages/vault/codec';
 import { commit, readVault, reset } from '../../../packages/vault/repository';
@@ -63,10 +64,11 @@ export function Recovery({ signal, close }: { signal: AbortSignal; close: () => 
     }
     const raw = await existing();
     const rotated = await rotate(raw, phrase, next);
+    await lockVault();
     await commit(JSON.parse(raw), rotated.envelope, signal);
     return 'Passphrase changed. Create a new backup.';
   }
-  return <section className="screen">
+  return <section className="screen recovery">
     <div className="content-head">
       <div>
         <h2 className="page-title">Vault and backup</h2>
@@ -78,7 +80,7 @@ export function Recovery({ signal, close }: { signal: AbortSignal; close: () => 
     <fieldset className="card" disabled={busy}>
       <legend>Encrypted backup</legend>
       <button type="button" className="btn tonal" onClick={() => void perform(download)}>Download backup</button>
-      <form className="grid-2" autoComplete="off" onChange={() => offer(undefined)} onSubmit={e => {
+      <form className="stack" autoComplete="off" onChange={() => offer(undefined)} onSubmit={e => {
         e.preventDefault();
         const form = e.currentTarget;
         void perform(() => verify(form));
@@ -88,6 +90,7 @@ export function Recovery({ signal, close }: { signal: AbortSignal; close: () => 
         <div className="actions"><button type="submit" className="btn outlined">Verify backup</button></div>
       </form>
       {verified && <button type="button" className="btn primary" onClick={() => void perform(async () => {
+        await lockVault();
         await commit(undefined, verified, signal);
         offer(undefined);
         return 'Backup restored. Unlock from a new review.';
@@ -95,13 +98,12 @@ export function Recovery({ signal, close }: { signal: AbortSignal; close: () => 
     </fieldset>
     <fieldset className="card" disabled={busy}>
       <legend>Change passphrase</legend>
-      <form className="grid-2" autoComplete="off" onSubmit={e => {
+      <form className="stack" autoComplete="off" onSubmit={e => {
         e.preventDefault();
         const form = e.currentTarget;
         void perform(() => change(form));
       }}>
         <label className="field"><span>Current passphrase</span><input type="password" name="current" required /></label>
-        <span />
         <label className="field"><span>New passphrase</span><input type="password" name="next" required /></label>
         <label className="field"><span>Confirm new passphrase</span><input type="password" name="confirm" required /></label>
         <div className="actions"><button type="submit" className="btn outlined">Change passphrase</button></div>
@@ -117,6 +119,7 @@ export function Recovery({ signal, close }: { signal: AbortSignal; close: () => 
         e.preventDefault();
         const typed = String(new FormData(e.currentTarget).get('typed'));
         void perform(async () => {
+          await lockVault();
           await reset(resetting, typed, signal);
           confirm(undefined);
           return 'Local vault erased.';
@@ -124,7 +127,7 @@ export function Recovery({ signal, close }: { signal: AbortSignal; close: () => 
       }}>
         <button type="submit" disabled hidden>Reset requires explicit confirmation</button>
         <label className="field"><span>Type RESET</span><input autoComplete="off" name="typed" required pattern="RESET" /></label>
-        <div className="actions">
+        <div className="actions wrap">
           <button type="submit" className="btn danger-fill">Erase local vault</button>
           <button type="button" className="btn text" onClick={() => { confirm(undefined); show('Reset cancelled.'); }}>Cancel reset</button>
         </div>

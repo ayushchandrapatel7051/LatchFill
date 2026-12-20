@@ -20,7 +20,7 @@ export function validScan(raw: unknown): raw is Snapshot {
         ![field.label, field.section, field.hint, field.autocomplete].every(
           s => typeof s === 'string' && s.length <= 160) || !field.label.trim()) return false;
     if (field.kind === 'select') {
-      if (!Array.isArray(field.choices) || !field.choices.length || field.choices.length > 100) return false;
+      if (!Array.isArray(field.choices) || !field.choices.length || field.choices.length > 150) return false;
       for (const option of field.choices) {
         if (!option || Object.keys(option).length !== 2 || typeof option.id !== 'string' ||
             !/^[a-f0-9-]{36}$/.test(option.id) || handles.has(option.id) ||

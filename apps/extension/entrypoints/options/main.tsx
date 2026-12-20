@@ -1,3 +1,4 @@
+import { hasSession, lockAndClose, resumeVault } from '../../session';
 import { useState, type ReactNode } from 'react';
 import { readVault } from '../../../../packages/vault/repository';
 import type { Profile } from '../../../../packages/contracts';
@@ -12,7 +13,7 @@ import '../style.css';
 
 const root = createRoot(document.getElementById('root')!);
 type Section = 'profiles' | 'vault';
-// The open settings session, if any. Switching sections locks it first.
+// The open settings session, if any. Switching sections releases the view but keeps the browser unlock.
 let session: { section: Section; close: (message?: unknown) => void } | undefined;
 
 function Shell({ section, state, children }: { section: Section; state: string; children: ReactNode }) {
@@ -32,15 +33,15 @@ function Shell({ section, state, children }: { section: Section; state: string; 
   </div>;
 }
 
-function locked(message = '', section: Section = 'profiles') {
-  root.render(<Shell section={section} state="Locked">
+function inactive(message = '', section: Section = 'profiles') {
+  root.render(<Shell section={section} state="View closed">
     <section className="screen">
       <h1>Profiles</h1>
       <div className="card locked-card">
         <div className="hero-icon"><Icon name="lock" /></div>
         <div className="stack">
-          <h2>Your vault is locked</h2>
-          <p className="muted">Unlock to view or edit saved answers, or to back up the vault. To fill a form, click the LatchFill button in the toolbar.</p>
+          <h2>Open your vault</h2>
+          <p className="muted">View or edit saved answers, or back up the vault. To fill a form, click the LatchFill button in the toolbar.</p>
           <div className="actions wrap">
             <button type="button" className="btn primary" onClick={() => manage(false)}>View or edit profiles</button>
             <button type="button" className="btn outlined" onClick={() => manage(true)}>Manage vault</button>
@@ -52,15 +53,16 @@ function locked(message = '', section: Section = 'profiles') {
   </Shell>);
 }
 
-function Settings({ existing, signal, close }: {
-  existing: boolean; signal: AbortSignal; close: () => void;
+function Settings({ existing, initial, signal, close }: {
+  initial: Unlocked | undefined;
+  existing: boolean; signal: AbortSignal; close: (message?: unknown) => void;
 }) {
-  const [vault, setVault] = useState<Unlocked>();
+  const [vault, setVault] = useState(initial);
   const [draft, setDraft] = useState<Profile>();
   const [editing, edit] = useState(!existing);
-  const state = vault ? 'Unlocked. Locks after 5 minutes idle.' : editing && !existing ? 'Nothing saved yet' : 'Locked';
+  const state = vault ? 'Unlocked until you lock or quit the browser.' : editing && !existing ? 'Nothing saved yet' : 'Locked';
   return <Shell section="profiles" state={state}>
-    {vault ? <Profiles vault={vault} origin="" signal={signal} update={setVault} close={close} /> :
+    {vault ? <Profiles vault={vault} origin="" signal={signal} update={setVault} close={() => void lockAndClose(() => close('Session locked.'))} /> :
       editing ? <Setup origin="" initial={draft} onboarding cancel={close}
         useOnce={profile => { setDraft(profile); edit(false); }} /> :
       <section className="screen narrow">
@@ -75,60 +77,50 @@ function manage(recovery: boolean) {
   session?.close();
   let end: ((message?: unknown) => void) | undefined;
   // The newest session takes over. If the toolbar popup or another settings
-  // page takes the lock, this one aborts and locks itself.
+  // page takes the lock, this one aborts and closes its view.
   void navigator.locks.request('latchfill-session', { steal: true }, () => new Promise<void>(finish => {
     const controller = new AbortController();
     const { signal } = controller;
-    const started = Date.now();
-    const absolute = started + 900000;
-    let deadline = started + 300000;
-    let timer = setTimeout(close, 300000);
     // Buttons pass their click event here, so accept only a text message.
     function close(message?: unknown) {
       if (signal.aborted) return;
-      clearTimeout(timer);
       controller.abort();
       if (session?.close === close) session = undefined;
-      locked(typeof message === 'string' ? message : 'Session locked.', section);
+      inactive(typeof message === 'string' ? message : '', section);
       finish();
     }
     end = close;
     session = { section, close };
-    function check(event: Event) {
-      const now = Date.now();
-      if (now < started || now >= deadline) {
-        event.stopImmediatePropagation();
-        event.preventDefault();
-        close();
-      } else if (event.isTrusted && ['keydown', 'click', 'input'].includes(event.type)) {
-        deadline = Math.min(now + 300000, absolute);
-        clearTimeout(timer);
-        timer = setTimeout(close, deadline - now);
-      }
-    }
-    for (const type of ['keydown', 'input', 'click', 'submit', 'focus', 'visibilitychange']) {
-      window.addEventListener(type, check, { signal, capture: true });
-    }
     window.addEventListener('pagehide', () => close(), { signal });
     if (!recovery) {
-      void readVault(signal).then(raw => {
-        if (!signal.aborted) root.render(<Settings existing={raw !== undefined} signal={signal} close={close} />);
+      void readVault(signal).then(async raw => {
+        const initial = await resumeVault(raw);
+        if (!signal.aborted) root.render(<Settings initial={initial} existing={raw !== undefined} signal={signal} close={close} />);
       }).catch(() => close());
       return;
     }
-    root.render(<Shell section="vault" state="Open. Locks after 5 minutes idle.">
-      <Recovery signal={signal} close={close} />
+    root.render(<Shell section="vault" state="Vault management">
+      <Recovery signal={signal} close={() => void lockAndClose(() => close('Session locked.'))} />
     </Shell>);
   })).catch((error: unknown) => {
     const stolen = error instanceof DOMException && error.name === 'AbortError';
-    const message = stolen ? 'Locked because LatchFill was opened from the toolbar or another tab. Unsaved changes were discarded.' :
+    const message = stolen ? 'This view closed when LatchFill opened elsewhere. Unsaved changes were discarded.' :
       'Unable to start vault management.';
     if (end) end(message);
-    else locked(message, section);
+    else inactive(message, section);
   });
 }
 
-if (location.hash === '#setup') {
+// A previous lock message becomes stale if another view unlocks the vault.
+window.addEventListener('focus', () => {
+  if (!session) void hasSession().then(active => {
+    if (!session && active) inactive();
+  });
+});
+
+if (location.hash === '#setup' || location.hash === '#profiles') {
   history.replaceState(null, '', location.pathname);
   manage(false);
-} else locked();
+} else {
+  void hasSession().then(active => active ? manage(false) : inactive(), () => inactive());
+}

@@ -2,3 +2,12 @@
 html { width: 420px; }
 body { background: var(--bg); }
 #root { max-height: 600px; }
+.vault-nav {
+  display: flex;
+  justify-content: space-evenly;
+  gap: 4px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--divider);
+  background: var(--surface-2);
+}
+.vault-nav .btn { flex: 1 1 auto; padding: 8px 4px; font-size: .875rem; }

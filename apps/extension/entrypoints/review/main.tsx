@@ -1,3 +1,4 @@
+import { lockAndClose, resumeVault, openSettings } from '../../session';
 import { readVault } from '../../../../packages/vault/repository';
 import { Heading } from '../../components/Heading';
 import { release } from '../../../../packages/adapter/execute';
@@ -29,7 +30,7 @@ function unavailable(title = 'No form connected', progress = '') {
       <p className="muted">{explain[title] ?? 'Click the toolbar button to start a new review.'}</p>
     </div>
     <footer className="action-bar"><div className="actions">
-      <button type="button" className="btn secondary" onClick={() => void chrome.runtime.openOptionsPage()}>
+      <button type="button" className="btn secondary" onClick={() => void openSettings()}>
         <Icon name="sliders" />Profile settings</button>
       <button type="button" className="btn primary" onClick={() => window.close()}>Close review</button>
     </div></footer>
@@ -42,7 +43,7 @@ const invoked = chrome.extension.getViews({ type: 'popup' }).includes(window)
   ? chrome.tabs.query({ active: true, currentWindow: true })
   : Promise.resolve([]);
 // One unlocked session at a time. The newest review takes over: settings or an
-// older review that held the lock stops, aborts its writes and locks itself.
+// older review that held the lock stops, aborts its writes and discards its local state.
 let ended: ((title: string) => void) | undefined;
 let lost = false;
 void navigator.locks.request('latchfill-session', { steal: true }, async () => {
@@ -51,10 +52,11 @@ void navigator.locks.request('latchfill-session', { steal: true }, async () => {
   const target = await capture(tabs[0], token);
   if (!target) return unavailable();
   if (!await connected(target, token)) return unavailable('Page changed');
-  const [scan, hasVault] = await Promise.all([
+  const [scan, raw] = await Promise.all([
     scanDocument(target, token),
-    readVault(new AbortController().signal).then(record => record !== undefined),
+    readVault(new AbortController().signal),
   ]);
+  const initial = await resumeVault(raw);
   await new Promise<void>(finish => {
     let progress = '';
     const owner = new AbortController();
@@ -97,7 +99,15 @@ void navigator.locks.request('latchfill-session', { steal: true }, async () => {
     window.addEventListener('focus', check);
     document.addEventListener('visibilitychange', check);
     if (lost) return stop('Review closed');
-    root.render(<Review hasVault={hasVault} progress={message => { progress = message; }} target={target} run={token} signal={owner.signal} scan={scan} cancel={() => { stop(); window.close(); }} />);
+    if (!validTarget(target, Date.now())) return stop();
+    function lock() {
+      // Invalidate pending writes immediately, before waiting for storage.
+      stop('Locking vault');
+      void lockAndClose(() => window.close());
+    }
+    root.render(<Review initial={initial} hasVault={raw !== undefined} progress={message => { progress = message; }}
+      target={target} run={token} signal={owner.signal} scan={scan} lock={lock}
+      cancel={() => { stop(); window.close(); }} />);
   });
 }).catch((error: unknown) => {
   lost = error instanceof DOMException && error.name === 'AbortError';

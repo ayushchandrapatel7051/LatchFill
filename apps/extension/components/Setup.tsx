@@ -21,7 +21,7 @@ export function Setup({ origin, useOnce, cancel, initial, saving, busy, onboardi
   const [roles, choose] = useState<Role[]>([]);
   const [extra, add] = useState<ModuleKey[]>([...new Set<ModuleKey>([
     ...Object.keys(initial?.modules ?? {}) as ModuleKey[],
-    ...detailKeys.filter(k => initial?.details?.[k]).map(k => details[k][0]),
+    ...detailKeys.filter(k => k !== 'birthDate' && initial?.details?.[k]).map(k => details[k][0]),
     ...((initial?.results.length ?? 0) > 0 ? ['Education' as const] : []),
   ])]);
   const [answers, update] = useState<Partial<Record<ModuleKey, string>>>(initial?.modules ?? {});
@@ -38,7 +38,7 @@ export function Setup({ origin, useOnce, cancel, initial, saving, busy, onboardi
     edit(custom.map(item => item.id === id ? { ...item, ...patch } : item));
   }
 
-  const count = (key: ModuleKey) => [answers[key], ...detailKeys.filter(k => details[k][0] === key).map(k => facts[k]),
+  const count = (key: ModuleKey) => [answers[key], ...detailKeys.filter(k => k !== 'birthDate' && details[k][0] === key).map(k => facts[k]),
     ...(key === 'Education' ? results.map(r => r.value) : [])].filter(Boolean).length;
   return <section className="screen setup" onKeyDown={e => {
     if (e.key === 'Escape' && !busy) cancel();
@@ -83,6 +83,8 @@ export function Setup({ origin, useOnce, cancel, initial, saving, busy, onboardi
         <div className="grid-2">
           <label className="field"><span>Profile nickname</span><input name="title" maxLength={60} defaultValue={initial?.title ?? 'Personal'} /></label>
           <label className="field"><span>Full name</span><input name="fullName" defaultValue={initial?.fullName} maxLength={160} /></label>
+          <label className="field"><span>Date of birth</span><input type="date" value={facts.birthDate ?? ''}
+            onChange={e => detail({ ...facts, birthDate: e.target.value })} /></label>
           <label className="field"><span>Personal email</span><input name="personalEmail" defaultValue={initial?.personalEmail} type="email" maxLength={254} /></label>
           <label className="field"><span>College email</span><input name="collegeEmail" defaultValue={initial?.collegeEmail} type="email" maxLength={254} /></label>
           <label className="field"><span>Phone</span><input name="phone" defaultValue={initial?.phone} type="tel" maxLength={32} /></label>
@@ -95,13 +97,12 @@ export function Setup({ origin, useOnce, cancel, initial, saving, busy, onboardi
           {key}
         </label>)}</div>
       </details>
-      {suggested.map(key => <details key={key} className="card section" open={!!initial && extra.includes(key)}
-        data-count={count(key) ? count(key) + ' filled' : 'Empty'}>
-        <summary>{key}</summary>
+      {suggested.map(key => <details key={key} className="card section module" open={!!initial && extra.includes(key)}>
+        <summary><span>{key}</span><span className="section-count" aria-hidden="true">{count(key) ? count(key) + ' filled' : 'Empty'}</span></summary>
         <div className="grid-2">
           <label className="field"><span>{modules[key]}</span><input maxLength={256} value={answers[key] ?? ''}
             onChange={event => update({ ...answers, [key]: event.target.value })} /></label>
-          {detailKeys.filter(k => details[k][0] === key).map(k => <label key={k} className="field">
+          {detailKeys.filter(k => k !== 'birthDate' && details[k][0] === key).map(k => <label key={k} className="field">
             <span>{details[k][1]}</span><input maxLength={256} value={facts[k] ?? ''}
               onChange={e => detail({ ...facts, [k]: e.target.value })} />
           </label>)}

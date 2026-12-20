@@ -1,3 +1,4 @@
+import { openSettings } from '../session';
 import { Heading } from './Heading';
 import { Answer } from './Answer';
 import { manualAllowed, remembered } from '../../../packages/matcher/manual';
@@ -18,6 +19,8 @@ import type { Snapshot } from '../../../packages/contracts/fields';
 import { decide, initiallySelected } from '../../../packages/matcher';
 
 type Props = {
+  lock: () => void;
+  initial: Unlocked | undefined;
   hasVault: boolean;
   progress: (message: string) => void;
   target: Target;
@@ -30,15 +33,17 @@ type Props = {
 export function Review(props: Props) {
   const origin = props.target.origin;
   const sample = import.meta.env.MODE === 'fixture' && origin === 'https://placement.example';
-  const [profile, setProfile] = useState<Profile>(sample ? practice :
+  const initial = sample ? undefined : props.initial;
+  const only = initial?.data.profiles.length === 1 ? initial.data.profiles[0] : undefined;
+  const [profile, setProfile] = useState<Profile>(sample ? practice : only ??
     { id: 'empty', title: 'Empty temporary profile', results: [] });
   const [editing, edit] = useState(false);
-  const [access, showAccess] = useState(props.hasVault && !sample);
-  const [vault, setVault] = useState<Unlocked>();
-  const [picking, pick] = useState(false);
+  const [access, showAccess] = useState(props.hasVault && !sample && !initial);
+  const [vault, setVault] = useState(initial);
+  const [picking, pick] = useState(!!initial && !only);
   const [scan, setScan] = useState(props.scan);
-  if (vault && picking) return <Frame><Profiles vault={vault} origin={origin} signal={props.signal}
-    close={props.cancel} update={setVault} choose={async current => {
+  if (vault && picking) return <Frame footer={<VaultNav lock={props.lock} />}><Profiles vault={vault} origin={origin} signal={props.signal}
+    update={setVault} choose={async current => {
       const fresh = await scanDocument(props.target, props.run);
       if (props.signal.aborted) return;
       setScan(fresh);
@@ -57,8 +62,8 @@ export function Review(props: Props) {
       }}
       cancel={() => showAccess(false)} />
     <div className="actions split">
-      <button type="button" className="btn text" onClick={() => void chrome.runtime.openOptionsPage()}><Icon name="sliders" />Profile settings</button>
-      <button type="button" className="btn text" onClick={props.cancel}><Icon name="lock" />Lock now</button>
+      <button type="button" className="btn text" onClick={() => void openSettings()}><Icon name="sliders" />Profile settings</button>
+      <button type="button" className="btn text" onClick={props.lock}><Icon name="lock" />Lock now</button>
     </div>
   </Frame>;
   if (editing) return <Frame><Setup origin={origin} cancel={() => edit(false)}
@@ -76,7 +81,7 @@ export function Review(props: Props) {
     access={sample ? undefined : () => showAccess(true)} setup={() => edit(true)} />;
 }
 
-function Plan({ hasVault, progress, target, run, signal, scan, cancel, profile, setup, saved, access, manage, persist }: Props & {
+function Plan({ hasVault, progress, target, run, signal, scan, cancel, lock, profile, setup, saved, access, manage, persist }: Props & {
   profile: Profile;
   setup: () => void;
   persist: ((draft: Profile) => Promise<void>) | undefined;
@@ -181,11 +186,10 @@ function Plan({ hasVault, progress, target, run, signal, scan, cancel, profile, 
         {!status && !saved && access && (hasVault || profile.id !== 'empty') &&
           <button type="button" className="btn tonal" onClick={access}><Icon name="lock" />
             {profile.id === 'empty' ? 'Unlock vault' : 'Save in vault'}</button>}
-        {saved && !status && <button type="button" className="btn tonal" onClick={manage}><Icon name="user" />Switch or manage profiles</button>}
-        {!status && !saved && <button type="button" className="btn text" onClick={() => void chrome.runtime.openOptionsPage()}>
+        {!status && !saved && <button type="button" className="btn text" onClick={() => void openSettings()}>
           <Icon name="sliders" />Profile settings</button>}
       </div>
-      {saved && <p className="vault-note"><Icon name="shield" />Saved profile · Closing locks the vault.</p>}
+      {saved && <p className="vault-note"><Icon name="shield" />Saved profile · Unlocked until you lock or quit the browser.</p>}
       <p className="stats"><b>{scan.fields.length}</b> eligible · <b>{scan.protectedCount}</b> protected · <b>{scan.skipped}</b> skipped</p>
       {scan.truncated && <p className="notice"><Icon name="info" />Only part of this page was scanned.</p>}
       {scan.protectedCount > 0 && <p className="notice"><Icon name="info" />Protected fields such as verification codes stay blank.</p>}
@@ -226,9 +230,10 @@ function Plan({ hasVault, progress, target, run, signal, scan, cancel, profile, 
         </button>}
         {canUndo && <button type="button" className="btn outlined" onClick={undo}><Icon name="undo" />Undo unchanged fields</button>}
         <button type="button" className={status && !canUndo ? 'btn primary' : 'btn outlined'} onClick={cancel}>
-          {saved && <Icon name="lock" />}{saved ? 'Lock now' : status ? 'Close review' : 'Cancel'}</button>
+          {status || saved ? 'Close review' : 'Cancel'}</button>
       </div>
     </footer>
+    {saved && <VaultNav lock={lock} manage={status ? undefined : manage} />}
   </main>;
 }
 
@@ -241,6 +246,17 @@ export function PopupBar({ title }: { title?: string | undefined }) {
   </header>;
 }
 
-function Frame({ title, children }: { title?: string | undefined; children: ReactNode }) {
-  return <main className="app popup"><PopupBar title={title} /><div className="scroll">{children}</div></main>;
+function VaultNav({ manage, lock }: { manage?: (() => void) | undefined; lock: () => void }) {
+  return <nav className="vault-nav" aria-label="Vault">
+    {manage && <button type="button" className="btn text" onClick={manage}>
+      <Icon name="user" />Switch profile</button>}
+    <button type="button" className="btn text" onClick={() => void openSettings()}>
+      <Icon name="sliders" />Settings</button>
+    <button type="button" className="btn text" onClick={lock}>
+      <Icon name="lock" />Lock now</button>
+  </nav>;
+}
+
+function Frame({ title, children, footer }: { title?: string | undefined; children: ReactNode; footer?: ReactNode }) {
+  return <main className="app popup"><PopupBar title={title} /><div className="scroll">{children}</div>{footer}</main>;
 }

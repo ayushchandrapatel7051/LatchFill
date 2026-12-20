@@ -192,6 +192,7 @@ try {
     markers.push(marker, passphrase);
     await save.getByRole('button', { name: 'Quick setup' }).click();
     await save.getByLabel('Personal email', { exact: true }).fill(marker);
+    await save.getByLabel('Date of birth', { exact: true }).fill('2000-02-29');
     await save.getByRole('button', { name: 'Use once' }).click();
     await save.getByRole('button', { name: 'Save in vault' }).click();
     await save.getByLabel('Passphrase', { exact: true }).fill(passphrase);
@@ -233,6 +234,14 @@ try {
     await reopen.getByText('Review expired').waitFor();
     assert.ok(await reopen.evaluate(m => !document.body.innerText.includes(m), marker));
     await reopen.close();
+    await action();
+    assert.ok(await options.evaluate(() => {
+      const doc = chrome.extension.getViews({ type: 'popup' })[0].document;
+      const bar = doc.querySelector('.vault-nav');
+      return bar?.textContent.includes('Switch profile') && bar.getBoundingClientRect().bottom <= 601 &&
+        doc.body.scrollWidth <= 420;
+    }));
+    await dismiss();
     await options.bringToFront();
     const press = (name) => options.getByRole('button', { name, exact: true }).click();
     await press('Manage vault');
@@ -265,12 +274,16 @@ try {
     await rotated.getByRole('button', { name: 'Unlock', exact: true }).click();
     await rotated.getByText('1 selected', { exact: true }).waitFor();
     await rotated.close();
+    const again = await invoke();
+    await again.getByText('1 selected', { exact: true }).waitFor();
+    await again.close();
     await options.bringToFront();
     await press('Manage vault');
     await press('Reset vault');
     await options.getByLabel('Type RESET').fill('RESET');
     await press('Erase local vault');
     await options.getByText('Local vault erased.').waitFor();
+    assert.ok(await options.evaluate(async () => !Object.keys(await chrome.storage.session.get(null)).length));
     await backup(Buffer.from('{"format":1,"format":2}'), passphrase);
     await options.getByText(/Could not complete/).waitFor();
     await backup(file, passphrase);
@@ -284,7 +297,7 @@ try {
     await restored.getByText('1 selected', { exact: true }).waitFor();
     assert.ok(await restored.evaluate(m => document.body.innerText.includes(m), marker));
     const button = name => restored.getByRole('button', { name, exact: true });
-    const manage = () => button('Switch or manage profiles').click();
+    const manage = () => button('Switch profile').click();
     const group = name => restored.getByRole('group', { name, exact: true });
     await manage();
     await button('Add profile').click();
@@ -300,6 +313,11 @@ try {
     assert.ok(await restored.evaluate(m => !document.body.innerText.includes(m), marker));
     assert.equal(await restored.getByRole('button', { name: /^Fill / }).count(), 0);
     await manage();
+    await group('Personal').getByRole('button', { name: 'Review with this profile' }).click();
+    await restored.getByText('1 selected', { exact: true }).waitFor();
+    await restored.reload();
+    await restored.getByRole('heading', { name: 'Choose a profile' }).waitFor();
+    assert.equal(await restored.getByRole('button', { name: /^Fill / }).count(), 0);
     await group('Blank profile').getByRole('button', { name: 'Delete' }).click();
     await button('Confirm deletion').click();
     await group('Blank profile').waitFor({ state: 'detached' });
@@ -307,27 +325,67 @@ try {
     await restored.getByText('1 selected', { exact: true }).waitFor();
     assert.ok(await restored.evaluate(m => document.body.innerText.includes(m), marker));
     await restored.close();
-    // Edit a saved detail in settings, lock, then reopen the review and fill.
+    // A new popup resumes without a passphrase, and opens full settings.
+    const resumed = await invoke();
+    await resumed.getByText('1 selected', { exact: true }).waitFor();
+    const [settings] = await Promise.all([context.waitForEvent('page'),
+      resumed.getByRole('button', { name: 'Settings', exact: true }).click()]);
+    await resumed.getByText('Review closed', { exact: true }).waitFor();
+    await resumed.close();
     const updated = crypto.randomUUID() + '@home.example';
     markers.push(updated);
-    await options.bringToFront();
-    await press('View or edit profiles');
-    await options.getByLabel('Passphrase', { exact: true }).fill(passphrase);
-    await press('Unlock');
-    const saved = options.getByRole('group', { name: 'Personal', exact: true });
+    const saved = settings.getByRole('group', { name: 'Personal', exact: true });
+    const openCard = saved.getByRole('button', { name: /View details/ });
+    await openCard.waitFor();
+    assert.equal(await settings.getByText(marker).count(), 0);
+    await settings.getByRole('button', { name: 'Add profile' }).click();
+    const longName = 'A'.repeat(60);
+    await settings.getByLabel('Profile nickname').fill(longName);
+    await settings.getByRole('button', { name: 'Save profile' }).click();
+    const blank = settings.getByRole('group', { name: longName });
+    await blank.waitFor();
+    for (const width of [1854, 390]) {
+      await settings.setViewportSize({ width, height: 930 });
+      const bounds = await settings.getByRole('button', { name: /View details/ }).evaluateAll(cards =>
+        cards.map(card => card.getBoundingClientRect()));
+      assert.equal(bounds.length, 2);
+      assert.equal(bounds[0].height, bounds[1].height);
+      assert.equal(bounds[0].y === bounds[1].y, width === 1854);
+      assert.ok(await settings.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    await openCard.press('Enter');
     await saved.getByText(marker).waitFor();
+    await settings.keyboard.press('Escape');
+    await openCard.waitFor();
+    assert.ok(await openCard.evaluate(card => card === document.activeElement));
+    await blank.getByRole('button', { name: /View details/ }).click();
+    await blank.getByText(/No saved details yet/).waitFor();
+    assert.equal(await settings.getByText(marker).count(), 0);
+    await blank.getByRole('button', { name: 'Delete' }).click();
+    await blank.getByRole('button', { name: 'Keep profile' }).click();
+    await blank.getByRole('button', { name: 'Back to profiles' }).click();
+    await blank.getByRole('button', { name: /View details/ }).click();
+    await blank.getByRole('button', { name: 'Delete' }).click();
+    await blank.getByRole('button', { name: 'Confirm deletion' }).click();
+    await blank.waitFor({ state: 'detached' });
+    await settings.getByRole('button', { name: 'Vault and backup' }).click();
+    await settings.getByRole('button', { name: 'Download backup' }).waitFor();
+    assert.ok(await settings.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await settings.getByRole('button', { name: 'Profiles', exact: true }).click();
+    await openCard.click();
     await saved.getByRole('button', { name: 'Edit' }).click();
-    await options.getByLabel('Personal email', { exact: true }).fill(updated);
-    await press('Save profile');
+    assert.ok(await settings.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.equal(await settings.getByLabel('Date of birth', { exact: true }).inputValue(), '2000-02-29');
+    await settings.getByLabel('Personal email', { exact: true }).fill(updated);
+    await settings.getByRole('button', { name: 'Save profile' }).click();
     await saved.getByText(updated).waitFor();
     assert.equal(await saved.getByText(marker).count(), 0);
     await source.goto('https://placement.example/second');
-    // The popup takes over from the open settings session, which locks itself.
+    // A takeover discards the previous view while retaining the unlock.
     const edited = await invoke();
-    await options.getByText(/Locked because LatchFill was opened from the toolbar/).waitFor();
-    assert.equal(await options.getByText(updated).count(), 0);
-    await edited.getByLabel('Passphrase', { exact: true }).fill(passphrase);
-    await edited.getByRole('button', { name: 'Unlock', exact: true }).click();
+    await settings.getByText(/This view closed when LatchFill opened/).waitFor();
+    assert.equal(await settings.getByText(updated).count(), 0);
+    await settings.close();
     await edited.getByText('1 selected', { exact: true }).waitFor();
     assert.ok(await edited.evaluate(([now, old]) => document.body.innerText.includes(now) &&
       !document.body.innerText.includes(old), [updated, marker]));
@@ -343,8 +401,6 @@ try {
     });
     async function club() {
       const page = await invoke();
-      await page.getByLabel('Passphrase', { exact: true }).fill(passphrase);
-      await page.getByRole('button', { name: 'Unlock', exact: true }).click();
       await page.getByText(/Saved profile/).waitFor();
       return page;
     }
@@ -378,7 +434,7 @@ try {
     });
     const different = await club();
     assert.equal(await different.getByText('CLUB042').count(), 0);
-    await different.getByRole('button', { name: 'Switch or manage profiles' }).click();
+    await different.getByRole('button', { name: 'Switch profile' }).click();
     await different.getByRole('button', { name: 'Forget mapping' }).click();
     await different.getByRole('button', { name: 'Forget mapping' }).waitFor({ state: 'detached' });
     await different.close();
@@ -386,12 +442,19 @@ try {
     const revoked = await club();
     assert.equal(await revoked.getByText('CLUB042').count(), 0);
     await revoked.close();
+    // Simulate loss of the memory-only session while preserving IndexedDB.
+    await options.evaluate(() => chrome.storage.session.clear());
+    const locked = await invoke();
+    await locked.getByLabel('Passphrase', { exact: true }).waitFor();
+    await locked.close();
     await source.goto('https://placement.example/second');
-    const clean = await chromium.launchPersistentContext('', {
+    const userData = await mkdtemp(join(tmpdir(), 'latchfill-restart-'));
+    const launch = () => chromium.launchPersistentContext(userData, {
       executablePath: process.env.CHROMIUM_PATH, channel: 'chromium',
       args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension,
         '--host-resolver-rules=MAP * ~NOTFOUND'],
     });
+    let clean = await launch();
     try {
       clean.setDefaultTimeout(8000);
       const manager = await installedOptions(clean);
@@ -405,7 +468,24 @@ try {
       await manager.getByRole('button', { name: 'Verify backup' }).click();
       await manager.getByRole('button', { name: 'Restore verified backup' }).click();
       await manager.getByText(/Backup restored/).waitFor();
-    } finally { await clean.close(); }
+      await manager.getByRole('button', { name: 'Profiles', exact: true }).click();
+      await manager.getByLabel('Passphrase', { exact: true }).fill(passphrase);
+      await manager.getByRole('button', { name: 'Unlock', exact: true }).click();
+      await manager.getByRole('heading', { name: 'Saved profiles' }).waitFor();
+      const profilesUrl = new URL('options.html#profiles', base).href;
+      await manager.reload();
+      await manager.getByRole('heading', { name: 'Saved profiles' }).waitFor();
+      await clean.close();
+      clean = await launch();
+      clean.setDefaultTimeout(8000);
+      const afterQuit = await clean.newPage();
+      await afterQuit.goto(profilesUrl);
+      await afterQuit.getByRole('heading', { name: 'Unlock your vault' }).waitFor();
+      assert.ok(await afterQuit.evaluate(async () => !Object.keys(await chrome.storage.session.get(null)).length));
+    } finally {
+      await clean.close();
+      await rm(userData, { recursive: true, force: true });
+    }
   }
   await source.evaluate(() => {
     document.querySelector('#college').value = 'occupied';
@@ -537,6 +617,33 @@ try {
     const duplicate = await invoke();
     await duplicate.getByText('0 selected', { exact: true }).waitFor();
     await duplicate.close();
+    await source.evaluate(() => {
+      document.body.innerHTML = '<form><fieldset><legend>Date of birth</legend>' +
+        '<label>Day<select name="dobDay"><option value="">DD</option><option>29</option></select></label>' +
+        '<label for="dob-month">Month</label><select id="dob-month" autocomplete="bday-month">' +
+        '<option value="">Select month</option><option value="2">February</option></select>' +
+        '<label>Year<select name="birth_year"><option value="">Year</option></select></label>' +
+        '</fieldset><label>Guardian birth year<select><option value="">Year</option><option>2000</option></select></label></form>';
+      const year = document.querySelector('[name=birth_year]');
+      for (let i = 2026; i >= 1900; i--) year.add(new Option(String(i)));
+    });
+    const birth = await invoke();
+    await birth.getByText('3 eligible · 1 protected · 0 skipped').waitFor();
+    await birth.getByText('0 selected', { exact: true }).waitFor();
+    for (const label of ['Day', 'Month', 'Year']) await birth.getByLabel(label, { exact: true }).check();
+    assert.deepEqual(await nativeValues(), ['', '', '', '']);
+    await fill(birth);
+    await birth.getByText('3 verified · 0 skipped').waitFor();
+    assert.deepEqual(await nativeValues(), ['29', '2', '2000', '']);
+    await birth.getByRole('button', { name: 'Undo unchanged fields' }).click();
+    await birth.getByText('3 restored · 0 left unchanged').waitFor();
+    assert.deepEqual(await nativeValues(), ['', '', '', '']);
+    await birth.close();
+    await source.evaluate(() => document.querySelector('#dob-month').add(new Option('02', 'alt')));
+    const ambiguousMonth = await invoke();
+    await ambiguousMonth.getByText('0 selected', { exact: true }).waitFor();
+    assert.ok(await ambiguousMonth.getByLabel('Month', { exact: true }).isDisabled());
+    await ambiguousMonth.close();
     await source.evaluate(() => {
       document.body.innerHTML = '<form><label>College email<input hidden></label>' +
         '<label>Personal email<input readonly></label>' +

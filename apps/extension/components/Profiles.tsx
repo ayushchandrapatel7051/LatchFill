@@ -1,11 +1,10 @@
 import { detailKeys, details } from '../../../packages/profiles/details';
 import { modules } from '../../../packages/profiles/setup';
-import type { ModuleKey } from '../../../packages/contracts';
+import type { ModuleKey, Profile } from '../../../packages/contracts';
 import { Heading } from './Heading';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { revise, type Unlocked } from '../../../packages/vault/codec';
 import { commit } from '../../../packages/vault/repository';
-import type { Profile } from '../../../packages/contracts';
 import { Setup } from './Setup';
 import { Icon } from './Icon';
 
@@ -15,17 +14,21 @@ function groups(profile: Profile) {
   const sections = [...new Set<ModuleKey>([...Object.keys(modules) as ModuleKey[], ...detailKeys.map(k => details[k][0])])];
   const all: Group[] = [
     ['Contact', [['Full name', profile.fullName], ['Personal email', profile.personalEmail],
-      ['College email', profile.collegeEmail], ['Phone', profile.phone]]],
+      ['College email', profile.collegeEmail], ['Phone', profile.phone], ['Date of birth', profile.details?.birthDate]]],
     ...sections.map((key): Group => [key, [[modules[key], profile.modules?.[key]],
-      ...detailKeys.filter(k => details[k][0] === key).map((k): [string, string | undefined] => [details[k][1], profile.details?.[k]])]]),
+      ...detailKeys.filter(k => k !== 'birthDate' && details[k][0] === key).map((k): [string, string | undefined] => [details[k][1], profile.details?.[k]])]]),
     ['Results', profile.results.map((r): [string, string] => [r.metric + ' · Semester ' + r.semester, r.value + ' / ' + r.scale])],
     ['Custom details', (profile.custom ?? []).map((c): [string, string] => [c.label, c.value])],
   ];
   return all.map(([title, items]): Group => [title, items.filter(([, value]) => value)]).filter(([, items]) => items.length);
 }
 
-function Facts({ profile }: { profile: Profile }) {
-  const filled = groups(profile);
+function detailCount(filled: Group[]) {
+  const total = filled.reduce((sum, [, items]) => sum + items.length, 0);
+  return total === 1 ? '1 saved detail' : total + ' saved details';
+}
+
+function Facts({ filled }: { filled: Group[] }) {
   if (!filled.length) return <p className="muted">No saved details yet. Choose Edit to add them.</p>;
   return <div className="facts">{filled.map(([title, items]) => <section key={title}>
     <h3>{title}</h3>
@@ -39,10 +42,21 @@ export function Profiles({ vault, origin, signal, update, choose, close }: {
   signal: AbortSignal;
   update: (next: Unlocked) => void;
   choose?: (profile: Profile) => Promise<void>;
-  close: () => void;
+  close?: () => void;
 }) {
   const { profiles } = vault.data;
   const [draft, edit] = useState<Profile | 'new'>();
+  const [selectedId, select] = useState<string>();
+  const selected = profiles.find(p => p.id === selectedId);
+  const [returnTo, setReturnTo] = useState<string>();
+  const previousCard = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (selectedId && !draft) window.scrollTo(0, 0);
+    if (previousCard.current) {
+      previousCard.current.focus();
+      setReturnTo(undefined);
+    }
+  }, [selectedId, draft]);
   const [deleting, remove] = useState<string>();
   const [error, warn] = useState('');
   const [busy, disable] = useState(false);
@@ -61,58 +75,103 @@ export function Profiles({ vault, origin, signal, update, choose, close }: {
     await commit(vault.envelope, next.envelope, signal);
     if (signal.aborted) return;
     update(next);
+    if (selectedId && !nextProfiles.some(p => p.id === selectedId)) select(undefined);
     edit(undefined);
     remove(undefined);
   }
+  function mappings(profile: Profile) {
+    if (!profile.bindings?.length) return null;
+    return <div className="mappings"><h3>Remembered fields</h3>
+      {profile.bindings.map(binding => <div className="mapping" key={binding.origin + binding.fingerprint}>
+        <span><bdi>{binding.origin}</bdi> · {profile.custom?.find(c => c.id === binding.customId)?.label} · {binding.created}</span>
+        <button type="button" className="btn text small" onClick={() => void attempt(() => save(profiles.map(p =>
+          p.id === profile.id ? { ...p, bindings: p.bindings!.filter(b => b !== binding) } : p)))}>
+          Forget mapping
+        </button>
+      </div>)}</div>;
+  }
+  function actions(profile: Profile) {
+    return deleting === profile.id ? <div className="confirm">
+      <p>Delete this profile and its saved mappings? Backups and website entries will remain.</p>
+      <div className="actions wrap">
+        <button type="button" className="btn danger-fill" onClick={() => void attempt(() =>
+          save(profiles.filter(item => item.id !== profile.id)))}>Confirm deletion</button>
+        <button type="button" className="btn text" onClick={() => remove(undefined)}>Keep profile</button>
+      </div>
+    </div> : <div className="card-actions">
+      {choose && <button type="button" className="btn primary" onClick={() => void attempt(() => choose(profile))}>Review with this profile</button>}
+      <button type="button" className={choose ? 'btn text' : 'btn primary'} onClick={() => edit(profile)}>Edit</button>
+      <button type="button" className="btn text danger" onClick={() => remove(profile.id)}>Delete</button>
+    </div>;
+  }
+  function back() {
+    if (busy || !selected) return;
+    remove(undefined);
+    setReturnTo(selected.id);
+    select(undefined);
+    warn('');
+  }
+  const lock = close && <button type="button" className="btn outlined" onClick={close}><Icon name="lock" />Lock now</button>;
+  const filled = selected ? groups(selected) : [];
   return <>
     {draft ? <Setup origin={origin} initial={draft === 'new' ? undefined : draft} saving busy={busy}
       cancel={() => { edit(undefined); warn(''); }}
       useOnce={profile => void attempt(() => save(draft === 'new' ? [...profiles, profile] :
         profiles.map(item => item.id === profile.id ? profile : item)))} /> :
-      <section className="screen">
+      selected ? <section className="screen profile-page" role="group" aria-label={selected.title}
+        onKeyDown={e => { if (e.key === 'Escape' && !busy) deleting ? remove(undefined) : back(); }}>
+        <div className="content-head">
+          <button type="button" className="btn text back" disabled={busy} onClick={back}><Icon name="arrow" />Back to profiles</button>
+          {lock}
+        </div>
+        <div className="content-head">
+          <div>
+            <Heading><bdi>{selected.title}</bdi></Heading>
+            <p className="lede">{detailCount(filled)}</p>
+          </div>
+          <fieldset className="profile-controls" disabled={busy}>{actions(selected)}</fieldset>
+        </div>
+        <Facts filled={filled} />
+        {!!selected.bindings?.length && <fieldset className="card" disabled={busy}>{mappings(selected)}</fieldset>}
+      </section> :
+      <section className="screen" key="directory">
         <div className="content-head">
           <div>
             <Heading>{choose ? 'Choose a profile' : 'Saved profiles'}</Heading>
             {origin && <p className="origin" dir="ltr"><Icon name="globe" />{origin}</p>}
             <p className="lede">{choose ? 'Choosing a profile starts a fresh scan. Previous selections are discarded.' :
-              'Lock when finished, then use the toolbar on a form.'}</p>
+              'Use the toolbar to fill a form. Choose Lock now before sharing this browser.'}</p>
           </div>
           <div className="head-actions">
-            <button type="button" className="btn outlined" disabled={busy || profiles.length >= 20} onClick={() => edit('new')}>
+            <button type="button" className={choose ? 'btn outlined' : 'btn primary'} disabled={busy || profiles.length >= 20} onClick={() => edit('new')}>
               <Icon name="plus" />Add profile</button>
-            <button type="button" className="btn primary" onClick={close}><Icon name="lock" />Lock now</button>
+            {lock}
           </div>
         </div>
         <div className="profile-grid">{profiles.map(profile => {
-          const total = groups(profile).reduce((sum, [, items]) => sum + items.length, 0);
+          const filled = groups(profile);
+          const identity = <>
+            <span className="avatar" aria-hidden="true">{[...profile.title][0]?.toUpperCase()}</span>
+            <span className="profile-name"><bdi>{profile.title}</bdi><small>{detailCount(filled)}</small></span>
+          </>;
+          if (!choose) return <div key={profile.id} role="group" aria-label={profile.title}>
+            <button type="button" className="card profile-summary" disabled={busy}
+              ref={returnTo === profile.id ? previousCard : undefined}
+              onClick={() => { select(profile.id); warn(''); }}>
+              <span className="summary-head">{identity}</span>
+              <span className="section-preview">
+                {filled.slice(0, 3).map(([title]) => <span key={title}>{title}</span>)}
+                {filled.length > 3 && <span>+{filled.length - 3}</span>}
+                {!filled.length && 'Open to add details'}
+              </span>
+              <span className="view-link">View details <Icon name="arrow" /></span>
+            </button>
+          </div>;
           return <fieldset className="card profile-card" disabled={busy} key={profile.id} aria-label={profile.title}>
-            <legend>
-              <span className="avatar" aria-hidden="true">{[...profile.title][0]?.toUpperCase()}</span>
-              <span className="profile-name"><bdi>{profile.title}</bdi>
-                <small>{total === 1 ? '1 saved detail' : total + ' saved details'}</small></span>
-            </legend>
-            {choose ? <details className="view-details"><summary>View details</summary><Facts profile={profile} /></details> :
-              <Facts profile={profile} />}
-            {!!profile.bindings?.length && <div className="mappings"><h3>Remembered fields</h3>
-              {profile.bindings.map(binding => <div className="mapping" key={binding.origin + binding.fingerprint}>
-                <span><bdi>{binding.origin}</bdi> · {profile.custom?.find(c => c.id === binding.customId)?.label} · {binding.created}</span>
-                <button type="button" className="btn text small" onClick={() => void attempt(() => save(profiles.map(p =>
-                  p.id === profile.id ? { ...p, bindings: p.bindings!.filter(b => b !== binding) } : p)))}>
-                  Forget mapping
-                </button>
-              </div>)}</div>}
-            {deleting === profile.id ? <div className="confirm">
-              <p>Delete this profile and its saved mappings? Backups and website entries will remain.</p>
-              <div className="actions wrap">
-                <button type="button" className="btn danger-fill" onClick={() => void attempt(() =>
-                  save(profiles.filter(item => item.id !== profile.id)))}>Confirm deletion</button>
-                <button type="button" className="btn text" onClick={() => remove(undefined)}>Keep profile</button>
-              </div>
-            </div> : <div className="card-actions">
-              {choose && <button type="button" className="btn primary" onClick={() => void attempt(() => choose(profile))}>Review with this profile</button>}
-              <button type="button" className="btn text" onClick={() => edit(profile)}>Edit</button>
-              <button type="button" className="btn text danger" onClick={() => remove(profile.id)}>Delete</button>
-            </div>}
+            <legend>{identity}</legend>
+            <details className="view-details"><summary>View details</summary><Facts filled={filled} /></details>
+            {mappings(profile)}
+            {actions(profile)}
           </fieldset>;
         })}</div>
       </section>}

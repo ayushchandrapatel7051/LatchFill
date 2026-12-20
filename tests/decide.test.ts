@@ -87,3 +87,31 @@ it('keeps name, phone and address answers out of other sections and profiles', (
   expect(decide({ ...general, label: 'City' }, { ...contact,
     details: { ...contact.details, permanentCity: 'Elsewhere' } }).value).toBeUndefined();
 });
+
+it.each([
+  ['DOB', '', 'bday', '2000-02-29'],
+  ['Day', 'Date of birth', '', '29'],
+  ['Month', 'DOB', 'bday-month', 'February'],
+  ['Birth month', '', '', 'Feb'],
+  ['DOB month', '', '', '02'],
+  ['Month of birth', '', '', '2'],
+  ['Year', 'Personal', 'bday-year', '2000'],
+])('offers a unique %s option for review only (%s, %s, %s)', (label, section, autocomplete, text) => {
+  const row = decide({ ...base, label, section, autocomplete, kind: 'select',
+    choices: [{ id: 'other', text: '1' }, { id: 'exact', text }] }, practice);
+  expect(row).toMatchObject({ value: text, optionId: 'exact', state: 'review', factKey: 'birthDate' });
+  expect(initiallySelected(row)).toBe(false);
+});
+
+it('refuses ambiguous, unrelated, inconsistent and missing birth options', () => {
+  const field = { ...base, kind: 'select', label: 'Month', section: 'Date of birth',
+    choices: [{ id: 'feb', text: 'February' }] } as const;
+  for (const change of [{ choices: [...field.choices, { id: 'two', text: '02' }] },
+    { section: '' }, { section: 'Guardian', label: 'Birth month' }, { autocomplete: 'bday-day' },
+    { choices: [{ id: 'jan', text: 'January' }] }]) {
+    const row = decide({ ...field, choices: [...field.choices], ...change }, practice);
+    expect(row.value).toBeUndefined();
+    expect(row.optionId).toBeUndefined();
+  }
+  expect(decide({ ...field, choices: [...field.choices] }, { id: 'other', title: 'Other', results: [] }).state).toBe('missing');
+});
