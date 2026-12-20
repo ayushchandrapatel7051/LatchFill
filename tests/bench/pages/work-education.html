@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="bench-profile" content="us"><title>Job application</title></head>
+<body>
+<h1>Apply</h1>
+<form>
+  <h2>A · About you</h2>
+  <p><label for="w1">Company</label> <input id="w1" autocomplete="organization" data-expect="Northwind Analytics"></p>
+  <p><label for="w2">Organization</label> <input id="w2" data-expect="Northwind Analytics"></p>
+  <p><label for="w3">Job title</label> <input id="w3" autocomplete="organization-title" data-expect="Data Analyst"></p>
+  <p><label for="w4">Current employer</label> <input id="w4" data-expect="Northwind Analytics"></p>
+  <p><label for="w5">Designation</label> <input id="w5" data-expect="Data Analyst"></p>
+  <p><label for="w6">Website</label> <input type="url" id="w6" data-expect="https://maya.bench.example"></p>
+  <p><label for="w7">Portfolio URL</label> <input type="url" id="w7" data-expect="https://maya.bench.example"></p>
+  <p><label for="w8">Personal website</label> <input type="url" id="w8" data-expect="https://maya.bench.example"></p>
+</form>
+<form>
+  <h2>B · Work</h2>
+  <fieldset><legend>Employment details</legend>
+    <label for="w9">Employer</label> <input id="w9" data-expect="Northwind Analytics">
+    <label for="w10">Job title</label> <input id="w10" data-expect="Data Analyst">
+  </fieldset>
+</form>
+<form>
+  <h2>C · Study</h2>
+  <fieldset><legend>Education</legend>
+    <label for="s1">Institution</label> <input id="s1" data-expect="Lakeside College">
+    <label for="s2">College / University</label> <input id="s2" data-expect="Lakeside College">
+    <label for="s3">Graduation year</label> <input id="s3" data-expect="2020">
+    <label for="s4">Graduation year</label>
+    <select id="s4" data-range="2030-2010" data-expect="2020"><option value="">Select year</option></select>
+    <label for="s5">Year of graduation</label> <input id="s5" data-expect="2020">
+    <label for="s6">Year of passing</label>
+    <select id="s6" data-range="2010-2030" data-expect="2020"><option value="">--</option></select>
+  </fieldset>
+</form>
+<form>
+  <h2>D · Leave these alone</h2>
+  <p><label for="v1">LinkedIn profile URL</label> <input type="url" id="v1" data-expect=""></p>
+  <p><label for="v2">Previous employer</label> <input id="v2" data-expect=""></p>
+  <p><label for="v3">Expected salary</label> <input id="v3" data-expect=""></p>
+  <p><label for="v4">Degree</label> <input id="v4" data-expect=""></p>
+  <p><label for="v5">Cover letter</label> <textarea id="v5" data-expect=""></textarea></p>
+  <p><label for="v6">How did you hear about us?</label>
+    <select id="v6" data-expect=""><option value="">Select one</option><option>Friend</option><option>Search</option><option>Job board</option></select></p>
+</form>
+<script src="options.js"></script>
+</body>
+</html>

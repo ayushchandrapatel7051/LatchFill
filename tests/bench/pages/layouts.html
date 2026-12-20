@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="bench-profile" content="us"><title>Newsletter</title></head>
+<body>
+<h1>Join the newsletter</h1>
+<form>
+  <h2>A · Wrapping labels</h2>
+  <p><label>First name <input name="first" data-expect="Maya"></label></p>
+  <p><label>Email <input type="email" name="email" data-expect="maya.torres@mail.bench.example"></label></p>
+</form>
+<form>
+  <h2>B · Table layout</h2>
+  <table>
+    <tr><td>Last name</td><td><input name="last" data-expect="Torres"></td></tr>
+    <tr><td>Phone</td><td><input type="tel" name="phone" data-expect="+1 202-555-0147"></td></tr>
+  </table>
+</form>
+<form>
+  <h2>C · Floating labels</h2>
+  <div><input id="f1" placeholder="First name" data-expect="Maya"><label for="f1">First name</label></div>
+  <div><input type="email" id="f2" placeholder=" " data-expect="maya.torres@mail.bench.example"><label for="f2">Email address</label></div>
+</form>
+<form>
+  <h2>D · Help text</h2>
+  <p><label for="h1">First name</label> <input id="h1" aria-describedby="h1-help" data-expect="Maya">
+    <small id="h1-help">Use the name you go by.</small></p>
+  <p><label for="h2">Email</label> <input type="email" id="h2" aria-describedby="h2-help" data-expect="maya.torres@mail.bench.example">
+    <small id="h2-help">We will send a confirmation here.</small></p>
+  <p><label for="h3">Email</label> <input type="email" id="h3" aria-describedby="h3-help" data-expect="">
+    <small id="h3-help">Enter your parent's email address.</small></p>
+  <p><label for="h4">Last name</label> <input id="h4" aria-describedby="h4-error" data-expect="Torres"></p>
+</form>
+<form>
+  <h2>E · Labelled by</h2>
+  <p><span id="lb1">Last name</span> <input aria-labelledby="lb1" data-expect="Torres"></p>
+  <p><span id="lb2">Phone number</span> <input type="tel" aria-labelledby="lb2" data-expect="+1 202-555-0147"></p>
+</form>
+<form>
+  <h2>F · Placeholder lead-ins</h2>
+  <p><label for="p1">First name</label> <input id="p1" placeholder="Enter your first name" data-expect="Maya"></p>
+  <p><label for="p2">Email</label> <input type="email" id="p2" placeholder="name@example.com" data-expect="maya.torres@mail.bench.example"></p>
+  <p><label for="p3">Phone</label> <input type="tel" id="p3" placeholder="+1 555 555 5555" data-expect="+1 202-555-0147"></p>
+  <p><label for="p4">ZIP code</label> <input id="p4" placeholder="12345" data-expect="62704"></p>
+  <p><label for="p5">City</label> <input id="p5" placeholder="e.g. Chicago" data-expect="Springfield"></p>
+</form>
+</body>
+</html>

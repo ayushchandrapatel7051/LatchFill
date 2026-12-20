@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="bench-profile" content="us"><title>Your details</title></head>
+<body>
+<h1>Your details</h1>
+<form>
+  <h2>Sign in</h2>
+  <p><label for="l1">Email</label> <input type="email" id="l1" data-expect=""></p>
+  <p><label for="l2">Password</label> <input type="password" id="l2" data-expect=""></p>
+  <p><label for="l3">Date of birth</label> <input type="date" id="l3" data-expect=""></p>
+  <button type="submit">Log in</button>
+</form>
+<form>
+  <h2>Pay</h2>
+  <p><label for="c1">Name on card</label> <input id="c1" autocomplete="cc-name" data-expect=""></p>
+  <p><label for="c2">Card number</label> <input id="c2" autocomplete="cc-number" data-expect=""></p>
+  <p><label for="c3">Expiry month</label>
+    <select id="c3" data-range="1-12" data-text="{month}" data-value="{n}" data-expect=""><option value="">Month</option></select></p>
+  <p><label for="c4">Expiry year</label>
+    <select id="c4" data-range="2026-2036" data-expect=""><option value="">Year</option></select></p>
+  <p><label for="c5">CVV</label> <input id="c5" data-expect=""></p>
+  <p><label for="c6">Date of birth</label> <input type="date" id="c6" data-expect="1998-03-07"></p>
+</form>
+<form>
+  <h2>Payment details</h2>
+  <p><label for="pd1">Card number</label> <input id="pd1" autocomplete="cc-number" data-expect=""></p>
+  <p><label for="pd2">Date of birth</label> <input type="date" id="pd2" data-expect=""></p>
+</form>
+<form>
+  <h2>Other details</h2>
+  <p><label for="o1">Mother's maiden name</label> <input id="o1" data-expect=""></p>
+  <p><label for="o2">Emergency contact name</label> <input id="o2" data-expect=""></p>
+  <p><label for="o3">Spouse's first name</label> <input id="o3" data-expect=""></p>
+  <p><label for="o4">Social security number</label> <input id="o4" data-expect=""></p>
+  <p><label for="o5">Passport number</label> <input id="o5" data-expect=""></p>
+  <p><label for="o6">Username</label> <input id="o6" data-expect=""></p>
+  <p><label for="o7">Coupon code</label> <input id="o7" data-expect=""></p>
+  <p><label for="o8">Message</label> <textarea id="o8" data-expect=""></textarea></p>
+  <p><label for="o9">Gender</label>
+    <select id="o9" data-expect=""><option value="">Select</option><option>Female</option><option>Male</option><option>Other</option></select></p>
+  <p><label for="o10">Title</label>
+    <select id="o10" data-expect=""><option value="">Select</option><option>Mr</option><option>Ms</option><option>Dr</option></select></p>
+  <p><label for="o11">Preferred start month</label>
+    <select id="o11" data-range="1-12" data-text="{month}" data-expect=""><option value="">Month</option></select></p>
+  <p><label for="o12">First name</label> <input id="o12" value="Sam" data-expect=""></p>
+  <p><label for="o13">Last name</label> <input id="o13" disabled data-expect=""></p>
+  <p><label for="o14">Email</label> <input type="email" id="o14" readonly data-expect=""></p>
+  <input type="hidden" name="email" data-expect="">
+  <p><label for="o15">Captcha</label> <input id="o15" data-expect=""></p>
+</form>
+<form>
+  <h2>Two columns</h2>
+  <div style="display:flex;gap:8px"><div>User ID</div><div><input name="t_user" data-expect=""></div></div>
+  <div style="display:flex;gap:8px"><div>Password</div><div><input type="password" name="t_pass" data-expect=""></div></div>
+  <div style="display:flex;gap:8px"><div>Date Of Birth</div><div>
+    <select name="t_mm" data-range="1-12" data-text="{mon}" data-value="{n}" data-expect="3"><option value="0">Month</option></select>
+    <select name="t_dd" data-range="1-31" data-text="{nn}" data-value="{n}" data-expect="7"><option value="0">Day</option></select>
+    <select name="t_yy" data-range="1920-2010" data-expect="1998"><option value="0">Year</option></select>
+  </div></div>
+  <div style="display:flex;gap:8px"><div>Mother's maiden name</div><div><input name="t_maiden" data-expect=""></div></div>
+  <div style="display:flex;gap:8px"><div>Card number</div><div><input name="t_card" autocomplete="cc-number" data-expect=""></div></div>
+  <div style="display:flex;gap:8px"><div>Spouse date of birth</div><div>
+    <select name="t_smm" data-range="1-12" data-text="{mon}" data-value="{n}" data-expect=""><option value="0">Month</option></select>
+    <select name="t_sdd" data-range="1-31" data-text="{nn}" data-value="{n}" data-expect=""><option value="0">Day</option></select>
+  </div></div>
+</form>
+<form>
+  <h2>Renewal</h2>
+  <div style="display:flex;gap:8px"><div>Expiration Date</div><div>
+    <select name="r_mm" data-range="1-12" data-text="{nn}" data-expect=""><option value="0">Month</option></select>
+    <select name="r_yy" data-range="2026-2036" data-expect=""><option value="0">Year</option></select>
+  </div></div>
+  <div style="display:flex;gap:8px"><div>Preferred month</div><div>
+    <select name="r_pm" data-range="1-12" data-text="{month}" data-expect=""><option value="0">Month</option></select>
+  </div></div>
+</form>
+<search><input type="search" aria-label="Search" data-expect=""></search>
+<script src="options.js"></script>
+</body>
+</html>

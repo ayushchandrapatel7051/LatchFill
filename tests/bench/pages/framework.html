@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="bench-profile" content="us"><title>Order form</title></head>
+<body>
+<h1>Order form</h1>
+<form id="app">
+  <h2>Controlled inputs</h2>
+  <p><label for="r1">First name</label> <input id="r1" data-expect="Maya"></p>
+  <p><label for="r2">Email</label> <input type="email" id="r2" data-expect="maya.torres@mail.bench.example"></p>
+  <p><label for="r3">Country</label>
+    <select id="r3" data-expect="US"><option value="">Select</option><option value="CA">Canada</option><option value="US">United States</option></select></p>
+  <p><label for="r4">Phone</label> <input type="tel" id="r4" data-expect="(202) 555-0147"
+    data-known="The page rewrites the number and drops +1, so the write is uncertain and later writes stop. By design."></p>
+</form>
+<script>
+  // A masked phone field rewrites what was typed into its own format.
+  document.getElementById('r4').addEventListener('input', event => {
+    const digits = event.target.value.replace(/\D/g, '').slice(-10);
+    if (digits.length === 10) event.target.value = '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6);
+  });
+  // Mimics a framework that keeps its own state, updates it from input and
+  // change events and later re-renders every control from that state.
+  // The benchmark dispatches "bench:rerender" before it reads the values.
+  const state = new Map();
+  const app = document.getElementById('app');
+  const controls = app.querySelectorAll('input,select');
+  for (const control of controls) {
+    state.set(control, '');
+    const update = () => state.set(control, control.value);
+    control.addEventListener('input', update);
+    control.addEventListener('change', update);
+  }
+  document.addEventListener('bench:rerender', () => {
+    for (const [control, value] of state) control.value = value;
+  });
+</script>
+</body>
+</html>

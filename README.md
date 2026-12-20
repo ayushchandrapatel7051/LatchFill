@@ -78,6 +78,19 @@ Use the date picker in **Basic details** to save a date of birth. Native dates, 
 
 Keyboard users can toggle checkboxes with Space, dismiss an answer draft with Escape and activate buttons with Enter. **Hide answers** masks the review and permits individual reveals. The browser checks exercise narrow layout with CSS zoom. Manual Chrome zoom and assistive technology checks remain pending.
 
+## Form benchmark
+
+`tests/bench/pages` holds plain HTML scenario pages: date of birth dropdowns and typed dates, names, email and phone, address text and dropdowns, work and education, label layouts, an Indian admission form, a framework-controlled form, protected traps and a page of unseen wordings. Every control carries `data-expect` with the value it should end with, or an empty value when it must be left alone. Two fictional profiles in `tests/bench/profiles.ts` provide the answers.
+
+```sh
+CHROMIUM_PATH=/usr/bin/brave-browser pnpm bench             # all pages
+CHROMIUM_PATH=/usr/bin/brave-browser pnpm bench dob-select  # one page
+pnpm bench --strict   # fail on anything that is not correct or marked data-known
+pnpm bench --json out.json / --compare out.json
+```
+
+The runner serves each page at `https://bench.example/`, runs the real scanner in an isolated world and the real matcher, approves every answer it offers, writes it through the real write path and compares the result. It counts answers that were pre-checked, answers that need a tick, misses, failed writes, wrong values and anything offered for a field that must stay untouched. Any wrong or unsafe result fails the run. `pnpm test:e2e` ends with `pnpm bench --strict`. This is not the toolbar popup.
+
 ## Evaluation
 
 Run `pnpm test:corpus` to print raw counts and matcher timing per synthetic family. The frozen input and checksum live in `fixtures/families.json` and `fixtures/families.sha256`. The report in `verification/corpus.csv` covers decision logic only. A missed suggestion is counted in the report. Incorrect preselection also fails the safety test. F10 exercises interrupted browser writes and backup recovery in disposable contexts.

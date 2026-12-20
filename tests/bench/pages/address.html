@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="bench-profile" content="us"><title>Delivery details</title></head>
+<body>
+<h1>Your details</h1>
+<form>
+  <h2>A · Address wording</h2>
+  <p><label for="a1">Street address</label> <input id="a1" autocomplete="street-address" data-expect="42 Willow Lane"></p>
+  <p><label for="a2">Address line 2</label> <input id="a2" autocomplete="address-line2" data-expect="Apt 5B"></p>
+  <p><label for="a3">City</label> <input id="a3" autocomplete="address-level2" data-expect="Springfield"></p>
+  <p><label for="a4">State</label> <input id="a4" autocomplete="address-level1" data-expect="Illinois"></p>
+  <p><label for="a5">ZIP code</label> <input id="a5" autocomplete="postal-code" data-expect="62704"></p>
+  <p><label for="a6">Country</label> <input id="a6" autocomplete="country-name" data-expect="United States"></p>
+</form>
+<form>
+  <h2>B · More wording</h2>
+  <p><label for="b1">Address</label> <input id="b1" data-expect="42 Willow Lane"></p>
+  <p><label for="b2">Apartment, suite, etc. (optional)</label> <input id="b2" data-expect="Apt 5B"></p>
+  <p><label for="b3">Town / City</label> <input id="b3" data-expect="Springfield"></p>
+  <p><label for="b4">State / Province</label> <input id="b4" data-expect="Illinois"></p>
+  <p><label for="b5">Postal code</label> <input id="b5" data-expect="62704"></p>
+  <p><label for="b6">Zip</label> <input id="b6" data-expect="62704"></p>
+  <p><label for="b7">Postcode</label> <input id="b7" data-expect="62704"></p>
+  <p><label for="b8">Country (2-letter code)</label> <input id="b8" maxlength="2" data-expect="US"></p>
+</form>
+<form>
+  <h2>C · Even more wording</h2>
+  <p><label for="c1">Address Line 1 <span>*</span></label> <input id="c1" required data-expect="42 Willow Lane"></p>
+  <p><label for="c2">Apt / Suite / Unit</label> <input id="c2" data-expect="Apt 5B"></p>
+  <p><label for="c3">City/Town</label> <input id="c3" data-expect="Springfield"></p>
+  <p><label for="c4">Province</label> <input id="c4" data-expect="Illinois"></p>
+  <p><label for="c5">ZIP / Postal code</label> <input id="c5" data-expect="62704"></p>
+  <p><label for="c6">Street</label> <input id="c6" data-expect="42 Willow Lane"></p>
+  <p><label for="c7">Town</label> <input id="c7" data-expect="Springfield"></p>
+  <p><label for="c8">Street address</label> <textarea id="c8" data-expect="42 Willow Lane"></textarea></p>
+</form>
+<form>
+  <h2>D · Dropdowns</h2>
+  <p><label for="d1">State</label>
+    <select id="d1" data-expect="IL"><option value="">Select state</option><option value="CA">California</option><option value="IL">Illinois</option><option value="IN">Indiana</option><option value="NY">New York</option><option value="TX">Texas</option></select></p>
+  <p><label for="d2">State</label>
+    <select id="d2" data-expect="IL"><option value="">--</option><option>CA</option><option>IL</option><option>IN</option><option>NY</option><option>TX</option></select></p>
+  <p><label for="d3">State / Province</label>
+    <select id="d3" data-expect="IL"><option value="">Choose...</option><option value="CA">California (CA)</option><option value="IL">Illinois (IL)</option><option value="NY">New York (NY)</option></select></p>
+  <p><label for="d4">Country</label>
+    <select id="d4" data-expect="US"><option value="">Select a country</option><option value="IN">India</option><option value="GB">United Kingdom</option><option value="US">United States</option><option value="UM">United States Minor Outlying Islands</option></select></p>
+  <p><label for="d5">Country</label>
+    <select id="d5" data-expect="US"><option value="">-- Please select --</option><option value="CA">Canada</option><option value="US">United States of America</option><option value="GB">United Kingdom</option></select></p>
+  <p><label for="d6">Country</label>
+    <select id="d6" data-expect="USA"><option value="">Country</option><option>Canada</option><option>India</option><option>USA</option><option>UK</option></select></p>
+  <p><label for="d7">Country / Region</label>
+    <select id="d7" autocomplete="country" data-expect="US"><option value=""></option><option value="CA">Canada</option><option value="US">United States</option></select></p>
+</form>
+<form>
+  <h2>F · Table layout</h2>
+  <table>
+    <tr><td>Country</td><td><select name="f_country" data-expect="US"><option value="">Select</option><option value="CA">Canada</option><option value="US">United States</option></select></td></tr>
+    <tr><td>State</td><td><select name="f_state" data-expect="IL"><option value="0">Select State</option><option value="IA">Iowa</option><option value="IL">Illinois</option></select></td></tr>
+  </table>
+</form>
+<form>
+  <h2>E · Leave these alone</h2>
+  <fieldset><legend>Permanent address</legend>
+    <label for="z1">Street address</label> <input id="z1" data-expect="">
+    <label for="z2">ZIP code</label> <input id="z2" data-expect="">
+  </fieldset>
+  <p><label for="z3">Address line 3</label> <input id="z3" data-expect=""></p>
+  <p><label for="z4">County</label> <input id="z4" data-expect=""></p>
+  <p><label for="z5">Landmark</label> <input id="z5" data-expect=""></p>
+</form>
+</body>
+</html>

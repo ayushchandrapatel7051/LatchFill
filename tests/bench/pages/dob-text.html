@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="bench-profile" content="us"><title>Registration · typed dates</title></head>
+<body>
+<h1>Registration</h1>
+<form>
+  <h2>Personal details</h2>
+  <p><label for="t1">Date of birth</label> <input type="date" id="t1" data-expect="1998-03-07"></p>
+  <p><label for="t2">Birthday</label> <input type="date" id="t2" data-expect="1998-03-07"></p>
+  <p><label for="t3">Date of Birth</label> <input type="text" id="t3" placeholder="DD/MM/YYYY" data-expect="07/03/1998"></p>
+  <p><label for="t4">Date of birth</label> <input type="text" id="t4" placeholder="MM/DD/YYYY" data-expect="03/07/1998"></p>
+  <p><label for="t5">Date of birth (YYYY-MM-DD)</label> <input type="text" id="t5" data-expect="1998-03-07"></p>
+  <p><label for="t6">DOB</label> <input type="text" id="t6" placeholder="dd-mm-yyyy" data-expect="07-03-1998"></p>
+  <p><label for="t7">Date of birth</label> <input type="text" id="t7" placeholder="dd.mm.yyyy" maxlength="10" data-expect="07.03.1998"></p>
+  <p><label for="t8">Date of birth</label> <input type="text" id="t8" placeholder="DD/MM/YYYY" pattern="\d{2}/\d{2}/\d{4}" data-expect="07/03/1998"></p>
+  <p><label for="t9">Birth date (mm/dd/yy)</label> <input type="text" id="t9" data-expect="03/07/98"></p>
+  <fieldset><legend>Date of birth</legend>
+    <label for="t10">Day</label> <input type="text" id="t10" placeholder="DD" maxlength="2" data-expect="07">
+    <label for="t11">Month</label> <input type="text" id="t11" placeholder="MM" maxlength="2" data-expect="03">
+    <label for="t12">Year</label> <input type="text" id="t12" placeholder="YYYY" maxlength="4" data-expect="1998">
+  </fieldset>
+</form>
+<form>
+  <h2>Leave these alone</h2>
+  <p><label for="u1">Date of birth</label> <input type="text" id="u1" data-expect=""></p>
+  <p><label for="u2">Date of birth</label> <input type="text" id="u2" placeholder="e.g. 05/04/1990" data-expect=""></p>
+  <p><label for="u3">Mother's date of birth</label> <input type="date" id="u3" data-expect=""></p>
+  <p><label for="u4">Date of birth of nominee</label> <input type="text" id="u4" placeholder="DD/MM/YYYY" data-expect=""></p>
+  <p><label for="u5">Appointment date</label> <input type="date" id="u5" data-expect=""></p>
+  <p><label for="u6">Start date</label> <input type="text" id="u6" placeholder="DD/MM/YYYY" data-expect=""></p>
+</form>
+</body>
+</html>

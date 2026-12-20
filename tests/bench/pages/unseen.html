@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="bench-profile" content="us"><title>Membership form</title></head>
+<body>
+<h1>Membership</h1>
+<form>
+  <h2>A · Contact</h2>
+  <p><label for="u1">Mobile Number <span>*</span></label> <input type="tel" id="u1" data-expect="+1 202-555-0147"></p>
+  <p><label for="u2">E-mail Address</label> <input type="email" id="u2" data-expect="maya.torres@mail.bench.example"></p>
+  <p><label for="u3">Zip/Postal Code</label> <input id="u3" data-expect="62704"></p>
+  <p><label for="u4">Province/State</label> <input id="u4" data-expect="Illinois"></p>
+  <p><label for="u5">Birthdate</label> <input type="date" id="u5" data-expect="1998-03-07"></p>
+  <p><label for="u6">D.O.B</label> <input id="u6" placeholder="YYYY/MM/DD" data-expect="1998/03/07"></p>
+  <p><label for="u7">Date of birth</label> <input id="u7" placeholder="MM-DD-YYYY" data-expect="03-07-1998"></p>
+  <p><label for="u8">Your first name</label> <input id="u8" data-expect="Maya"></p>
+  <p><label for="u9">Your last name</label> <input id="u9" data-expect="Torres"></p>
+  <p><label for="u10">Street Address 1</label> <input id="u10" data-expect="42 Willow Lane"></p>
+</form>
+<form>
+  <h2>B · Dropdowns</h2>
+  <fieldset><legend>Birth Date</legend>
+    <label for="v1">Month</label>
+    <select id="v1" data-range="1-12" data-text="{n} - {month}" data-value="{n}" data-expect="3"><option value="">MM</option></select>
+    <label for="v2">Day</label>
+    <select id="v2" data-range="1-31" data-text="{nn}" data-expect="07"><option value="">DD</option></select>
+    <label for="v3">Year</label>
+    <select id="v3" data-range="2012-1940" data-expect="1998"><option value="">YYYY</option></select>
+  </fieldset>
+  <p><label for="v4">Country</label>
+    <select id="v4" data-expect="US"><option value="">Select</option><option value="CA">Canada (CA)</option><option value="US">United States (US)</option></select></p>
+  <p><label for="v5">State</label>
+    <select id="v5" data-expect="IL"><option value="">Select</option><option value="IA">Iowa - IA</option><option value="IL">Illinois - IL</option></select></p>
+  <p><label for="v6">State</label>
+    <select id="v6" data-expect="IL"><option value="">Select</option><option value="IA">IA - Iowa</option><option value="IL">IL - Illinois</option></select></p>
+</form>
+<form>
+  <h2>C · Leave these alone</h2>
+  <p><label for="g1">Unit</label> <input id="g1" data-expect=""></p>
+  <p><label for="g2">Country of birth</label>
+    <select id="g2" data-expect=""><option value="">Select</option><option>India</option><option>United States</option></select></p>
+  <p><label for="g3">Nationality</label>
+    <select id="g3" data-expect=""><option value="">Select</option><option>Indian</option><option>United States</option></select></p>
+  <div><label for="g4">Expiry date</label>
+    <select id="g4" data-range="1-12" data-text="{nn}" data-expect=""><option value="">MM</option></select>
+    <select aria-label="Year" data-range="2026-2036" data-expect=""><option value="">YYYY</option></select></div>
+  <p><label for="g5">Date of joining (DD/MM/YYYY)</label> <input id="g5" data-expect=""></p>
+  <p><label for="g6">Year</label> <input id="g6" placeholder="YYYY" data-expect=""></p>
+  <fieldset><legend>Preferred delivery date</legend>
+    <label for="g7">Day</label> <select id="g7" data-range="1-31" data-expect=""><option value="">Day</option></select>
+    <label for="g8">Month</label> <select id="g8" data-range="1-12" data-text="{month}" data-expect=""><option value="">Month</option></select>
+  </fieldset>
+  <p><span id="g9l">Guardian phone</span> <input type="tel" aria-labelledby="g9l" data-expect=""></p>
+  <p><label for="g10">Phone</label> <input type="tel" id="g10" aria-describedby="g10h" data-expect="">
+    <span id="g10h" hidden>This is for your emergency contact.</span></p>
+  <p><label for="g11">Phone</label> <input type="tel" id="g11" placeholder="name@example.com" data-expect=""></p>
+  <p><label for="g12">Country code</label>
+    <select id="g12" data-expect=""><option value="">Select</option><option>+1</option><option>+44</option><option>+91</option></select></p>
+  <p><label for="g13">Town of birth</label> <input id="g13" data-expect=""></p>
+  <p><label for="g14">Full name (as per passport)</label> <input id="g14" data-expect=""></p>
+</form>
+<form>
+  <h2>D · More to leave alone</h2>
+  <h3>Spouse date of birth</h3>
+  <label for="h1">Day</label> <select id="h1" data-range="1-31" data-expect=""><option value="">Day</option></select>
+  <label for="h2">Month</label> <select id="h2" data-range="1-12" data-text="{month}" data-expect=""><option value="">Month</option></select>
+  <fieldset><legend>Permanent address</legend>
+    <label for="h3">State</label>
+    <select id="h3" data-expect=""><option value="">Select</option><option>Illinois</option><option>Iowa</option></select>
+  </fieldset>
+  <fieldset><legend>Emergency contact name</legend>
+    <label for="h4">First</label> <input id="h4" data-expect="">
+    <label for="h5">Last</label> <input id="h5" data-expect="">
+  </fieldset>
+</form>
+<script src="options.js"></script>
+</body>
+</html>

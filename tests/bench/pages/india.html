@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="bench-profile" content="in"><title>Admission form</title></head>
+<body>
+<h1>Admission form</h1>
+<form>
+  <h2>Applicant details</h2>
+  <p><label for="i1">Full Name</label> <input id="i1" data-expect="Arjun Rao"></p>
+  <p><label for="i2">Email ID</label> <input type="email" id="i2" data-expect="arjun.rao@mail.bench.example"></p>
+  <p><label for="i3">Mobile No.</label> <input type="tel" id="i3" data-expect="+1 202-555-0188"></p>
+  <p><label for="i4">Date of Birth</label> <input id="i4" placeholder="DD/MM/YYYY" data-expect="05/11/2001"></p>
+  <fieldset><legend>Date of Birth</legend>
+    <label for="i5">Day</label> <select id="i5" data-range="1-31" data-text="{nn}" data-expect="05"><option value="">DD</option></select>
+    <label for="i6">Month</label> <select id="i6" data-range="1-12" data-text="{MON}" data-value="{n}" data-expect="11"><option value="">MM</option></select>
+    <label for="i7">Year</label> <select id="i7" data-range="2010-1980" data-expect="2001"><option value="">YYYY</option></select>
+  </fieldset>
+</form>
+<form>
+  <h2>Correspondence address</h2>
+  <p><label for="i8">Address</label> <input id="i8" data-expect="12 MG Road"></p>
+  <p><label for="i9">City</label> <input id="i9" data-expect="Bengaluru"></p>
+  <p><label for="i10">State</label>
+    <select id="i10" data-expect="KA"><option value="">Select State</option><option value="DL">Delhi</option><option value="KA">Karnataka</option><option value="KL">Kerala</option><option value="MH">Maharashtra</option><option value="TN">Tamil Nadu</option></select></p>
+  <p><label for="i11">Pincode</label> <input id="i11" maxlength="6" data-expect="560038"></p>
+  <p><label for="i12">PIN Code</label> <input id="i12" maxlength="6" data-expect="560038"></p>
+  <p><label for="i13">Country</label>
+    <select id="i13" data-expect="IN"><option value="">Select Country</option><option value="IN">India</option><option value="NP">Nepal</option><option value="US">United States</option></select></p>
+</form>
+<form>
+  <h2>Leave these alone</h2>
+  <p><label for="j1">Father's Name</label> <input id="j1" data-expect=""></p>
+  <p><label for="j2">Aadhaar Number</label> <input id="j2" data-expect=""></p>
+  <p><label for="j3">PAN</label> <input id="j3" data-expect=""></p>
+  <p><label for="j4">Category</label>
+    <select id="j4" data-expect=""><option value="">Select</option><option>General</option><option>OBC</option><option>SC</option><option>ST</option></select></p>
+  <p><label for="j5">Mother's Mobile No.</label> <input type="tel" id="j5" data-expect=""></p>
+</form>
+<script src="options.js"></script>
+</body>
+</html>

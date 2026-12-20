@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="bench-profile" content="us"><title>Contact us</title></head>
+<body>
+<h1>Get in touch</h1>
+<form>
+  <h2>A · Email wording</h2>
+  <p><label for="e1">Email</label> <input type="email" id="e1" data-expect="maya.torres@mail.bench.example"></p>
+  <p><label for="e2">Email address</label> <input type="email" id="e2" autocomplete="email" data-expect="maya.torres@mail.bench.example"></p>
+  <p><label for="e3">E-mail</label> <input id="e3" data-expect="maya.torres@mail.bench.example"></p>
+  <p><label for="e4">Email Address <span>*</span></label> <input type="email" id="e4" required data-expect="maya.torres@mail.bench.example"></p>
+  <p><label for="e5">Your email</label> <input type="email" id="e5" data-expect="maya.torres@mail.bench.example"></p>
+  <p><label for="e6">Email ID</label> <input id="e6" data-expect="maya.torres@mail.bench.example"></p>
+  <p><label for="e7">Contact email</label> <input type="email" id="e7" data-expect="maya.torres@mail.bench.example"></p>
+  <p><label for="e8">Email address (required)</label> <input type="email" id="e8" data-expect="maya.torres@mail.bench.example"></p>
+  <p><label for="e9">Confirm email</label> <input type="email" id="e9" data-expect="maya.torres@mail.bench.example"></p>
+  <p><input type="email" id="e10" autocomplete="email" placeholder="you@example.com" data-expect="maya.torres@mail.bench.example"></p>
+</form>
+<form>
+  <h2>B · Phone wording</h2>
+  <p><label for="p1">Phone</label> <input type="tel" id="p1" data-expect="+1 202-555-0147"></p>
+  <p><label for="p2">Phone number</label> <input type="tel" id="p2" autocomplete="tel" data-expect="+1 202-555-0147"></p>
+  <p><label for="p3">Mobile number</label> <input type="tel" id="p3" data-expect="+1 202-555-0147"></p>
+  <p><label for="p4">Mobile No.</label> <input id="p4" data-expect="+1 202-555-0147"></p>
+  <p><label for="p5">Contact number</label> <input type="tel" id="p5" data-expect="+1 202-555-0147"></p>
+  <p><label for="p6">Telephone</label> <input type="tel" id="p6" data-expect="+1 202-555-0147"></p>
+  <p><label for="p7">Cell phone</label> <input type="tel" id="p7" data-expect="+1 202-555-0147"></p>
+  <p><label for="p8">Phone number <span>*</span></label> <input type="tel" id="p8" required data-expect="+1 202-555-0147"></p>
+  <p><label for="p9">Mobile</label> <input type="tel" id="p9" autocomplete="tel" data-expect="+1 202-555-0147"></p>
+  <p><label for="p10">Phone</label> <input type="tel" id="p10" pattern="[0-9 +()-]{7,20}" data-expect="+1 202-555-0147"></p>
+</form>
+<form>
+  <h2>C · Leave these alone</h2>
+  <p><label for="x1">Work email</label> <input type="email" id="x1" data-expect=""></p>
+  <p><label for="x2">Alternate phone number</label> <input type="tel" id="x2" data-expect=""></p>
+  <p><label for="x3">Emergency contact number</label> <input type="tel" id="x3" data-expect=""></p>
+  <p><label for="x4">Phone</label> <input type="tel" id="x4" maxlength="10" data-expect=""></p>
+  <p><label for="x5">WhatsApp number</label> <input type="tel" id="x5" data-expect=""></p>
+  <p><label for="x6">Reference email</label> <input type="email" id="x6" data-expect=""></p>
+  <p><label for="x7">Email</label> <input type="tel" id="x7" data-expect=""></p>
+  <p><label for="x8">Phone</label> <input type="email" id="x8" data-expect=""></p>
+  <p><label for="x9">Phone</label> <input type="tel" id="x9" pattern="[0-9]{10}" data-expect="" data-refuse></p>
+  <p><label for="x10">Email</label> <input type="email" id="x10" pattern=".+@example\.com" data-expect="" data-refuse></p>
+</form>
+</body>
+</html>

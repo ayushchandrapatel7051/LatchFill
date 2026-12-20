@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="bench-profile" content="us"><title>Sign up · names</title></head>
+<body>
+<h1>Create your profile</h1>
+<form>
+  <h2>A · Basic</h2>
+  <p><label for="n1">First name</label> <input id="n1" autocomplete="given-name" data-expect="Maya"></p>
+  <p><label for="n2">Last name</label> <input id="n2" autocomplete="family-name" data-expect="Torres"></p>
+  <p><label for="n3">Middle initial</label> <input id="n3" maxlength="1" data-expect="J"></p>
+  <p><label for="n4">Middle name</label> <input id="n4" data-expect=""></p>
+</form>
+<form>
+  <h2>B · Wording</h2>
+  <p><label for="n5">First Name <span>*</span></label> <input id="n5" required data-expect="Maya"></p>
+  <p><label for="n6">Last Name <span>*</span></label> <input id="n6" required data-expect="Torres"></p>
+  <p><label for="n7">FIRST NAME:</label> <input id="n7" data-expect="Maya"></p>
+  <p><label for="n8">Surname</label> <input id="n8" data-expect="Torres"></p>
+  <p><label for="n9">Given name(s)</label> <input id="n9" data-expect="Maya"></p>
+  <p><label for="n10">Family name</label> <input id="n10" data-expect="Torres"></p>
+  <p><label for="n11">Last name / Surname</label> <input id="n11" data-expect="Torres"></p>
+  <p><label for="n12">First and last name</label> <input id="n12" data-expect="Maya Torres"></p>
+</form>
+<form>
+  <h2>C · Full name</h2>
+  <p><label for="n13">Full name</label> <input id="n13" data-expect="Maya Torres"></p>
+  <p><label for="n14">Your name</label> <input id="n14" data-expect="Maya Torres"></p>
+  <p><label for="n15">Name</label> <input id="n15" autocomplete="name" data-expect="Maya Torres"></p>
+  <p><label for="n16">Full Name (as on certificate)</label> <input id="n16" data-expect="Maya Torres"></p>
+</form>
+<form>
+  <h2>D · Grouped</h2>
+  <fieldset><legend>Name</legend>
+    <label for="n17">First</label> <input id="n17" data-expect="Maya">
+    <label for="n18">Last</label> <input id="n18" data-expect="Torres">
+  </fieldset>
+</form>
+<form>
+  <h2>E · Unlabelled</h2>
+  <p><input id="n19" placeholder="First name" data-expect="Maya"></p>
+  <p><input id="n20" aria-label="Last name" data-expect="Torres"></p>
+  <p><input id="n21" name="fname" data-expect=""></p>
+</form>
+<form>
+  <h2>F · Other people</h2>
+  <p><label for="n22">Father's name</label> <input id="n22" data-expect=""></p>
+  <p><label for="n23">Guardian's full name</label> <input id="n23" data-expect=""></p>
+  <p><label for="n24">Name of your manager</label> <input id="n24" data-expect=""></p>
+  <p><label for="n25">Preferred name</label> <input id="n25" data-expect=""></p>
+  <p><label for="n26">Company name</label> <input id="n26" data-expect="Northwind Analytics"></p>
+</form>
+</body>
+</html>

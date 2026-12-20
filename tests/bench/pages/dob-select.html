@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="bench-profile" content="us"><title>Registration · dropdown dates</title></head>
+<body>
+<h1>Registration</h1>
+
+<form>
+  <h2>A · Personal details</h2>
+  <fieldset><legend>Date of birth</legend>
+    <label for="a-day">Day</label>
+    <select id="a-day" data-range="1-31" data-expect="7"><option value="">Day</option></select>
+    <label for="a-month">Month</label>
+    <select id="a-month" data-range="1-12" data-text="{month}" data-value="{n}" data-expect="3"><option value="">Month</option></select>
+    <label for="a-year">Year</label>
+    <select id="a-year" data-range="2012-1940" data-expect="1998"><option value="">Year</option></select>
+  </fieldset>
+</form>
+
+<form>
+  <h2>B · Personal details</h2>
+  <fieldset><legend>Date of Birth *</legend>
+    <label for="b-day">Day</label>
+    <select id="b-day" name="dob_day" data-range="1-31" data-text="{nn}" data-expect="07"><option value="">DD</option></select>
+    <label for="b-month">Month</label>
+    <select id="b-month" name="dob_month" data-range="1-12" data-text="{mon}" data-value="{nn}" data-expect="03"><option value="">MM</option></select>
+    <label for="b-year">Year</label>
+    <select id="b-year" name="dob_year" data-range="2012-1940" data-expect="1998"><option value="">YYYY</option></select>
+  </fieldset>
+</form>
+
+<form>
+  <h2>C · Personal details</h2>
+  <fieldset><legend>Date of birth</legend>
+    <label for="c-day">DD</label>
+    <select id="c-day" data-range="1-31" data-expect="7"><option value="">Select day</option></select>
+    <label for="c-month">MM</label>
+    <select id="c-month" data-range="1-12" data-expect="3"><option value="">Select month</option></select>
+    <label for="c-year">YYYY</label>
+    <select id="c-year" data-range="2012-1940" data-expect="1998"><option value="">Select year</option></select>
+  </fieldset>
+</form>
+
+<form>
+  <h2>D · Personal details</h2>
+  <label for="d-month">Birth month</label>
+  <select id="d-month" data-range="1-12" data-text="{MON}" data-expect="MAR"><option value="">--</option></select>
+  <label for="d-day">Birth day</label>
+  <select id="d-day" data-range="1-31" data-expect="7"><option value="">--</option></select>
+  <label for="d-year">Birth year</label>
+  <select id="d-year" data-range="1940-2012" data-expect="1998"><option value="">--</option></select>
+</form>
+
+<form>
+  <h2>E · Personal details</h2>
+  <label for="e-month">Month</label>
+  <select id="e-month" autocomplete="bday-month" data-range="1-12" data-text="{month}" data-value="{mon}" data-expect="Mar"><option value=""></option></select>
+  <label for="e-day">Day</label>
+  <select id="e-day" autocomplete="bday-day" data-range="1-31" data-expect="7"><option value=""></option></select>
+  <label for="e-year">Year</label>
+  <select id="e-year" autocomplete="bday-year" data-range="2012-1940" data-expect="1998"><option value=""></option></select>
+</form>
+
+<form>
+  <h2>F · Personal details</h2>
+  <div>
+    <label for="f-day">Date of birth</label>
+    <select id="f-day" name="dob_day" data-range="1-31" data-expect="7"><option value="">Day</option></select>
+    <select name="dob_month" aria-label="Month" data-range="1-12" data-text="{month}" data-value="{n}" data-expect="3"><option value="">Month</option></select>
+    <select name="dob_year" aria-label="Year" data-range="2012-1940" data-expect="1998"><option value="">Year</option></select>
+  </div>
+</form>
+
+<form>
+  <h2>G · Personal details</h2>
+  <h3>Date of birth</h3>
+  <label for="g-day">Day</label>
+  <select id="g-day" data-range="1-31" data-expect="7"><option value="">Day</option></select>
+  <label for="g-month">Month</label>
+  <select id="g-month" data-range="1-12" data-text="{month}" data-value="{n}" data-expect="3"><option value="">Month</option></select>
+  <label for="g-year">Year</label>
+  <select id="g-year" data-range="2012-1940" data-expect="1998"><option value="">Year</option></select>
+</form>
+
+<form>
+  <h2>H · Personal details</h2>
+  <fieldset><legend>Date of birth</legend>
+    <label for="h-day">Day</label>
+    <select id="h-day" data-range="1-31" data-text="{ord}" data-value="{n}" data-expect="7"><option value="">Day</option></select>
+    <label for="h-month">Month</label>
+    <select id="h-month" data-range="1-12" data-text="{nn} - {month}" data-value="{n}" data-expect="3"><option value="">Month</option></select>
+    <label for="h-year">Year</label>
+    <select id="h-year" data-range="2012-1940" data-expect="1998"><option value="">Year</option></select>
+  </fieldset>
+</form>
+
+<form>
+  <h2>I · Personal details</h2>
+  <label for="i-month">Month of birth</label>
+  <select id="i-month" data-range="1-12" data-text="{month}" data-value="{nn}" data-expect="03"><option value="">-- Select --</option></select>
+  <label for="i-year">Year of birth</label>
+  <select id="i-year" data-range="2012-1940" data-expect="1998"><option value="">-- Select --</option></select>
+</form>
+
+<form>
+  <h2>J · Personal details</h2>
+  <fieldset><legend>Birthday</legend>
+    <label for="j-month">Month</label>
+    <select id="j-month" data-range="1-12" data-text="{month}" data-value="{n}" data-expect="3"><option value="">Month</option></select>
+    <label for="j-day">Day</label>
+    <select id="j-day" data-range="1-31" data-expect="7"><option value="">Day</option></select>
+    <label for="j-year">Year</label>
+    <select id="j-year" data-range="2012-1940" data-expect="1998"><option value="">Year</option></select>
+  </fieldset>
+</form>
+
+<form>
+  <h2>K · Family details</h2>
+  <fieldset><legend>Spouse's date of birth</legend>
+    <label for="k-day">Day</label>
+    <select id="k-day" data-range="1-31" data-expect=""><option value="">Day</option></select>
+    <label for="k-month">Month</label>
+    <select id="k-month" data-range="1-12" data-text="{month}" data-value="{n}" data-expect=""><option value="">Month</option></select>
+    <label for="k-year">Year</label>
+    <select id="k-year" data-range="2012-1940" data-expect=""><option value="">Year</option></select>
+  </fieldset>
+</form>
+
+<form>
+  <h2>L · Employment details</h2>
+  <fieldset><legend>Date of joining</legend>
+    <label for="l-day">Day</label>
+    <select id="l-day" data-range="1-31" data-expect=""><option value="">Day</option></select>
+    <label for="l-month">Month</label>
+    <select id="l-month" data-range="1-12" data-text="{month}" data-value="{n}" data-expect=""><option value="">Month</option></select>
+    <label for="l-year">Year</label>
+    <select id="l-year" data-range="2026-1990" data-expect=""><option value="">Year</option></select>
+  </fieldset>
+</form>
+<form>
+  <h2>M · Personal details</h2>
+  <div style="display:flex;gap:8px"><div>Date Of Birth</div><div>
+    <select name="66mm" data-range="1-12" data-text="{mon}" data-value="{n}" data-expect="3"><option value="0">Month</option></select>
+    <select name="67dd" data-range="1-31" data-text="{nn}" data-value="{n}" data-expect="7"><option value="0">Day</option></select>
+    <select name="68yy" data-range="1920-2010" data-expect="1998"><option value="0">Year</option></select>
+  </div></div>
+</form>
+
+<script src="options.js"></script>
+</body>
+</html>
