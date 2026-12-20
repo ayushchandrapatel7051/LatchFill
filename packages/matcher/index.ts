@@ -1,4 +1,5 @@
-import { countryCode } from './country';
+import { countryOf, sameCountry, sameState } from './country';
+import { birthNumber, birthPart, birthSection, formatDate, formatPart, optionNumber, optionsPart, parseFormat, splitFormat } from './dates';
 import { validDetail } from '../profiles/details';
 import type { Decision, Profile } from '../contracts';
 import type { Field } from '../contracts/fields';
@@ -18,13 +19,14 @@ export type Suggestion = Decision & {
 export function validEntry(format: EntryFormat, value: string, maxLength: number) {
   if (!value.trim() || value.length > 1024 || (maxLength >= 0 && value.length > maxLength)) return false;
   if (format === 'email') return validDetail('workEmail', value);
-  if (format === 'countryCode') return /^[A-Za-z]{2}$/.test(value) && !!countryCode(value);
+  if (format === 'countryCode') return /^[A-Za-z]{2}$/.test(value) && !!countryOf(value);
   return true;
 }
 
 const cityLabel = /^(city|address ?level ?2)$/;
 const stateLabel = /^(state|province|state ?\/ ?province|address ?level ?1)$/;
-const postalLabel = /^(zip|zip code|postal ?code|postcode|zip ?\/ ?postal code)$/;
+const postalLabel = /^(zip|zip code|postal ?code|postcode|zip ?\/ ?postal code|pin ?code|postal pin code)$/;
+const countryLabel = /^(country|country ?\/ ?region|country or region)$/;
 const codeLabel = /^country (code|\((?:2-(?:digit|letter) )?(?:abbreviation|abbr\.?|code)\))$/;
 
 // Some sites display the literal HTML autocomplete name as their label.
@@ -39,9 +41,53 @@ const literalLabels = new Map([
 
 function normalize(text: string) {
   return text.normalize('NFKC').toLowerCase().replace(/e-mail/g, 'email')
-    .replace(/\((?:required|optional|mandatory)\)/g, ' ')
+    .replace(/\((?:required|optional|mandatory)\)/g, ' ').replace(/\.(?=\s|$)/g, ' ')
     .replace(/[\s:*,?]+/g, ' ').trim();
 }
+
+// Other wordings of questions the matcher already knows. A label made of
+// alternatives, such as "Town / City" or "Last name / Surname", counts only
+// when every alternative asks the same question.
+const aliases = new Map([
+  ['given names', 'first name'], ['given name(s)', 'first name'], ['first name(s)', 'first name'],
+  ['forenames', 'first name'], ['forename(s)', 'first name'], ['family name(s)', 'last name'],
+  ['first and last name', 'full name'], ['first & last name', 'full name'],
+  ['contact email', 'email'], ['contact email address', 'email'], ['your email address', 'email'], ['email id', 'email'],
+  ['mobile no', 'mobile number'], ['mobile phone', 'mobile'], ['mobile phone number', 'mobile number'],
+  ['contact number', 'phone number'], ['contact no', 'phone number'], ['contact phone', 'phone number'],
+  ['cell', 'cell phone'], ['cellphone', 'cell phone'], ['cell number', 'cell phone'], ['cell phone number', 'cell phone'],
+  ['surname', 'last name'], ['given name', 'first name'], ['forename', 'first name'], ['family name', 'last name'],
+  ['town', 'city'], ['street address line 1', 'address line 1'], ['street address line 2', 'address line 2'],
+  ['street address 1', 'address line 1'], ['street address 2', 'address line 2'], ['address line1', 'address line 1'],
+  ['address line2', 'address line 2'], ['province', 'state'],
+  ['pincode', 'pin code'], ['zip', 'zip code'], ['country / region', 'country'], ['country/region', 'country'],
+  ['country or region', 'country'], ['state / province / region', 'state'], ['state/province/region', 'state'],
+  ['designation', 'job title'], ['current job title', 'job title'], ['current employer', 'employer'],
+  ['current company', 'employer'], ['personal website', 'website'], ['website url', 'website'],
+  ['personal web site', 'website'], ['portfolio', 'portfolio url'], ['portfolio link', 'portfolio url'],
+  ['portfolio website', 'portfolio url'], ['college', 'institution'], ['university', 'institution'],
+  ['college name', 'institution'], ['university name', 'institution'], ['name of institution', 'institution'],
+  ['institution name', 'institution'], ['institute', 'institution'], ['year of graduation', 'graduation year'],
+  ['year of passing', 'graduation year'], ['passing year', 'graduation year'], ['passout year', 'graduation year'],
+]);
+const secondLine = /^(?:address line 2|address 2|apartment|apt|suite|flat)(?: (?:apartment|apt|suite|unit|building|floor|number|no))*(?: etc)?$/;
+function canonical(label: string): string {
+  // "Your first name" asks the same as "First name". "Your name" and "Your email" keep their own rules.
+  const text = /^your (?!name$|email$)/.test(label) ? label.slice(5) : label;
+  const one = (part: string) => aliases.get(part) ?? (secondLine.test(part) ? 'address line 2' : part);
+  if (one(text) !== text) return one(text);
+  // "Unit" alone can mean a business unit. Next to "Apt" or "Suite" it is part of the address.
+  const parts = text.split(/ ?\/ ?| or /).map(part => /^(unit|building|floor)$/.test(part) ? 'address line 2' : one(part));
+  return parts.length > 1 && parts.every(part => part === parts[0]) ? parts[0]! : text === label ? text : canonical(text);
+}
+
+// A placeholder that only shows an example answer does not ask another question.
+function example(hint: string, label: string) {
+  if (/^(?:e\.?g\.?|eg|ex|example|for example|such as)\b/.test(hint)) return true;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(hint)) return /email/.test(label);
+  return /^\+?[\d\s().-]{3,}$/.test(hint) && /phone|mobile|tel|cell|number|zip|postal|post ?code|pin ?code|year/.test(label);
+}
+const dateHint = (hint: string) => !!parseFormat(hint) || /^(d{1,2}|m{1,2}|yy|yyyy)$/.test(hint);
 
 // HTML autocomplete tokens corroborate a label that asks the same question.
 // Unknown or compound tokens and any disagreement stay conflicts.
@@ -72,29 +118,9 @@ function restates(hint: string, label: string) {
     hint.replace(/^(?:please )?(?:(?:enter|type|input|provide|add)(?: your| the| a)?|your) /, '') === label;
 }
 
-const months = ['january', 'february', 'march', 'april', 'may', 'june',
-  'july', 'august', 'september', 'october', 'november', 'december'];
-
-function birthPart(label: string, section: string, token: string) {
-  const full = /^(date of birth|dob|birth date)$/;
-  if (full.test(label)) return 'date';
-  const explicit = /^(?:date of birth|dob|birth) (day|month|year)$/.exec(label) ??
-    /^(day|month|year) of birth$/.exec(label);
-  if (explicit) return explicit[1];
-  if (/^(day|month|year)$/.test(label) && (full.test(section) || token === 'bday-' + label)) return label;
-}
-
-function matchesBirthOption(text: string, part: string, date: string) {
-  if (part === 'date') return text === date;
-  if (part === 'year') return text === date.slice(0, 4);
-  const digits = part === 'day' ? date.slice(8) : date.slice(5, 7);
-  if (text === digits || text === String(Number(digits))) return true;
-  const month = months[Number(digits) - 1];
-  return part === 'month' && !!month && (text.toLowerCase() === month || text.toLowerCase() === month.slice(0, 3));
-}
-
 export function decide(field: Field, profile: Profile): Suggestion {
-  const result = match(field, profile);
+  const notes: Notes = {};
+  const result = match(field, profile, notes);
   if (field.mixedPayment && result.state === 'ready') {
     return { ...result, state: 'review',
       reason: result.reason + ' Confirm for this mixed payment form.' };
@@ -107,15 +133,38 @@ export function decide(field: Field, profile: Profile): Suggestion {
   if (field.labelSource === 'aria-label') {
     return { ...result, state: 'review', reason: result.reason + ' Confirm the field. It has no visible label.' };
   }
+  if (field.labelSource === 'aria-labelledby') {
+    return { ...result, state: 'review', reason: result.reason + ' Confirm the field. Its label is linked text, not a label element.' };
+  }
+  if (field.description) {
+    return { ...result, state: 'review', reason: result.reason + ' Read the help text on the page.' };
+  }
+  // An example placeholder can show another format, such as a local number.
+  if (notes.example) {
+    return { ...result, state: 'review', reason: result.reason + ' The page shows an example answer. Check the format.' };
+  }
   return result;
 }
 
-function match(field: Field, profile: Profile): Suggestion {
+type Notes = { example?: true };
+function match(field: Field, profile: Profile, notes: Notes): Suggestion {
   const { handle, kind, maxLength } = field;
-  const [rawLabel, section, hint, token] = [normalize(field.label), normalize(field.section),
+  const [rawLabel, rawSection, hint, token] = [normalize(field.label), normalize(field.section),
     normalize(field.hint), normalize(field.autocomplete)] as const;
-  const label = rawLabel === token ? literalLabels.get(token) ?? rawLabel : rawLabel;
-  const evidence = [label, section].filter(Boolean);
+  const evidence = [rawLabel, rawSection].filter(Boolean);
+  let label = canonical(rawLabel === token ? literalLabels.get(token) ?? rawLabel : rawLabel);
+  if (field.labelSource === 'placeholder' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(label) &&
+      (kind === 'email' || token === 'email')) label = 'email';
+  let section = rawSection;
+  // A group named "Name" with parts such as "First" and "Last".
+  const namePart = /^(first|given|last|family|middle)( name)?$/.exec(label);
+  if (namePart && /^(name|full name|your name|applicant name)$/.test(section)) {
+    label = { first: 'first name', given: 'first name', last: 'last name', family: 'last name', middle: 'middle name' }[namePart[1]!]!;
+    section = '';
+  }
+  // "Full name (as on certificate)" still asks for the name, with a caveat.
+  const qualified = / \(as (?:on|in|per|shown on|written on) [^)]*\)$/.exec(label);
+  if (qualified && /^(full name|name)/.test(label)) label = label.slice(0, qualified.index);
   const abstain = (state: Decision['state'], reason: string): Suggestion =>
     ({ handle, state, reason, evidence });
   const suggest = (factKey: string, value: string | undefined, reason: string): Suggestion => {
@@ -130,26 +179,49 @@ function match(field: Field, profile: Profile): Suggestion {
   if (!label) return abstain('skip', 'No label.');
   const student = /^(student|education|academic|college)( details| information)?$/.test(section);
   const conflict = () => abstain('review', 'Check the field context and format.');
-  if (hint && !restates(hint, rawLabel) && !restates(hint, label)) return conflict();
+  const birth = (kind === 'select' || kind === 'date' || kind === 'text') && birthPart(label, section, token);
+  if (hint && !restates(hint, rawLabel) && !restates(hint, label) && !(birth && dateHint(hint))) {
+    if (!example(hint, label)) return conflict();
+    notes.example = true;
+  }
   const general = !section || /^(contact|personal|applicant|volunteer)( registration| details| information)?$/.test(section);
-  const birth = (kind === 'select' || kind === 'date') && birthPart(label, section, token);
   if (birth) {
     const expected = birth === 'date' ? 'bday' : 'bday-' + birth;
     if (token && !['on', 'off', expected].includes(token)) return conflict();
-    if (!student && !general &&
-        !/^(date of birth|dob|birth date)$/.test(section)) return conflict();
+    if (!student && !general && !birthSection(section)) return conflict();
     const date = profile.details?.birthDate;
     if (!date) return abstain('missing', 'No date of birth in this profile.');
     if (!validDetail('birthDate', date)) return conflict();
     if (kind === 'date') return birth === 'date' ?
       reviewOnly(suggest('birthDate', date, 'Confirm date of birth.')) : conflict();
-    const options = field.choices?.filter(c => matchesBirthOption(c.text, birth, date));
+    if (kind === 'text') {
+      if (birth !== 'date') {
+        const value = formatPart(date, birth, hint);
+        return value ? reviewOnly(suggest('birthDate', value, 'Date of birth · Confirm the ' + birth + '.')) : conflict();
+      }
+      // Use only a format the field states. Never guess day and month order.
+      const stated = splitFormat(label)[1];
+      const shown = parseFormat(hint) ? hint : undefined;
+      if (stated && shown && stated !== shown) return conflict();
+      const format = parseFormat(shown ?? stated ?? '');
+      if (!format) return abstain('review', 'The field does not show its date format. Enter it on the site.');
+      return reviewOnly(suggest('birthDate', formatDate(date, format),
+        'Date of birth · Written as ' + (shown ?? stated)!.toUpperCase() + '. Confirm.'));
+    }
+    // A select labelled for the whole date shows which part it holds through its options.
+    const texts = field.choices?.map(c => c.text) ?? [];
+    const listed = optionsPart(texts);
+    const part = birth === 'date' && !texts.includes(date) ? listed : birth;
+    if (!part || (part !== 'date' && listed && listed !== part)) return conflict();
+    const options = field.choices?.filter(c => part === 'date' ? c.text === date :
+      optionNumber(c.text, part) === birthNumber(date, part));
     if (options?.length !== 1 || !options[0]) return conflict();
-    const row = suggest('birthDate', options[0].text, 'Date of birth · Confirm the ' + birth + '.');
+    const row = suggest('birthDate', options[0].text, 'Date of birth · Confirm the ' + part + '.');
     return row.value ? { ...reviewOnly(row), optionId: options[0].id } : row;
   }
   if (token && token !== 'on' && token !== 'off' && !tokenLabels.get(token)?.test(label) &&
       !(token === 'country' && codeLabel.test(label))) return conflict();
+  if (qualified && !/^(full name|name)$/.test(label)) return conflict();
   const work = /^(work|employment|professional)( details| information)?$/.test(section);
   const research = /^(research|researcher)( details| information)?$/.test(section);
   const teaching = /^(teacher|teaching|faculty)( details| information)?$/.test(section);
@@ -172,11 +244,15 @@ function match(field: Field, profile: Profile): Suggestion {
   }
 
   const address = general || section === 'address' || section === 'current address';
-  if (kind === 'select' && address && (stateLabel.test(label) || label === 'country')) {
-    const key = label === 'country' ? 'country' : 'state';
+  if (kind === 'select' && address && (stateLabel.test(label) || countryLabel.test(label))) {
+    const key = countryLabel.test(label) ? 'country' : 'state';
     const saved = d?.[key];
     if (!saved) return abstain('missing', 'No matching answer in this profile.');
-    const matches = field.choices?.filter(c => c.text.toLowerCase() === saved.trim().toLowerCase());
+    // Prefer the exact name. Otherwise allow one option that names the same
+    // place another way, such as "USA", "IL" or "Illinois (IL)".
+    const exact = field.choices?.filter(c => c.text.toLowerCase() === saved.trim().toLowerCase()) ?? [];
+    const matches = exact.length ? exact : field.choices?.filter(c => key === 'country' ?
+      sameCountry(c.text, saved) : sameState(c.text, saved, d?.country));
     if (matches?.length !== 1 || !matches[0]) return abstain('review', 'No unique matching address option.');
     return { ...reviewOnly(suggest(key, matches[0].text, 'Confirm current ' + key + '.')), optionId: matches[0].id };
   }
@@ -237,7 +313,7 @@ function match(field: Field, profile: Profile): Suggestion {
     }
     if (codeLabel.test(label) || (label === 'country' && (token === 'country' || maxLength === 2))) {
       if (token === 'country-name') return conflict();
-      const code = d?.country && countryCode(d.country);
+      const code = d?.country && countryOf(d.country);
       const row = code ? reviewOnly(suggest('country', code, 'Confirm the two-letter code for your current country.')) :
         abstain('missing', 'Enter a two-letter country code.');
       return editable(row, 'countryCode');
@@ -275,22 +351,25 @@ function match(field: Field, profile: Profile): Suggestion {
     if (/^(last name|surname|family name)$/.test(label)) return editable(suggest('familyName', d?.familyName, 'Last name from this profile.'));
     if (label === 'middle initial') return suggest('middleInitial', d?.middleInitial, 'Saved middle initial.');
     if (label === 'middle name' || label === 'additional name') return editable(abstain('missing', 'Only a middle initial can be saved.'));
-    if (/^(company|company name|organization|organisation)$/.test(label)) {
+    if (/^(company|company name|organization|organisation|employer)$/.test(label)) {
       return editable(reviewOnly(suggest('employer', m?.Employment, 'Confirm the employer.')));
     }
     if (/^(position|job title)$/.test(label)) return reviewOnly(suggest('workTitle', d?.workTitle, 'Confirm the job title.'));
+  }
+  if ((kind === 'tel' || text) && general) {
     if (label === 'home phone') return suggest('homePhone', d?.homePhone, 'Saved home phone.');
     if (label === 'work telephone') return suggest('workPhone', d?.workPhone, 'Saved work telephone.');
     if (label === 'cell phone') return reviewOnly(suggest('phone', profile.phone, 'Confirm this is a mobile phone.'));
   }
-  if (/^(email|email address|your email|email id)$/.test(label) && (kind === 'email' || text) && (general || student)) {
+  const confirming = /^(confirm|re-?enter|retype|repeat) (your )?email( address)?$/.test(label);
+  if ((confirming || /^(email|email address|your email)$/.test(label)) && (kind === 'email' || text) && (general || student)) {
     const sources: [string, string | undefined][] = [
       ['Personal email', profile.personalEmail], ['College email', profile.collegeEmail], ['Work email', d?.workEmail],
     ];
     const emails = sources.map(([, value]) => value).filter(Boolean);
     if (emails.length > 1) return choose('Several email addresses are available.', 'email', sources);
-    const row = suggest('email', emails[0], 'Only email in this profile.');
-    return editable(student ? reviewOnly(row) : row, 'email');
+    const row = suggest('email', emails[0], confirming ? 'Confirm the repeated email.' : 'Only email in this profile.');
+    return editable(student || confirming ? reviewOnly(row) : row, 'email');
   }
   if (text && label === 'skills') return reviewOnly(suggest('skills', m?.Skills, 'Check skill formatting.'));
   if (text && label === 'project title') return reviewOnly(suggest('project', m?.Projects, 'Confirm project.'));
@@ -302,7 +381,8 @@ function match(field: Field, profile: Profile): Suggestion {
       'Confirm the website should be your portfolio URL.'));
   }
   if (/^(full name|applicant name)$/.test(label) && kind === 'text') {
-    return suggest('person.fullName', profile.fullName, 'Full name from this profile.');
+    const row = suggest('person.fullName', profile.fullName, 'Full name from this profile.');
+    return qualified && row.value ? reviewOnly({ ...row, reason: 'Confirm the name matches ' + qualified[0].trim() + '.' }) : row;
   }
   if (/^(name|your name|customer name)$/.test(label) && kind === 'text') {
     return editable(reviewOnly(suggest('person.fullName', profile.fullName, 'Confirm this asks for your full name.')));

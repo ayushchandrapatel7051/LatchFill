@@ -4,7 +4,9 @@ export type Field = {
   /** Address/contact field in a clearly separated part of a mixed card form. */
   mixedPayment?: true;
   /** The control has no label element; its label text came from this weaker source. */
-  labelSource?: 'placeholder' | 'aria-label';
+  labelSource?: 'placeholder' | 'aria-label' | 'aria-labelledby';
+  /** Help text linked with aria-describedby. Shown as evidence; the answer needs confirmation. */
+  description?: string;
   fingerprint?: string;
   kind: 'email' | 'text' | 'tel' | 'url' | 'date' | 'textarea' | 'select';
   choices?: { id: string; text: string }[];

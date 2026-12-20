@@ -12,12 +12,14 @@ export function validScan(raw: unknown): raw is Snapshot {
   const handles = new Set<string>();
   for (const field of scan.fields) {
     if (!field || typeof field !== 'object' || Object.keys(field).length !== 7 + Number('adjacent' in field) + Number('fingerprint' in field) + Number('choices' in field) +
-          Number('labelSource' in field) + Number('mixedPayment' in field) ||
+          Number('labelSource' in field) + Number('mixedPayment' in field) + Number('description' in field) ||
         ('adjacent' in field && field.adjacent !== true) ||
         ('mixedPayment' in field && (field.mixedPayment !== true ||
           'adjacent' in field || 'labelSource' in field || 'fingerprint' in field)) ||
-        ('labelSource' in field && (field.labelSource !== 'placeholder' && field.labelSource !== 'aria-label' ||
-          'adjacent' in field || 'fingerprint' in field || field.kind === 'select')) ||
+        ('labelSource' in field && (!['placeholder', 'aria-label', 'aria-labelledby'].includes(field.labelSource as string) ||
+          'adjacent' in field || 'fingerprint' in field || (field.kind === 'select' && field.labelSource === 'placeholder'))) ||
+        ('description' in field && (typeof field.description !== 'string' || !field.description.trim() ||
+          field.description.length > 160 || 'fingerprint' in field)) ||
         ('fingerprint' in field && (typeof field.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(field.fingerprint))) ||
         typeof field.handle !== 'string' || !/^[a-f0-9-]{36}$/.test(field.handle) ||
         handles.has(field.handle) || !['email', 'text', 'tel', 'url', 'date', 'textarea', 'select'].includes(field.kind) ||

@@ -84,10 +84,23 @@ it.each([
   expect(row({ label, hint }).value).toBeDefined();
 });
 
-it.each([['First name', 'Enter last name'], ['Email', 'Enter work email'], ['Phone', 'e.g. 555-0100']])(
+it.each([['First name', 'Enter last name'], ['Email', 'Enter work email'], ['Phone', 'Enter your email'],
+  ['Phone', 'name@example.com'], ['City', '12345']])(
   'treats the placeholder "%s / %s" as contradicting the label', (label, hint) => {
     expect(row({ label, hint })).toMatchObject({ state: 'review', reason: 'Check the field context and format.' });
   });
+
+it.each([['Phone', 'e.g. 555-0100'], ['Phone', '+1 555 555 5555'], ['Email', 'name@example.com'], ['First name', 'e.g. Jane']])(
+  'offers an answer unchecked when the placeholder "%s / %s" is only an example', (label, hint) => {
+    const result = row({ label, hint });
+    expect(result.state).toBe('review');
+    expect(result.value).toBeDefined();
+    expect(result.reason).toMatch(/The page shows an example answer\. Check the format\.$/);
+  });
+
+it('keeps an address answer unchecked next to an example placeholder', () => {
+  expect(row({ label: 'City', hint: 'e.g. Chicago' })).toMatchObject({ state: 'review', value: 'Testville' });
+});
 
 it('never preselects a field named only by a placeholder or aria-label', () => {
   const placeholder = row({ label: 'Full name', hint: 'Full name', labelSource: 'placeholder' });
@@ -213,4 +226,64 @@ it('requires confirmation for every compatible mixed-payment suggestion', () => 
   expect(row({ ...field, label: 'cc-given-name', autocomplete: 'cc-given-name' }, multi).state).toBe('skip');
   expect(row({ ...field, autocomplete: 'family-name' }, multi).value).toBeUndefined();
   expect(row({ ...field, section: 'Guardian' }, multi).value).toBeUndefined();
+});
+
+it.each([
+  ['Town / City', 'Testville'], ['City/Town', 'Testville'], ['Town', 'Testville'],
+  ['Last name / Surname', 'Example'], ['Your first name', 'Rowan'], ['Given name(s)', 'Rowan'],
+  ['Province/State', 'Testshire'], ['Street Address 1', '1 Test Lane'], ['Pincode', '00042'], ['PIN Code', '00042'],
+  ['Mobile No.', '+1 202-555-0188'], ['Contact number', '+1 202-555-0188'], ['First and last name', 'Rowan Example'],
+  ['Designation', 'Analyst'], ['Current employer', 'Example Works'], ['Personal website', 'https://rowan.example'],
+])('reads the wording "%s" as a known question', (label, value) => {
+  expect(row({ label }).value).toBe(value);
+});
+
+it.each(['Unit', 'Phone / Email', 'Region', 'Town of residence', 'City or state', 'Your manager', 'County'])(
+  'does not stretch an alias to "%s"', label => {
+    expect(row({ label }).value).toBeUndefined();
+  });
+
+it('fills parts of a group named "Name" but not of another person', () => {
+  expect(row({ label: 'First', section: 'Name' })).toMatchObject({ state: 'ready', value: 'Rowan' });
+  expect(row({ label: 'Last', section: 'Name' })).toMatchObject({ state: 'ready', value: 'Example' });
+  for (const section of ['Emergency contact name', 'Guardian name', 'Reference']) {
+    expect(row({ label: 'First', section }).value).toBeUndefined();
+  }
+  expect(row({ label: 'First' }).value).toBeUndefined();
+});
+
+it('keeps a qualified name for confirmation and refuses other qualified questions', () => {
+  expect(row({ label: 'Full Name (as on certificate)' })).toMatchObject({ state: 'review', value: 'Rowan Example' });
+  expect(row({ label: 'Address (as on ID)' }).value).toBeUndefined();
+});
+
+it('asks to confirm a repeated email', () => {
+  expect(row({ label: 'Confirm email', kind: 'email' })).toMatchObject({ state: 'review', value: 'rowan@home.example' });
+  expect(row({ label: 'Confirm email', kind: 'email' }, { ...person, collegeEmail: 'rowan@campus.example' }).value).toBeUndefined();
+});
+
+it('needs confirmation for linked labels and help text', () => {
+  expect(row({ label: 'First name', labelSource: 'aria-labelledby' })).toMatchObject({ state: 'review', value: 'Rowan' });
+  const helped = row({ label: 'First name', description: 'Use the name you go by.' });
+  expect(helped).toMatchObject({ state: 'review', value: 'Rowan' });
+  expect(helped.reason).toMatch(/Read the help text on the page\.$/);
+});
+
+it('reads an example email placeholder as the label of an email field only', () => {
+  expect(row({ kind: 'email', label: 'you@example.com', labelSource: 'placeholder' })).toMatchObject({ state: 'review', value: 'rowan@home.example' });
+  expect(row({ kind: 'text', label: 'you@example.com', labelSource: 'placeholder' }).value).toBeUndefined();
+  expect(row({ kind: 'email', label: 'you@example.com' }).value).toBeUndefined();
+});
+
+it('accepts linked labels, help text and labelled selects in a scan', () => {
+  const field = { handle: crypto.randomUUID(), kind: 'text', label: 'First name', section: '', hint: '', autocomplete: '', maxLength: -1 };
+  const scan = (change: object) => validScan({ fields: [{ ...field, ...change }], protectedCount: 0, skipped: 0, truncated: false });
+  expect(scan({ labelSource: 'aria-labelledby' })).toBe(true);
+  expect(scan({ description: 'Use the name you go by.' })).toBe(true);
+  expect(scan({ kind: 'select', labelSource: 'aria-label', choices: [{ id: crypto.randomUUID(), text: 'March' }] })).toBe(true);
+  for (const change of [{ description: '' }, { description: ' ' }, { description: 'x'.repeat(161) }, { description: 3 },
+    { description: 'Help', fingerprint: 'a'.repeat(64) }, { labelSource: 'aria-describedby' },
+    { kind: 'select', labelSource: 'placeholder', choices: [{ id: crypto.randomUUID(), text: 'March' }] }]) {
+    expect(scan(change)).toBe(false);
+  }
 });
