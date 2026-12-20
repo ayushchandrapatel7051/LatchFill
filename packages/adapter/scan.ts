@@ -10,9 +10,10 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     binding?.active() === true;
   if (!binding || binding.attempted || !active()) return null;
 
-  const blocked = /user[ _-]?(id|name)|\b(sex|age|income)\b|password|passcode|otp|two.?factor|2fa(?!x)|mfa|identity|beneficiary|emergency|guardian|parent|spouse|relative|reference.?contact|referee|nominee|depend[ae]nt|one.?time|verification|authenticat|security|captcha|credit|debit|card|cvv|cvc|cc-|payment|bank|account|routing|iban|swift|tax|government|national.?id|social.?security|ssn|aadha|passport|licen[cs]e|medical|health|disabil|insurance|diagnos|consent|terms|agree|legal|eligib|citizenship|visa|authoriz|declar|signature|gender|religion|caste|birth|\b(pin|pan|tin|dob)\b/i;
+  const blocked = /user[ _-]?(id|name)|\b(sex|age|income)\b|password|passcode|otp|two.?factor|2fa(?!x)|mfa|identity|beneficiary|emergency|guardian|parent|spouse|relative|reference.?contact|referee|nominee|depend[ae]nt|one.?time|verification|authenticat|security|captcha|credit|debit|card|cvv|cvc|cc-|payment|bank|account|routing|iban|swift|tax|government|national.?id|social.?security|ssn|aadha|passport|licen[cs]e|medical|health|disabil|insurance|diagnos|consent|terms|agree|legal|eligib|citizenship|visa|authoriz|declar|signature|gender|religion|caste|birth|\b(pin(?! ?code\b)|pan|tin|dob)\b/i;
   const unsafeForm = /sign.?in|log.?in|password|payment|checkout|billing|bank|credit.?card/i;
   const clean = (s: string) => s.normalize('NFKC').replace(/\s+/g, ' ').trim();
+  const fullDate = /^(date of birth|dob|d\.?o\.?b\.?|birth ?date|birthday)(\s*\((?:[dmy]{1,4}[/.\- ]){2}[dmy]{1,4}\))?\s*[*:]?$/i;
 
   function visible(node: HTMLElement) {
     const rect = node.getBoundingClientRect();
@@ -35,17 +36,22 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
         !!(h.compareDocumentPosition(form ?? input) & Node.DOCUMENT_POSITION_FOLLOWING)));
   }
   // Some forms use two plain cells per row instead of a native label.
-  // A row must contain only a visible text cell and one control cell.
+  // A row must contain only a visible text cell and one control cell. The
+  // control cell holds one control, or two or three dropdowns beside a
+  // date of birth label. Option text inside a dropdown is not stray text.
   function labelFor(input: Control) {
     const labels = input.labels;
     if (labels?.length) return labels.length === 1 ? labels[0] : undefined;
     const cell = input.parentElement;
     const row = cell?.parentElement;
     const text = cell?.previousElementSibling;
+    const loose = cell && Array.from(cell.childNodes, node => node.nodeType === Node.TEXT_NODE ? node.textContent ?? '' : '').join('');
+    const parts = !!cell && cell.children.length > 1 && cell.children.length <= 3 && text instanceof HTMLElement &&
+      Array.from(cell.children).every(child => child instanceof HTMLSelectElement) && fullDate.test(clean(text.innerText));
     if (!cell || !row || !(text instanceof HTMLElement) || text.childElementCount ||
-        row.children.length !== 2 || cell.children.length !== 1 ||
+        row.children.length !== 2 || (cell.children.length !== 1 && !parts) ||
         !row.matches('div,tr') || !text.matches('div,td,th,span') ||
-        cell.textContent?.trim() || text.hasAttribute('contenteditable') ||
+        clean(loose ?? '') || text.hasAttribute('contenteditable') ||
         text.hasAttribute('role') || text.hasAttribute('tabindex')) return;
     const a = text.getBoundingClientRect();
     const b = input.getBoundingClientRect();
@@ -117,28 +123,53 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
           kind !== 'date' && kind !== 'select' && kind !== 'textarea') ||
         !input.isConnected || input.getRootNode() !== document ||
         input.matches(':disabled,[readonly],[role],[list],[multiple],[aria-readonly=true],[onchange],[oninput]') ||
-        (empty && (input.value !== '' || ('defaultValue' in input && input.defaultValue !== ''))) || !visible(input)) return;
+        // A select is checked below: its first option must be an unselected prompt.
+        (empty && !(input instanceof HTMLSelectElement) &&
+          (input.value !== '' || ('defaultValue' in input && input.defaultValue !== ''))) || !visible(input)) return;
     const rect = input.getBoundingClientRect();
     for (const factor of [0.2, 0.5, 0.8]) {
       if (document.elementFromPoint(rect.x + rect.width * factor, rect.y + rect.height / 2) !== input) return;
     }
-    if (input.hasAttribute('aria-labelledby') || input.hasAttribute('aria-describedby')) return;
-    const labelNode = labelFor(input);
+    // aria-labelledby names the field and aria-describedby adds help text. Both
+    // may point only at a few plain elements in this document.
+    // Help text often points at an error element that does not exist yet, so a
+    // missing description is ignored. A missing label part is not.
+    function linked(name: string, optional: boolean) {
+      const ids = clean(input.getAttribute(name) ?? '').split(' ').filter(Boolean);
+      const nodes = ids.map(id => document.getElementById(id)).filter(node => node || !optional);
+      if (ids.length > 3 || nodes.some(node => !(node instanceof HTMLElement) || node.contains(input) ||
+          !!node.querySelector('input,select,textarea,button,[contenteditable]'))) return;
+      return nodes as HTMLElement[];
+    }
+    const named = input.hasAttribute('aria-labelledby') ? linked('aria-labelledby', false) : [];
+    const described = input.hasAttribute('aria-describedby') ? linked('aria-describedby', true) : [];
+    if (!named || !described || named.some(node => !visible(node))) return;
+    const namedText = clean(named.map(node => node.innerText).join(' '));
+    // Hidden help can still warn about the field, so all of it is checked for
+    // protected words. Only the visible part is shown as a description.
+    const helpAll = clean(described.map(node => node.textContent ?? '').join(' '));
+    const help = clean(described.filter(node => node.checkVisibility()).map(node => node.innerText).join(' '));
+    if ((named.length && !namedText) || help.length > 160) return;
+    const labelNode = named.length ? (input.labels?.length === 1 ? input.labels[0] : undefined) : labelFor(input);
     const hint = 'placeholder' in input ? clean(input.placeholder) : '';
     const aria = clean(input.getAttribute('aria-label') ?? '');
-    // Without any label element, an aria-label or else the placeholder names the
-    // field. That is weak evidence, so the matcher never preselects it. Search
-    // boxes are left out so they do not crowd the review.
-    const labelSource = labelNode ? undefined : aria ? 'aria-label' : 'placeholder';
-    if (labelNode ? !visible(labelNode) : input.labels?.length || input instanceof HTMLSelectElement ||
+    // Without any label element, linked text, an aria-label or else the
+    // placeholder names the field. That is weak evidence, so the matcher never
+    // preselects it. A select needs more than a placeholder. Search boxes are
+    // left out so they do not crowd the review.
+    const labelSource = labelNode ? undefined : named.length ? 'aria-labelledby' : aria ? 'aria-label' : 'placeholder';
+    if (labelNode ? !visible(labelNode) : input.labels?.length ||
+        (input instanceof HTMLSelectElement && labelSource === 'placeholder') ||
         input.closest('search,[role=search]') ||
         [aria, hint, input.name, input.id].some(s => /search|\bquery\b|^q$/i.test(s))) return;
     // A wrapping label can include options or textarea contents. Read only sibling text.
     const wrapped = (input instanceof HTMLSelectElement || input instanceof HTMLTextAreaElement) && input.parentElement === labelNode &&
       labelNode.childElementCount === 1;
     if (labelNode && !wrapped && labelNode.querySelector('textarea,select,[contenteditable]')) return;
-    const label = !labelNode ? aria || hint : clean(wrapped ? Array.from(labelNode.childNodes, node =>
+    const labelText = !labelNode ? '' : clean(wrapped ? Array.from(labelNode.childNodes, node =>
       node.nodeType === Node.TEXT_NODE ? node.textContent : '').join(' ') : labelNode.innerText);
+    if (labelNode && named.length && labelText !== namedText) return;
+    const label = labelNode ? labelText : namedText || aria || hint;
     const legend = input.closest('fieldset')?.querySelector(':scope > legend');
     const section = legend instanceof HTMLElement ? clean(legend.innerText) : '';
     const autocomplete = clean(input.getAttribute('autocomplete') ?? '');
@@ -148,21 +179,45 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     // Read attributes, not properties: a control named "name" or "id" replaces
     // form.name and form.id with an element.
     const cardBoundary = form && paymentBoundary(input, labelNode, form, headings, autocomplete);
+    // A date of birth can be one control or day, month and year parts. Parts
+    // belong together through a legend, one label shared by at most three
+    // controls in the same box, or a heading right before them.
+    const part = /^(day|month|year|dd|mm|yyyy|yy)$/i;
+    const follows = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    function birthGroup(): [string, Element?] | undefined {
+      if (fullDate.test(section)) return [section];
+      const box = input.parentElement;
+      const controls = (root: ParentNode) => Array.from(root.querySelectorAll('input:not([type=hidden]),select,textarea'));
+      if (box && box !== form) {
+        const labels = Array.from(box.querySelectorAll('label'));
+        const shared = labels[0];
+        if (controls(box).length <= 3 && labels.length === 1 && shared && fullDate.test(clean(shared.innerText)) &&
+            (!shared.control || controls(box).includes(shared.control))) return [clean(shared.innerText)];
+      }
+      const heading = headings.filter(h => follows(h, input)).at(-1);
+      if (heading && fullDate.test(clean(heading.textContent ?? '')) &&
+          controls(document).filter(c => follows(heading, c) && follows(c, input)).length <= 2) {
+        return [clean(heading.textContent ?? ''), heading];
+      }
+    }
+    const group = (kind === 'select' || kind === 'text') && part.test(label) ? birthGroup() : undefined;
+    const birth = (kind === 'date' || kind === 'select' || kind === 'text') && (fullDate.test(label) || (kind !== 'date' && (
+      /^(?:(?:date of birth|dob|birth) (day|month|year)|(day|month|year) of birth)$/i.test(label) ||
+      (part.test(label) && (!!group || autocomplete.toLowerCase() === 'bday-' + label.toLowerCase())))));
     const context = [document.title, form?.getAttribute('id') ?? '', form?.getAttribute('name') ?? '', form?.getAttribute('aria-label') ?? '',
-      ...headings.filter(h => h !== cardBoundary).map(h => h.textContent ?? '')];
-    const fullDate = /^(date of birth|dob|birth date)\s*[*:]?$/i;
-    const part = /^(day|month|year)$/i;
-    const birthGroup = fullDate.test(section);
-    const birth = (kind === 'date' && fullDate.test(label)) || (kind === 'select' && (
-      fullDate.test(label) || /^(?:(?:date of birth|dob|birth) (day|month|year)|(day|month|year) of birth)$/i.test(label) ||
-      (part.test(label) && (birthGroup || autocomplete.toLowerCase() === 'bday-' + label.toLowerCase()))));
-    const safeDateKey = (key: string) => birth && /^(dob|birth|birth[_-]?date|date[_-]?of[_-]?birth)([_-]?(day|month|year))?$/i.test(key) ? '' : key;
-    const signals = [birth ? '' : label, birth && birthGroup ? '' : section, hint, autocomplete,
-      birth && aria === label ? '' : aria, safeDateKey(input.name), safeDateKey(input.id), ...context];
+      ...headings.filter(h => h !== cardBoundary && !(birth && h === group?.[1])).map(h => h.textContent ?? '')];
+    const safeDateKey = (key: string) => birth && /^(dob|birth|birthday|birth[_-]?date|date[_-]?of[_-]?birth)([_-]?(day|month|year|dd|mm|yyyy))?$/i.test(key) ? '' : key;
+    const signals = [birth ? '' : label, birth && fullDate.test(section) ? '' : section, hint, autocomplete,
+      birth && aria === label ? '' : aria, helpAll, safeDateKey(input.name), safeDateKey(input.id), ...context];
     if (signals.some(s => typeof s !== 'string' || s.length > 160 || /[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(s)) || context.length > 12) return;
+    // Owner decision 2026-12-20: the person's own date of birth may be offered,
+    // always unchecked, in a form that also holds password or card fields.
+    // Every other signal still protects it, including sign-in or payment
+    // titles, headings and buttons. Such forms are never fingerprinted because
+    // their password or card fields count as protected.
     if (signals.some(s => blocked.test(clean(s)) || unsafeForm.test(clean(s))) ||
         (form?.querySelector('input[type=password],input[autocomplete^="cc-" i]') &&
-          !cardBoundary && !isolatedColumn(input, form))) return 'protected';
+          !cardBoundary && !isolatedColumn(input, form) && !birth)) return 'protected';
     if (form) {
       const buttons = form.querySelectorAll('button, input[type=submit]');
       if (buttons.length > 30 || Array.from(buttons).some(node => unsafeForm.test(
@@ -171,16 +226,24 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     if (input.closest('fieldset')?.parentElement?.closest('fieldset') ||
         form?.matches('[onchange],[oninput]') || input.closest('[onchange],[oninput]')) return;
     if (!label || (aria && aria !== label)) return;
-    const field: Field = { handle, kind, label, section, hint, autocomplete, maxLength: 'maxLength' in input ? input.maxLength : -1 };
+    // Parts grouped by a heading or a shared label carry that text as their section.
+    const field: Field = { handle, kind, label, section: birth && group && !fullDate.test(section) ? group[0] : section,
+      hint, autocomplete, maxLength: 'maxLength' in input ? input.maxLength : -1 };
     if (cardBoundary) field.mixedPayment = true;
     if (labelSource) field.labelSource = labelSource;
     else if (!input.labels?.length) field.adjacent = true;
+    if (help) field.description = help;
     if (input instanceof HTMLSelectElement) {
-      const placeholder = clean(input.options[0]?.label ?? '');
-      const datePrompt = birth && /^[-–— ]*((select|choose) )?(day|month|year|dd|mm|yyyy|dob|date of birth)[-–— ]*$/i.test(placeholder);
+      // The first option must be an empty prompt: blank, dashes, "Select…",
+      // "Choose…", the label itself or a date part such as "Month" or "YYYY".
+      const prompt = clean(input.options[0]?.label ?? '').replace(/^[-–—.…*\s]+|[-–—.…*:\s]+$/g, '');
+      const promptOnly = !prompt || /^(please )?(select|choose|pick)\b/i.test(prompt) || part.test(prompt) ||
+        fullDate.test(prompt) || prompt.toLowerCase() === label.replace(/[\s*:]+$/, '').toLowerCase();
+      // A worded prompt may carry a filler value such as "0" or "-1".
+      const filler = input.options[0]?.value === '' ||
+        (!!prompt && /^(0|-1|-|--|none|null|select|choose)$/i.test(input.options[0]?.value ?? ''));
       if (input.size > 1 || input.options.length > (birth ? 151 : 100) || !input.options.length ||
-          (empty && input.selectedIndex !== 0) || input.options[0]?.value !== '' ||
-          (!datePrompt && !/^(|[-–— ]*(select|choose)( (year|one|an option))?[-–— ]*)$/i.test(placeholder))) return;
+          (empty && input.selectedIndex !== 0) || !filler || !promptOnly) return;
       field.choices = [];
       const labels = new Set<string>();
       for (const option of Array.from(input.options).slice(1)) {
@@ -245,7 +308,8 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
         if (input instanceof HTMLSelectElement) input.selectedIndex = 0;
         else input.value = '';
         input.dispatchEvent(new Event('input', { bubbles: true }));
-        if (!unchanged(false) || input.value !== '') return 'uncertain';
+        const cleared = input instanceof HTMLSelectElement ? input.selectedIndex === 0 : input.value === '';
+        if (!unchanged(false) || !cleared) return 'uncertain';
         input.dispatchEvent(new Event('change', { bubbles: true }));
         await new Promise(resolve => setTimeout(resolve, 120));
         return unchanged(true) ? 'restored' : 'uncertain';
@@ -260,7 +324,9 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
         value = option.value;
       } else {
         if ((field.maxLength >= 0 && value.length > field.maxLength) ||
-            value.length < input.minLength || input.hasAttribute('pattern')) return 'skipped';
+            value.length < input.minLength) return 'skipped';
+        // A detached copy keeps the page's own constraints, including pattern,
+        // so the browser checks the value before the real field changes.
         const probe = input.cloneNode(false) as HTMLInputElement | HTMLTextAreaElement;
         probe.value = value;
         if (probe.value !== value || !probe.validity.valid) return 'skipped';
@@ -305,7 +371,8 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
   }
   // A mapping requires a complete, distinguishable form. Never include a URL,
   // existing value or opaque page ID in the stored structural fingerprint.
-  if (singleForm && !scan.fields.some(field => field.adjacent || field.labelSource || field.mixedPayment) && !scan.truncated && !scan.skipped && !scan.protectedCount) {
+  if (singleForm && !scan.fields.some(field => field.adjacent || field.labelSource || field.mixedPayment || field.description) &&
+      !scan.truncated && !scan.skipped && !scan.protectedCount) {
     const shape = scan.fields.map(f => [f.kind, f.label.toLowerCase(), f.section.toLowerCase(),
       f.autocomplete, f.maxLength]);
     const keys = shape.map(parts => JSON.stringify(parts.slice(0, 3)));
