@@ -1,6 +1,8 @@
 export type Field = {
   handle: string;
   adjacent?: true;
+  /** The control has no label element; its label text came from this weaker source. */
+  labelSource?: 'placeholder' | 'aria-label';
   fingerprint?: string;
   kind: 'email' | 'text' | 'tel' | 'url' | 'date' | 'textarea' | 'select';
   choices?: { id: string; text: string }[];

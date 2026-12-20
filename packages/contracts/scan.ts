@@ -11,8 +11,11 @@ export function validScan(raw: unknown): raw is Snapshot {
       new TextEncoder().encode(JSON.stringify(raw)).length > 262144) return false;
   const handles = new Set<string>();
   for (const field of scan.fields) {
-    if (!field || typeof field !== 'object' || Object.keys(field).length !== 7 + Number('adjacent' in field) + Number('fingerprint' in field) + Number('choices' in field) ||
+    if (!field || typeof field !== 'object' || Object.keys(field).length !== 7 + Number('adjacent' in field) + Number('fingerprint' in field) + Number('choices' in field) +
+          Number('labelSource' in field) ||
         ('adjacent' in field && field.adjacent !== true) ||
+        ('labelSource' in field && (field.labelSource !== 'placeholder' && field.labelSource !== 'aria-label' ||
+          'adjacent' in field || 'fingerprint' in field || field.kind === 'select')) ||
         ('fingerprint' in field && (typeof field.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(field.fingerprint))) ||
         typeof field.handle !== 'string' || !/^[a-f0-9-]{36}$/.test(field.handle) ||
         handles.has(field.handle) || !['email', 'text', 'tel', 'url', 'date', 'textarea', 'select'].includes(field.kind) ||

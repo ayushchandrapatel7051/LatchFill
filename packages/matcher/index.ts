@@ -11,7 +11,36 @@ export type Suggestion = Decision & { value?: string; optionId?: string };
 
 function normalize(text: string) {
   return text.normalize('NFKC').toLowerCase().replace(/e-mail/g, 'email')
+    .replace(/\((?:required|optional|mandatory)\)/g, ' ')
     .replace(/[\s:*,?]+/g, ' ').trim();
+}
+
+// HTML autocomplete tokens corroborate a label that asks the same question.
+// Unknown or compound tokens and any disagreement stay conflicts.
+const tokenLabels = new Map<string, RegExp>([
+  ['name', /^(full name|applicant name|name|your name|customer name)$/],
+  ['given-name', /^(first name|given name|forename)$/],
+  ['additional-name', /^(middle name|middle initial)$/],
+  ['family-name', /^(last name|surname|family name)$/],
+  ['email', /email/],
+  ['tel', /^(phone|mobile|telephone|cell phone|home phone|work telephone)/],
+  ['street-address', /^(street address|address)$/],
+  ['address-line1', /^(address line 1|address 1|street address|address|street)$/],
+  ['address-line2', /^(address line 2|address 2)$/],
+  ['address-level1', /^(state|province|state ?\/ ?province)$/],
+  ['address-level2', /^city$/],
+  ['postal-code', /^(zip|zip code|postal code|postcode|zip ?\/ ?postal code)$/],
+  ['country', /^country$/],
+  ['country-name', /^country$/],
+  ['organization', /^(company|company name|organization|organisation)$/],
+  ['organization-title', /^(job title|position)$/],
+  ['url', /^(website|web site|homepage)$/],
+]);
+
+// A placeholder such as "Enter first name" or "Your email" restates the label.
+function restates(hint: string, label: string) {
+  return hint === label ||
+    hint.replace(/^(?:please )?(?:(?:enter|type|input|provide|add)(?: your| the| a)?|your) /, '') === label;
 }
 
 const months = ['january', 'february', 'march', 'april', 'may', 'june',
@@ -37,8 +66,13 @@ function matchesBirthOption(text: string, part: string, date: string) {
 
 export function decide(field: Field, profile: Profile): Suggestion {
   const result = match(field, profile);
-  if (field.adjacent && result.state === 'ready') {
-    return { ...result, state: 'review', reason: result.reason + ' Confirm the adjacent label.' };
+  if (result.state !== 'ready') return result;
+  if (field.adjacent) return { ...result, state: 'review', reason: result.reason + ' Confirm the adjacent label.' };
+  if (field.labelSource === 'placeholder') {
+    return { ...result, state: 'review', reason: result.reason + ' Confirm the field. Its only label is placeholder text.' };
+  }
+  if (field.labelSource === 'aria-label') {
+    return { ...result, state: 'review', reason: result.reason + ' Confirm the field. It has no visible label.' };
   }
   return result;
 }
@@ -62,7 +96,7 @@ function match(field: Field, profile: Profile): Suggestion {
   if (!label) return abstain('skip', 'No label.');
   const student = /^(student|education|academic|college)( details| information)?$/.test(section);
   const conflict = () => abstain('review', 'Check the field context and format.');
-  if (hint && hint !== label) return conflict();
+  if (hint && !restates(hint, label)) return conflict();
   const general = !section || /^(contact|personal|applicant|volunteer)( registration| details| information)?$/.test(section);
   const birth = (kind === 'select' || kind === 'date') && birthPart(label, section, token);
   if (birth) {
@@ -80,10 +114,7 @@ function match(field: Field, profile: Profile): Suggestion {
     const row = suggest('birthDate', options[0].text, 'Date of birth · Confirm the ' + birth + '.');
     return row.value ? { ...reviewOnly(row), optionId: options[0].id } : row;
   }
-  if (token && token !== 'on' && token !== 'off' && !((token === 'email' && label.includes('email')) ||
-      (token === 'name' && label === 'full name') || (token === 'tel' && /^(phone|mobile)/.test(label)))) {
-    return conflict();
-  }
+  if (token && token !== 'on' && token !== 'off' && !tokenLabels.get(token)?.test(label)) return conflict();
   const work = /^(work|employment|professional)( details| information)?$/.test(section);
   const research = /^(research|researcher)( details| information)?$/.test(section);
   const teaching = /^(teacher|teaching|faculty)( details| information)?$/.test(section);
@@ -156,11 +187,14 @@ function match(field: Field, profile: Profile): Suggestion {
   }
   if (!general && !student) return conflict();
   if (text && general) {
-    if (label === 'first name') return suggest('givenName', d?.givenName, 'First name from this profile.');
-    if (label === 'last name') return suggest('familyName', d?.familyName, 'Last name from this profile.');
+    if (/^(first name|given name|forename)$/.test(label)) return suggest('givenName', d?.givenName, 'First name from this profile.');
+    if (/^(last name|surname|family name)$/.test(label)) return suggest('familyName', d?.familyName, 'Last name from this profile.');
     if (label === 'middle initial') return suggest('middleInitial', d?.middleInitial, 'Saved middle initial.');
-    if (label === 'company') return reviewOnly(suggest('employer', m?.Employment, 'Confirm the employer.'));
-    if (label === 'position') return reviewOnly(suggest('workTitle', d?.workTitle, 'Confirm the job title.'));
+    if (label === 'middle name') return abstain('missing', 'Only a middle initial can be saved. Leave blank.');
+    if (/^(company|company name|organization|organisation)$/.test(label)) {
+      return reviewOnly(suggest('employer', m?.Employment, 'Confirm the employer.'));
+    }
+    if (/^(position|job title)$/.test(label)) return reviewOnly(suggest('workTitle', d?.workTitle, 'Confirm the job title.'));
     if (label === 'home phone') return suggest('homePhone', d?.homePhone, 'Saved home phone.');
     if (label === 'work telephone') return suggest('workPhone', d?.workPhone, 'Saved work telephone.');
     if (label === 'cell phone') return reviewOnly(suggest('phone', profile.phone, 'Confirm this is a mobile phone.'));
@@ -168,13 +202,14 @@ function match(field: Field, profile: Profile): Suggestion {
       return reviewOnly(suggest('currentCity', m.Address, 'Confirm current city.'));
     }
     const address = [
-      ['address line 1', 'street'], ['address line 2', 'street2'], ['state / province', 'state'],
-      ['country', 'country'], ['zip', 'postalCode'], ['postal code', 'postalCode'],
+      [/^(address line 1|address 1|street address|address|street)$/, 'street'], [/^(address line 2|address 2)$/, 'street2'],
+      [/^(state|province|state ?\/ ?province)$/, 'state'], [/^country$/, 'country'],
+      [/^(zip|zip code|postal code|postcode|zip ?\/ ?postal code)$/, 'postalCode'],
     ] as const;
-    const part = address.find(([question]) => label === question);
+    const part = address.find(([question]) => question.test(label));
     if (part) return reviewOnly(suggest(part[1], d?.[part[1]], 'Confirm current address.'));
   }
-  if (label === 'email' && (kind === 'email' || text) && general) {
+  if (/^(email|email address|your email|email id)$/.test(label) && (kind === 'email' || text) && general) {
     const emails = [profile.personalEmail, profile.collegeEmail, d?.workEmail].filter(Boolean);
     if (emails.length > 1) return abstain('review', 'Several email addresses are available.');
     return suggest('email', emails[0], 'Only email in this profile.');
@@ -184,10 +219,18 @@ function match(field: Field, profile: Profile): Suggestion {
   if (label === 'portfolio url' && (text || kind === 'url') && m?.Social?.startsWith('https://')) {
     return suggest('portfolio', m.Social, 'Portfolio URL.');
   }
+  if (/^(website|web site|homepage)$/.test(label) && (text || kind === 'url')) {
+    return reviewOnly(suggest('portfolio', m?.Social?.startsWith('https://') ? m.Social : undefined,
+      'Confirm the website should be your portfolio URL.'));
+  }
   if (/^(full name|applicant name)$/.test(label) && kind === 'text') {
     return suggest('person.fullName', profile.fullName, 'Full name from this profile.');
   }
-  if (/^(phone|phone number|mobile number)$/.test(label) && (kind === 'text' || kind === 'tel')) {
+  if (/^(name|your name|customer name)$/.test(label) && kind === 'text') {
+    return reviewOnly(suggest('person.fullName', profile.fullName, 'Confirm this asks for your full name.'));
+  }
+  if (/^(phone|phone number|phone no|mobile|mobile number|mobile no|telephone|telephone number)$/.test(label) &&
+      (kind === 'text' || kind === 'tel')) {
     return suggest('contact.phone', profile.phone, 'Phone from this profile.');
   }
   if (/^(college|institutional|university|personal) email( address)?$/.test(label)) {

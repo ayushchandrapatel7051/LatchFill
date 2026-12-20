@@ -10,7 +10,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     binding?.active() === true;
   if (!binding || binding.attempted || !active()) return null;
 
-  const blocked = /user[ _-]?(id|name)|\b(sex|age|income)\b|password|passcode|otp|two.?factor|2fa|mfa|identity|beneficiary|emergency|guardian|parent|spouse|relative|reference.?contact|referee|nominee|depend[ae]nt|one.?time|verification|authenticat|security|captcha|credit|debit|card|cvv|cvc|cc-|payment|bank|account|routing|iban|swift|tax|government|national.?id|social.?security|ssn|aadha|passport|licen[cs]e|medical|health|disabil|insurance|diagnos|consent|terms|agree|legal|eligib|citizenship|visa|authoriz|declar|signature|gender|religion|caste|birth|\b(pin|pan|tin|dob)\b/i;
+  const blocked = /user[ _-]?(id|name)|\b(sex|age|income)\b|password|passcode|otp|two.?factor|2fa(?!x)|mfa|identity|beneficiary|emergency|guardian|parent|spouse|relative|reference.?contact|referee|nominee|depend[ae]nt|one.?time|verification|authenticat|security|captcha|credit|debit|card|cvv|cvc|cc-|payment|bank|account|routing|iban|swift|tax|government|national.?id|social.?security|ssn|aadha|passport|licen[cs]e|medical|health|disabil|insurance|diagnos|consent|terms|agree|legal|eligib|citizenship|visa|authoriz|declar|signature|gender|religion|caste|birth|\b(pin|pan|tin|dob)\b/i;
   const unsafeForm = /sign.?in|log.?in|password|payment|checkout|billing|bank|credit.?card/i;
   const clean = (s: string) => s.normalize('NFKC').replace(/\s+/g, ' ').trim();
 
@@ -78,20 +78,26 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     for (const factor of [0.2, 0.5, 0.8]) {
       if (document.elementFromPoint(rect.x + rect.width * factor, rect.y + rect.height / 2) !== input) return;
     }
+    if (input.hasAttribute('aria-labelledby') || input.hasAttribute('aria-describedby')) return;
     const labelNode = labelFor(input);
-    if (!labelNode || !visible(labelNode) || input.hasAttribute('aria-labelledby') ||
-        input.hasAttribute('aria-describedby')) return;
+    const hint = 'placeholder' in input ? clean(input.placeholder) : '';
+    const aria = clean(input.getAttribute('aria-label') ?? '');
+    // Without any label element, an aria-label or else the placeholder names the
+    // field. That is weak evidence, so the matcher never preselects it. Search
+    // boxes are left out so they do not crowd the review.
+    const labelSource = labelNode ? undefined : aria ? 'aria-label' : 'placeholder';
+    if (labelNode ? !visible(labelNode) : input.labels?.length || input instanceof HTMLSelectElement ||
+        input.closest('search,[role=search]') ||
+        [aria, hint, input.name, input.id].some(s => /search|\bquery\b|^q$/i.test(s))) return;
     // A wrapping label's innerText can include the entire option list.
     const wrapped = input instanceof HTMLSelectElement && input.parentElement === labelNode &&
       labelNode.childElementCount === 1;
-    if (!wrapped && labelNode.querySelector('textarea,select,[contenteditable]')) return;
-    const label = clean(wrapped ? Array.from(labelNode.childNodes, node =>
+    if (labelNode && !wrapped && labelNode.querySelector('textarea,select,[contenteditable]')) return;
+    const label = !labelNode ? aria || hint : clean(wrapped ? Array.from(labelNode.childNodes, node =>
       node.nodeType === Node.TEXT_NODE ? node.textContent : '').join(' ') : labelNode.innerText);
     const legend = input.closest('fieldset')?.querySelector(':scope > legend');
     const section = legend instanceof HTMLElement ? clean(legend.innerText) : '';
-    const hint = 'placeholder' in input ? clean(input.placeholder) : '';
     const autocomplete = clean(input.getAttribute('autocomplete') ?? '');
-    const aria = clean(input.getAttribute('aria-label') ?? '');
     const form = input.form;
     const headings = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]'))
       .filter(h => form?.contains(h) || (!h.closest('form') &&
@@ -123,7 +129,8 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
         form?.matches('[onchange],[oninput]') || input.closest('[onchange],[oninput]')) return;
     if (!label || (aria && aria !== label)) return;
     const field: Field = { handle, kind, label, section, hint, autocomplete, maxLength: 'maxLength' in input ? input.maxLength : -1 };
-    if (!input.labels?.length) field.adjacent = true;
+    if (labelSource) field.labelSource = labelSource;
+    else if (!input.labels?.length) field.adjacent = true;
     if (input instanceof HTMLSelectElement) {
       const placeholder = clean(input.options[0]?.label ?? '');
       const datePrompt = birth && /^[-–— ]*((select|choose) )?(day|month|year|dd|mm|yyyy|dob|date of birth)[-–— ]*$/i.test(placeholder);
@@ -244,7 +251,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
   }
   // A mapping requires a complete, distinguishable form. Never include a URL,
   // existing value or opaque page ID in the stored structural fingerprint.
-  if (singleForm && !scan.fields.some(field => field.adjacent) && !scan.truncated && !scan.skipped && !scan.protectedCount) {
+  if (singleForm && !scan.fields.some(field => field.adjacent || field.labelSource) && !scan.truncated && !scan.skipped && !scan.protectedCount) {
     const shape = scan.fields.map(f => [f.kind, f.label.toLowerCase(), f.section.toLowerCase(),
       f.autocomplete, f.maxLength]);
     const keys = shape.map(parts => JSON.stringify(parts.slice(0, 3)));

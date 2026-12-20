@@ -722,6 +722,28 @@ try {
     await table.close();
     assert.deepEqual(await values(), ['']);
 
+    // Without a label element, an aria-label or placeholder names the field.
+    // That is weak evidence, so answers start unchecked. Search boxes are left
+    // out, a protected placeholder stays protected, and a fax field is not 2FA.
+    const unlabelled = await side(() => {
+      document.body.innerHTML = '<form><input placeholder="Full name">' +
+        '<input type="email" aria-label="Personal email" placeholder="Your personal email">' +
+        '<input placeholder="Search" name="q"><input placeholder="Card number">' +
+        '<label>Fax<input name="22faxphone"></label></form>';
+    });
+    await unlabelled.getByText('3 eligible · 1 protected · 1 skipped').waitFor();
+    await unlabelled.getByText('0 selected', { exact: true }).waitFor();
+    await unlabelled.locator('small', { hasText: 'Its only label is placeholder text.' }).waitFor();
+    await unlabelled.locator('small', { hasText: 'It has no visible label.' }).waitFor();
+    await unlabelled.getByRole('button', { name: 'Select all available (2)' }).click();
+    await fill(unlabelled);
+    await unlabelled.getByText('2 verified · 0 skipped').waitFor();
+    assert.deepEqual(await values(), ['Practice Applicant', 'mira@home.example', '', '', '']);
+    await unlabelled.getByRole('button', { name: 'Undo unchanged fields' }).click();
+    await unlabelled.getByText('2 restored · 0 left unchanged').waitFor();
+    assert.deepEqual(await values(), ['', '', '', '', '']);
+    await unlabelled.close();
+
     // Discard a real receipt in the harness only. Never add a production test hook.
     const lostReceipt = await reset();
     await lostReceipt.evaluate(() => {

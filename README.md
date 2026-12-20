@@ -2,7 +2,7 @@
 
 A desktop Chrome extension for reviewing saved answers before filling forms.
 
-Use the toolbar on an HTTPS page to review its origin. The request expires after two minutes and is tied to one top document. The review reports eligible native inputs, protected fields and skips. Use **Quick setup** to enter fictional details for one review. Closing or refreshing the tab discards the profile. The current matcher uses full name, phone and specific email labels. Custom details require manual selection. Choose **Save in vault** separately to persist a test profile. Unlock once per browser session. Use **Lock now** before sharing the browser.
+Use the toolbar on an HTTPS page to review its origin. The request expires after two minutes and is tied to one top document. The review reports eligible native inputs, protected fields and skips. Use **Quick setup** to enter fictional details for one review. Closing or refreshing the tab discards the profile. The matcher recognises common wordings for names, email, phone, address, employer, job title and website. Standard autocomplete hints such as `given-name` or `postal-code` count when they agree with the label. A field labelled only by placeholder text or an `aria-label` starts unchecked. Custom details require manual selection. Choose **Save in vault** separately to persist a test profile. Unlock once per browser session. Use **Lock now** before sharing the browser.
 
 ## Build and load
 
