@@ -4,7 +4,8 @@ export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   vite: () => ({ build: { modulePreload: { polyfill: false } } }),
   manifest: ({ mode }) => ({
-    name: 'LatchFill Development',
+    // The local `samples` build can sit beside the production build without confusion.
+    name: mode === 'samples' ? 'LatchFill Samples' : 'LatchFill Development',
     version: '0.1.0',
     permissions: ['activeTab', 'scripting', 'storage'],
     incognito: 'not_allowed',

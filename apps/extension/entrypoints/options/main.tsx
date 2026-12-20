@@ -9,6 +9,8 @@ import { VaultAccess } from '../../components/VaultAccess';
 import { createRoot } from 'react-dom/client';
 import { Recovery } from '../../components/Recovery';
 import { Icon, type IconName } from '../../components/Icon';
+import { sampleProfiles } from '../../../../fixtures/samples';
+import { samplesEnabled } from '../../samples';
 import '../style.css';
 
 const root = createRoot(document.getElementById('root')!);
@@ -24,7 +26,7 @@ function Shell({ section, state, children }: { section: Section; state: string; 
   </button>;
   return <div className="app settings">
     <nav className="rail" aria-label="Settings">
-      <span className="brand"><Icon name="logo" />LatchFill</span>
+      <span className="brand"><Icon name="logo" />LatchFill{samplesEnabled && <span className="build-tag">Samples build</span>}</span>
       {item('profiles', 'Profiles', 'user')}
       {item('vault', 'Vault and backup', 'key')}
       <p className="lock-state"><Icon name="lock" />{state}</p>
@@ -59,14 +61,21 @@ function Settings({ existing, initial, signal, close }: {
 }) {
   const [vault, setVault] = useState(initial);
   const [draft, setDraft] = useState<Profile>();
+  const [extra, setExtra] = useState<Profile[]>([]);
   const [editing, edit] = useState(!existing);
   const state = vault ? 'Unlocked until you lock or quit the browser.' : editing && !existing ? 'Nothing saved yet' : 'Locked';
   return <Shell section="profiles" state={state}>
     {vault ? <Profiles vault={vault} origin="" signal={signal} update={setVault} close={() => void lockAndClose(() => close('Session locked.'))} /> :
       editing ? <Setup origin="" initial={draft} onboarding cancel={close}
-        useOnce={profile => { setDraft(profile); edit(false); }} /> :
+        useOnce={profile => { setDraft(profile); setExtra([]); edit(false); }}
+        useSamples={samplesEnabled ? () => {
+          const [first, ...rest] = sampleProfiles();
+          setDraft(first);
+          setExtra(rest);
+          edit(false);
+        } : undefined} /> :
       <section className="screen narrow">
-        <VaultAccess signal={signal} draft={draft} accept={setVault}
+        <VaultAccess signal={signal} draft={draft} extra={extra} accept={setVault}
           cancel={() => existing ? close() : edit(true)} />
       </section>}
   </Shell>;

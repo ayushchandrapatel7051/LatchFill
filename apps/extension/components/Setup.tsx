@@ -4,18 +4,21 @@ import { useState } from 'react';
 import type { CustomFact, ModuleKey, Profile } from '../../../packages/contracts';
 import { modules, roleList, safeLabel, sections, type Role } from '../../../packages/profiles/setup';
 import { Icon } from './Icon';
+import { samplesEnabled } from '../samples';
 
 function toggle<T>(items: T[], item: T) {
   return items.includes(item) ? items.filter(x => x !== item) : [...items, item];
 }
 
-export function Setup({ origin, useOnce, cancel, initial, saving, busy, onboarding }: {
+export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, busy, onboarding }: {
   origin: string;
   initial?: Profile | undefined;
   saving?: boolean;
   onboarding?: boolean;
   busy?: boolean;
   useOnce: (profile: Profile) => void;
+  /** Local sample builds only: skip typing and start with the fictional sample profiles. */
+  useSamples?: (() => void) | undefined;
   cancel: () => void;
 }) {
   const [roles, choose] = useState<Role[]>([]);
@@ -144,6 +147,7 @@ export function Setup({ origin, useOnce, cancel, initial, saving, busy, onboardi
       {error && <p className="error" role="alert">{error}</p>}
       <div className="form-actions">
         <button type="submit" className="btn primary" disabled={busy}>{saving ? 'Save profile' : onboarding ? 'Continue to encryption' : 'Use once'}</button>
+        {samplesEnabled && useSamples && <button type="button" className="btn outlined" disabled={busy} onClick={() => useSamples()}>Use sample profiles</button>}
         <button type="button" className="btn text" disabled={busy} onClick={cancel}>{onboarding ? 'Skip for now' : 'Discard setup'}</button>
       </div>
     </form>

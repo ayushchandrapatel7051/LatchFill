@@ -7,6 +7,8 @@ import { revise, type Unlocked } from '../../../packages/vault/codec';
 import { commit } from '../../../packages/vault/repository';
 import { Setup } from './Setup';
 import { Icon } from './Icon';
+import { addSamples } from '../../../fixtures/samples';
+import { samplesEnabled } from '../samples';
 
 type Group = [string, [string, string | undefined][]];
 
@@ -145,6 +147,12 @@ export function Profiles({ vault, origin, signal, update, choose, close }: {
           <div className="head-actions">
             <button type="button" className={choose ? 'btn outlined' : 'btn primary'} disabled={busy || profiles.length >= 20} onClick={() => edit('new')}>
               <Icon name="plus" />Add profile</button>
+            {samplesEnabled && !choose && <button type="button" className="btn outlined" disabled={busy || profiles.length >= 20}
+              onClick={() => void attempt(async () => {
+                const next = addSamples(profiles);
+                if (next.length === profiles.length) warn('Every sample nickname is already in use.');
+                else await save(next);
+              })}><Icon name="plus" />Add sample profiles</button>}
             {lock}
           </div>
         </div>

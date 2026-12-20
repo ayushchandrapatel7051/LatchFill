@@ -17,7 +17,7 @@ const paths = new Set(Object.keys(files));
 for (const [path, data] of Object.entries(files)) {
   if ((path === "assets/" || path === "chunks/") && data.length === 0) continue;
   verifyAsset(path, strFromU8(data), paths);
-  assert.doesNotMatch(strFromU8(data), /campus\.example|home\.example|placement\.example/,
-    'Unexpected practice data in production');
+  assert.doesNotMatch(strFromU8(data), /campus\.example|home\.example|placement\.example|sample\.example|sample profiles/i,
+    'Unexpected practice or sample data in production');
 }
 console.log('Verified', archive, manifest.permissions);

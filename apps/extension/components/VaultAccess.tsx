@@ -5,8 +5,10 @@ import { create, unlock, type Unlocked } from '../../../packages/vault/codec';
 import { commit, readVault } from '../../../packages/vault/repository';
 import { Icon } from './Icon';
 
-export function VaultAccess({ draft, signal, accept, cancel }: {
+export function VaultAccess({ draft, extra, signal, accept, cancel }: {
   draft?: Profile | undefined;
+  /** Further new profiles to save with the draft, from local sample builds. */
+  extra?: readonly Profile[] | undefined;
   signal: AbortSignal;
   accept: (vault: Unlocked) => void;
   cancel: () => void;
@@ -35,7 +37,7 @@ export function VaultAccess({ draft, signal, accept, cancel }: {
           warn('A vault already exists. Your saved details were left untouched.');
           return;
         }
-        current = await create({ schemaVersion: 1, profiles: [draft] }, phrase, bytes);
+        current = await create({ schemaVersion: 1, profiles: [draft, ...extra ?? []] }, phrase, bytes);
         await commit(undefined, current.envelope, signal);
       } else {
         if (raw === undefined) {

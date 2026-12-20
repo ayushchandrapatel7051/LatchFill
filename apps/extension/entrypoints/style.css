@@ -172,6 +172,7 @@ details.card > * + * { margin-top: 14px; }
 .settings { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: 100vh; }
 .rail { position: sticky; top: 0; align-self: start; display: flex; flex-direction: column; gap: 2px; min-height: 100vh; padding: 18px 12px; }
 .rail .brand { padding: 4px 12px 18px; font-size: 1.1rem; }
+.build-tag { padding: 2px 8px; border-radius: 999px; background: var(--tonal); color: var(--on-tonal); font-size: .75rem; }
 .rail-item { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border: 0; border-radius: 999px; background: none;
   text-align: left; font-weight: 500; cursor: pointer; }
 .rail-item:hover { background: var(--surface-3); }

@@ -12,6 +12,7 @@
     "test:e2e": "pnpm verify:package && node tests/e2e/package.mjs && pnpm test:fixture && node tests/e2e/vault.mjs",
     "test:fixture": "wxt zip apps/extension -c fixture.config.ts -m fixture && node tests/e2e/package.mjs --fixture",
     "build": "wxt build apps/extension",
+    "build:samples": "wxt build apps/extension -m samples",
     "verify:package": "wxt zip apps/extension && node scripts/verify-package.mjs"
   },
   "dependencies": {

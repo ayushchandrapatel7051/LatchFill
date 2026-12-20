@@ -28,6 +28,12 @@ Use `pnpm dev` for local UI development. Only the production build is intended f
 - `tests` covers decisions and rejection of unsafe manifests.
 - `scripts` checks packaged output. Production requests only `activeTab`, `scripting` and `storage`.
 
+## Sample profiles (local testing only)
+
+To skip typing test data, run `pnpm build:samples` and load `apps/extension/.output/chrome-mv3-samples` instead. Chrome lists this build as **LatchFill Samples**, with its own separate vault. Its settings page shows a **Samples build** label beside the logo. Without that label, you are on the production build, which has no sample buttons. Setup offers **Use sample profiles** to create the vault with nine fictional people, one for each role preset. In **Settings**, **Add sample profiles** adds any sample whose nickname is not already in use, up to 20 profiles. It never replaces a saved profile. `pnpm dev` shows the same buttons.
+
+The samples live in `fixtures/samples.ts`. They use `sample.example` addresses and phone numbers reserved for fiction. They fill any site you review with this build, so use it only on test forms. Production builds leave out the samples and both buttons, and `pnpm verify:package` fails if either reaches the package.
+
 ## Browser smoke test
 
 With an extension-capable Chromium executable installed, run the following command using its path.
