@@ -528,6 +528,53 @@ try {
     assert.deepEqual(await values(), ['', 'edited@home.example', '', '', '']);
     assert.equal(await source.evaluate(() => window.submitted), 0);
     await approved.close();
+    // A general email or city with multiple sources requires an explicit
+    // choice. The value still needs its own checkbox and final approval.
+    await source.evaluate(() => {
+      document.body.innerHTML = '<form><label>Address Level 2: <input autocomplete="address-level2"></label>' +
+        '<label>Email: <input type="email" autocomplete="email"></label>' +
+        '<label>Country (2-digit abbreviation): <input autocomplete="country" maxlength="2"></label>' +
+        '<label>streetAddress: <textarea autocomplete="street-address"></textarea></label>' +
+        '<label>Address Level 1: <input autocomplete="address-level2"></label>' +
+        '<label>OTP<input autocomplete="one-time-code"></label></form>';
+    });
+    const demo = await invoke();
+    await demo.getByText('5 eligible · 1 protected · 0 skipped').waitFor();
+    await demo.getByText('0 selected', { exact: true }).waitFor();
+    assert.equal(await demo.getByText('On site').count(), 1);
+    assert.equal(await demo.locator('.row').filter({ hasText: 'Address Level 1' }).locator('button,select').count(), 0);
+    await demo.getByLabel('Hide answers').check();
+    const email = demo.getByLabel('Choose source for Email:');
+    await email.selectOption('College email');
+    await demo.getByLabel('Choose source for Address Level 2:').selectOption('Permanent city');
+    assert.ok(!(await demo.locator('.rows').textContent()).includes('mira@'));
+    await demo.getByLabel('Hide answers').uncheck();
+    await demo.getByText('0 selected', { exact: true }).waitFor();
+    await demo.getByRole('checkbox', { name: 'Email:' }).check();
+    await email.selectOption('Personal email');
+    await demo.getByText('0 selected', { exact: true }).waitFor();
+    await demo.locator('.row').filter({ hasText: 'Country' }).getByRole('button', { name: 'Enter once' }).click();
+    await demo.getByLabel('Two-letter country code').fill('ZZ');
+    assert.ok(await demo.getByRole('button', { name: 'Fill once' }).isDisabled());
+    await demo.getByLabel('Two-letter country code').fill('in');
+    await demo.getByRole('button', { name: 'Fill once' }).click();
+    await demo.locator('.row').filter({ hasText: 'streetAddress' }).getByRole('button', { name: 'Enter once' }).click();
+    await demo.getByLabel('Answer', { exact: true }).fill('1 Test Road');
+    await demo.getByRole('button', { name: 'Fill once' }).click();
+    await demo.getByRole('button', { name: 'Select all available (4)' }).click();
+    assert.deepEqual(await values(), Array(5).fill(''));
+    assert.equal(await source.locator('textarea').inputValue(), '');
+    await fill(demo);
+    await demo.getByText('4 verified · 0 skipped').waitFor();
+    assert.deepEqual(await values(), ['Patna', 'mira@home.example', 'IN', '', '']);
+    assert.equal(await source.locator('textarea').inputValue(), '1 Test Road');
+    await demo.getByRole('button', { name: 'Undo unchanged fields' }).click();
+    await demo.getByText('4 restored · 0 left unchanged').waitFor();
+    assert.deepEqual(await values(), Array(5).fill(''));
+    assert.equal(await source.locator('textarea').inputValue(), '');
+    assert.equal(await source.evaluate(() => window.submitted), 0);
+    await demo.close();
+
 
     const retyped = await reset();
     await fill(retyped);
@@ -664,6 +711,75 @@ try {
     const signIn = await invoke();
     await signIn.getByText('0 eligible · 1 protected · 0 skipped').waitFor();
     await signIn.close();
+
+    // A clearly separated address section can be reviewed in a mixed
+    // address/card form. Credentials and card controls remain protected.
+    async function mixedForm(change = () => {}) {
+      await source.evaluate(() => {
+        document.body.innerHTML = '<h2>Address form</h2><form id="mixed">' +
+          '<label>Full name<input autocomplete="name"></label>' +
+          '<label>College email<input autocomplete="email"></label>' +
+          '<label>First name<input autocomplete="family-name"></label>' +
+          '<h3>Credit Card</h3><label>Full name<input autocomplete="cc-name"></label>' +
+          '<label>Card number<input autocomplete="cc-number"></label>' +
+          '<label>Personal email<input autocomplete="email"></label>' +
+          '<button type="submit">Submit</button></form>' +
+          '<h2>Login form</h2><form><label>Email<input autocomplete="email"></label>' +
+          '<label>Password<input type="password"></label></form>';
+        window.submitted = 0;
+        document.addEventListener('submit', event => {
+          event.preventDefault();
+          window.submitted++;
+        });
+      });
+      await source.evaluate(change);
+      return invoke();
+    }
+    const mixed = await mixedForm();
+    await mixed.getByText('3 eligible · 5 protected · 0 skipped').waitFor();
+    await mixed.getByText('0 selected', { exact: true }).waitFor();
+    await mixed.getByText(/This form also contains payment fields/i).waitFor();
+    assert.ok(await mixed.getByRole('checkbox', { name: 'First name' }).isDisabled());
+    await mixed.getByRole('checkbox', { name: 'Full name' }).check();
+    await mixed.getByRole('checkbox', { name: 'College email' }).check();
+    assert.deepEqual(await values(), Array(8).fill(''));
+    await fill(mixed);
+    await mixed.getByText('2 verified · 0 skipped').waitFor();
+    assert.deepEqual(await values(), ['Practice Applicant', 'mira@campus.example', '', '', '', '', '', '']);
+    assert.equal(await source.evaluate(() => window.submitted), 0);
+    await mixed.getByRole('button', { name: 'Undo unchanged fields' }).click();
+    await mixed.getByText('2 restored · 0 left unchanged').waitFor();
+    assert.deepEqual(await values(), Array(8).fill(''));
+    await mixed.close();
+
+    const ambiguousMixed = [
+      () => { document.querySelector('h2').textContent = 'Form'; },
+      () => { document.querySelector('h3').remove(); },
+      () => { document.querySelector('h3').style.opacity = '0'; },
+      () => { document.querySelector('#mixed').insertAdjacentHTML('beforeend', '<input type="password">'); },
+      () => { document.querySelector('#mixed').prepend(document.querySelector('[autocomplete="cc-name"]').closest('label')); },
+    ];
+    for (const change of ambiguousMixed) {
+      const rejected = await mixedForm(change);
+      await rejected.getByText(/^0 eligible/).waitFor();
+      assert.equal(await rejected.getByRole('button', { name: /^Fill / }).count(), 0);
+      await rejected.close();
+    }
+    // A newly inserted credential or a different address scope invalidates
+    // an approval, even when the reviewed control itself did not change.
+    for (const [change, count] of [
+      [() => document.querySelector('#mixed').insertAdjacentHTML('beforeend', '<input type="password">'), 9],
+      [() => { document.querySelector('h2').textContent = 'Shipping address'; }, 8],
+    ]) {
+      const changedMixed = await mixedForm();
+      await changedMixed.getByText('3 eligible · 5 protected · 0 skipped').waitFor();
+      await changedMixed.getByRole('checkbox', { name: 'Full name' }).check();
+      await source.evaluate(change);
+      await fill(changedMixed);
+      await changedMixed.getByText('0 verified · 1 skipped', { exact: false }).waitFor();
+      assert.deepEqual(await values(), Array(count).fill(''));
+      await changedMixed.close();
+    }
 
     // Labels sit in a plain text cell beside each input, and a separate column
     // holds a passphrase. Contact fields may be suggested but start unchecked.

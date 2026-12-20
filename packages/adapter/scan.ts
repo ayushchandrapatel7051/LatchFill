@@ -29,6 +29,11 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
 
   type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
   const optionIds = new WeakMap<HTMLOptionElement, string>();
+  function headingsFor(input: Control, form: HTMLFormElement | null) {
+    return Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]'))
+      .filter(h => form?.contains(h) || (!h.closest('form') &&
+        !!(h.compareDocumentPosition(form ?? input) & Node.DOCUMENT_POSITION_FOLLOWING)));
+  }
   // Some forms use two plain cells per row instead of a native label.
   // A row must contain only a visible text cell and one control cell.
   function labelFor(input: Control) {
@@ -48,8 +53,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     return text;
   }
 
-  // Never allow a credential-bearing section or a submittable login/payment
-  // form. Mixed practice forms may have a separate, non-submitting column.
+  // Mixed practice forms may have a separate, non-submitting column.
   function isolatedColumn(input: Control, form: HTMLFormElement) {
     const row = input.parentElement?.parentElement;
     const column = row?.parentElement;
@@ -63,6 +67,46 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const other = column.nextElementSibling ?? column.previousElementSibling;
     return !!other?.querySelector('input[type=password],input[autocomplete^="cc-"]') &&
       !blocked.test(clean(column.innerText)) && !unsafeForm.test(clean(column.innerText));
+  }
+
+  // A mixed address/card form can expose explicitly labelled address and
+  // contact fields before a clearly identified card section. Never use this
+  // exception for a credential-bearing form or a card field.
+  function paymentBoundary(input: Control, label: HTMLElement | undefined,
+    form: HTMLFormElement, headings: Element[], autocomplete: string) {
+    if (!(label instanceof HTMLLabelElement) || !form.contains(label) || !form.contains(input) ||
+        !/^(name|given-name|additional-name|family-name|organization|street-address|address-line[123]|address-level[1-4]|postal-code|country|country-name|email|tel(?:-country-code|-national|-area-code|-local|-local-prefix|-local-suffix|-extension)?)$/i.test(autocomplete)) return;
+    const before = (a: Node, b: Node) =>
+      !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const rendered = (h: Element) => {
+      const rect = h.getBoundingClientRect();
+      if (rect.width < 2 || rect.height < 2 || h.closest('[hidden],[inert],[aria-hidden=true]')) return false;
+      for (let el: Element | null = h; el; el = el.parentElement) {
+        const style = getComputedStyle(el);
+        if (style.visibility !== 'visible' || Number(style.opacity) < 0.5 ||
+            style.clipPath !== 'none' || style.clip !== 'auto') return false;
+      }
+      return true;
+    };
+    const addressHeading = headings.filter(h => before(h, input)).at(-1);
+    if (!addressHeading || !rendered(addressHeading) ||
+        !/^(address|contact|personal|shipping)( form| address| details| information)?$/i.test(clean(addressHeading.textContent ?? ''))) return;
+    const payment = headings.filter(h => form.contains(h) && before(input, h));
+    const boundary = payment[0];
+    if (!boundary || !rendered(boundary) ||
+        !/^(credit card|debit card|payment)( details| information| form)?$/i.test(clean(boundary.textContent ?? ''))) return;
+    // form.elements includes associated controls outside the form, including
+    // hidden controls. Refuse a collection shadowed by a named field.
+    const controls = form.elements;
+    if (!(controls instanceof HTMLFormControlsCollection) || controls.length > 500) return;
+    const fields = Array.from(controls).filter(el =>
+      el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement);
+    if (fields.some(el => (el instanceof HTMLInputElement && el.type === 'password') ||
+        /(?:^|\s)(username|current-password|new-password|one-time-code|webauthn)(?:\s|$)/i.test(clean(el.getAttribute('autocomplete') ?? '')) ||
+        /username|user[ _-]?id|password|passcode|otp|sign.?in|log.?in/i.test(el.name + ' ' + el.id))) return;
+    const cards = fields.filter(el => /(?:^|\s)cc-/i.test(clean(el.getAttribute('autocomplete') ?? '')));
+    if (!cards.length || cards.some(el => !form.contains(el) || !before(boundary, el))) return;
+    return boundary;
   }
 
   function describe(input: Control, handle: string, empty = true) {
@@ -89,8 +133,8 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     if (labelNode ? !visible(labelNode) : input.labels?.length || input instanceof HTMLSelectElement ||
         input.closest('search,[role=search]') ||
         [aria, hint, input.name, input.id].some(s => /search|\bquery\b|^q$/i.test(s))) return;
-    // A wrapping label's innerText can include the entire option list.
-    const wrapped = input instanceof HTMLSelectElement && input.parentElement === labelNode &&
+    // A wrapping label can include options or textarea contents. Read only sibling text.
+    const wrapped = (input instanceof HTMLSelectElement || input instanceof HTMLTextAreaElement) && input.parentElement === labelNode &&
       labelNode.childElementCount === 1;
     if (labelNode && !wrapped && labelNode.querySelector('textarea,select,[contenteditable]')) return;
     const label = !labelNode ? aria || hint : clean(wrapped ? Array.from(labelNode.childNodes, node =>
@@ -99,14 +143,13 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const section = legend instanceof HTMLElement ? clean(legend.innerText) : '';
     const autocomplete = clean(input.getAttribute('autocomplete') ?? '');
     const form = input.form;
-    const headings = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]'))
-      .filter(h => form?.contains(h) || (!h.closest('form') &&
-        !!(h.compareDocumentPosition(form ?? input) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    const headings = headingsFor(input, form);
     if (headings.length > 8) return;
     // Read attributes, not properties: a control named "name" or "id" replaces
     // form.name and form.id with an element.
+    const cardBoundary = form && paymentBoundary(input, labelNode, form, headings, autocomplete);
     const context = [document.title, form?.getAttribute('id') ?? '', form?.getAttribute('name') ?? '', form?.getAttribute('aria-label') ?? '',
-      ...Array.from(headings, h => h.textContent ?? '')];
+      ...headings.filter(h => h !== cardBoundary).map(h => h.textContent ?? '')];
     const fullDate = /^(date of birth|dob|birth date)\s*[*:]?$/i;
     const part = /^(day|month|year)$/i;
     const birthGroup = fullDate.test(section);
@@ -118,8 +161,8 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
       birth && aria === label ? '' : aria, safeDateKey(input.name), safeDateKey(input.id), ...context];
     if (signals.some(s => typeof s !== 'string' || s.length > 160 || /[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(s)) || context.length > 12) return;
     if (signals.some(s => blocked.test(clean(s)) || unsafeForm.test(clean(s))) ||
-        (form?.querySelector('input[type=password],input[autocomplete^="cc-"]') &&
-          !isolatedColumn(input, form))) return 'protected';
+        (form?.querySelector('input[type=password],input[autocomplete^="cc-" i]') &&
+          !cardBoundary && !isolatedColumn(input, form))) return 'protected';
     if (form) {
       const buttons = form.querySelectorAll('button, input[type=submit]');
       if (buttons.length > 30 || Array.from(buttons).some(node => unsafeForm.test(
@@ -129,6 +172,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
         form?.matches('[onchange],[oninput]') || input.closest('[onchange],[oninput]')) return;
     if (!label || (aria && aria !== label)) return;
     const field: Field = { handle, kind, label, section, hint, autocomplete, maxLength: 'maxLength' in input ? input.maxLength : -1 };
+    if (cardBoundary) field.mixedPayment = true;
     if (labelSource) field.labelSource = labelSource;
     else if (!input.labels?.length) field.adjacent = true;
     if (input instanceof HTMLSelectElement) {
@@ -158,9 +202,19 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const form = input.form;
     const label = labelFor(input);
     const options = input instanceof HTMLSelectElement ? Array.from(input.options) : [];
+    // A different address heading can change which saved address belongs in
+    // the field, even if the new heading still meets the mixed-form rule.
+    function mixedHeadingContext() {
+      if (!field.mixedPayment) return null;
+      const headings = headingsFor(input, form);
+      if (headings.length > 8) return null;
+      return headings.map(h => [clean(h.textContent ?? ''),
+        !!(h.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING)]);
+    }
     const signature = () => JSON.stringify([input.id, input.name, input.required, input.inputMode,
       ...['pattern', 'minlength', 'min', 'max', 'step', 'value'].map(k => input.getAttribute(k)),
-      form?.getAttribute('action'), form?.getAttribute('method'), options.map(o => [o.label, o.value, o.disabled, o.hidden])]);
+      form?.getAttribute('action'), form?.getAttribute('method'), options.map(o => [o.label, o.value, o.disabled, o.hidden]),
+      mixedHeadingContext()]);
     const original = signature();
     const section = input.closest('fieldset');
     function unchanged(empty: boolean) {
@@ -251,7 +305,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
   }
   // A mapping requires a complete, distinguishable form. Never include a URL,
   // existing value or opaque page ID in the stored structural fingerprint.
-  if (singleForm && !scan.fields.some(field => field.adjacent || field.labelSource) && !scan.truncated && !scan.skipped && !scan.protectedCount) {
+  if (singleForm && !scan.fields.some(field => field.adjacent || field.labelSource || field.mixedPayment) && !scan.truncated && !scan.skipped && !scan.protectedCount) {
     const shape = scan.fields.map(f => [f.kind, f.label.toLowerCase(), f.section.toLowerCase(),
       f.autocomplete, f.maxLength]);
     const keys = shape.map(parts => JSON.stringify(parts.slice(0, 3)));

@@ -1,3 +1,4 @@
+import { countryCode } from './country';
 import { validDetail } from '../profiles/details';
 import type { Decision, Profile } from '../contracts';
 import type { Field } from '../contracts/fields';
@@ -6,8 +7,35 @@ export function initiallySelected(decision: Decision): boolean {
   return decision.state === 'ready';
 }
 
+export type EntryFormat = 'email' | 'countryCode' | 'text';
+export type Suggestion = Decision & {
+  value?: string;
+  optionId?: string;
+  entry?: EntryFormat;
+  alternatives?: { label: string; value: string }[];
+};
 
-export type Suggestion = Decision & { value?: string; optionId?: string };
+export function validEntry(format: EntryFormat, value: string, maxLength: number) {
+  if (!value.trim() || value.length > 1024 || (maxLength >= 0 && value.length > maxLength)) return false;
+  if (format === 'email') return validDetail('workEmail', value);
+  if (format === 'countryCode') return /^[A-Za-z]{2}$/.test(value) && !!countryCode(value);
+  return true;
+}
+
+const cityLabel = /^(city|address ?level ?2)$/;
+const stateLabel = /^(state|province|state ?\/ ?province|address ?level ?1)$/;
+const postalLabel = /^(zip|zip code|postal ?code|postcode|zip ?\/ ?postal code)$/;
+const codeLabel = /^country (code|\((?:2-(?:digit|letter) )?(?:abbreviation|abbr\.?|code)\))$/;
+
+// Some sites display the literal HTML autocomplete name as their label.
+// Interpret it only when the separate autocomplete attribute agrees.
+const literalLabels = new Map([
+  ['given-name', 'given name'], ['additional-name', 'additional name'], ['family-name', 'family name'],
+  ['street-address', 'street address'], ['address-line1', 'address line 1'],
+  ['address-line2', 'address line 2'], ['address-line3', 'address line 3'],
+  ['address-level1', 'address level 1'], ['address-level2', 'address level 2'],
+  ['postal-code', 'postal code'], ['country-name', 'country'],
+]);
 
 function normalize(text: string) {
   return text.normalize('NFKC').toLowerCase().replace(/e-mail/g, 'email')
@@ -20,16 +48,17 @@ function normalize(text: string) {
 const tokenLabels = new Map<string, RegExp>([
   ['name', /^(full name|applicant name|name|your name|customer name)$/],
   ['given-name', /^(first name|given name|forename)$/],
-  ['additional-name', /^(middle name|middle initial)$/],
+  ['additional-name', /^(middle name|additional name|middle initial)$/],
   ['family-name', /^(last name|surname|family name)$/],
   ['email', /email/],
-  ['tel', /^(phone|mobile|telephone|cell phone|home phone|work telephone)/],
-  ['street-address', /^(street address|address)$/],
+  ['tel', /^(phone|mobile|tel|cell phone|home phone|work telephone)/],
+  ['street-address', /^(street ?address|address)$/],
   ['address-line1', /^(address line 1|address 1|street address|address|street)$/],
   ['address-line2', /^(address line 2|address 2)$/],
-  ['address-level1', /^(state|province|state ?\/ ?province)$/],
-  ['address-level2', /^city$/],
-  ['postal-code', /^(zip|zip code|postal code|postcode|zip ?\/ ?postal code)$/],
+  ['address-line3', /^(address line 3|address 3)$/],
+  ['address-level1', stateLabel],
+  ['address-level2', cityLabel],
+  ['postal-code', postalLabel],
   ['country', /^country$/],
   ['country-name', /^country$/],
   ['organization', /^(company|company name|organization|organisation)$/],
@@ -66,6 +95,10 @@ function matchesBirthOption(text: string, part: string, date: string) {
 
 export function decide(field: Field, profile: Profile): Suggestion {
   const result = match(field, profile);
+  if (field.mixedPayment && result.state === 'ready') {
+    return { ...result, state: 'review',
+      reason: result.reason + ' Confirm for this mixed payment form.' };
+  }
   if (result.state !== 'ready') return result;
   if (field.adjacent) return { ...result, state: 'review', reason: result.reason + ' Confirm the adjacent label.' };
   if (field.labelSource === 'placeholder') {
@@ -79,8 +112,9 @@ export function decide(field: Field, profile: Profile): Suggestion {
 
 function match(field: Field, profile: Profile): Suggestion {
   const { handle, kind, maxLength } = field;
-  const [label, section, hint, token] = [normalize(field.label), normalize(field.section),
+  const [rawLabel, section, hint, token] = [normalize(field.label), normalize(field.section),
     normalize(field.hint), normalize(field.autocomplete)] as const;
+  const label = rawLabel === token ? literalLabels.get(token) ?? rawLabel : rawLabel;
   const evidence = [label, section].filter(Boolean);
   const abstain = (state: Decision['state'], reason: string): Suggestion =>
     ({ handle, state, reason, evidence });
@@ -91,12 +125,12 @@ function match(field: Field, profile: Profile): Suggestion {
     }
     return { handle, state: 'ready', reason, evidence, factKey, value };
   };
-  if (/password|otp|one.time|payment|card|consent|agree|terms|medical|government|legal|verification|security|bank|tax|captcha/.test(
+  if (/password|otp|one.time|payment|card|\bcc-|consent|agree|terms|medical|government|legal|verification|security|bank|tax|captcha/.test(
     [label, section, hint, token].join(' '))) return abstain('skip', 'Protected field.');
   if (!label) return abstain('skip', 'No label.');
   const student = /^(student|education|academic|college)( details| information)?$/.test(section);
   const conflict = () => abstain('review', 'Check the field context and format.');
-  if (hint && !restates(hint, label)) return conflict();
+  if (hint && !restates(hint, rawLabel) && !restates(hint, label)) return conflict();
   const general = !section || /^(contact|personal|applicant|volunteer)( registration| details| information)?$/.test(section);
   const birth = (kind === 'select' || kind === 'date') && birthPart(label, section, token);
   if (birth) {
@@ -114,7 +148,8 @@ function match(field: Field, profile: Profile): Suggestion {
     const row = suggest('birthDate', options[0].text, 'Date of birth · Confirm the ' + birth + '.');
     return row.value ? { ...reviewOnly(row), optionId: options[0].id } : row;
   }
-  if (token && token !== 'on' && token !== 'off' && !tokenLabels.get(token)?.test(label)) return conflict();
+  if (token && token !== 'on' && token !== 'off' && !tokenLabels.get(token)?.test(label) &&
+      !(token === 'country' && codeLabel.test(label))) return conflict();
   const work = /^(work|employment|professional)( details| information)?$/.test(section);
   const research = /^(research|researcher)( details| information)?$/.test(section);
   const teaching = /^(teacher|teaching|faculty)( details| information)?$/.test(section);
@@ -125,6 +160,26 @@ function match(field: Field, profile: Profile): Suggestion {
     return row.value ? { ...row, state: 'review' } : row;
   }
 
+  // Only compatible fields that passed all context checks can offer a
+  // one-time correction. These answers never create a remembered mapping.
+  function editable(row: Suggestion, entry: EntryFormat = 'text'): Suggestion {
+    return { ...row, entry };
+  }
+  function choose(reason: string, entry: EntryFormat, sources: [string, string | undefined][]): Suggestion {
+    const alternatives = sources.flatMap(([label, value]) =>
+      value && validEntry(entry, value, maxLength) ? [{ label, value }] : []);
+    return { ...abstain('review', alternatives.length ? reason : 'No saved answer fits this field.'), entry, alternatives };
+  }
+
+  const address = general || section === 'address' || section === 'current address';
+  if (kind === 'select' && address && (stateLabel.test(label) || label === 'country')) {
+    const key = label === 'country' ? 'country' : 'state';
+    const saved = d?.[key];
+    if (!saved) return abstain('missing', 'No matching answer in this profile.');
+    const matches = field.choices?.filter(c => c.text.toLowerCase() === saved.trim().toLowerCase());
+    if (matches?.length !== 1 || !matches[0]) return abstain('review', 'No unique matching address option.');
+    return { ...reviewOnly(suggest(key, matches[0].text, 'Confirm current ' + key + '.')), optionId: matches[0].id };
+  }
   if (kind === 'select') {
     if (!student || label !== 'graduation year') return conflict();
     const year = d?.gradYear;
@@ -162,10 +217,39 @@ function match(field: Field, profile: Profile): Suggestion {
         'Confirm the latest record · Semester ' + latest.semester + ' · CGPA out of ' + latest.scale + '.'));
     }
   }
-  if (text && label === 'city' && /^(current|permanent|mailing) address$/.test(section)) {
+  if (text && cityLabel.test(label) && /^(current|permanent|mailing) address$/.test(section)) {
     const value = section === 'current address' ? m?.Address :
       section === 'permanent address' ? d?.permanentCity : d?.mailingCity;
-    return suggest(section, value, 'City from ' + section + '.');
+    const row = suggest(section, value, 'City from ' + section + '.');
+    return editable(label === 'city' ? row : reviewOnly(row));
+  }
+  if (address && kind === 'textarea' && /^street ?address$/.test(label)) {
+    return editable(reviewOnly(suggest('street', d?.street, 'Confirm current address line 1.')));
+  }
+  if (address && text) {
+    if (cityLabel.test(label)) {
+      if (d?.permanentCity || d?.mailingCity) {
+        return choose('Choose the city for this address.', 'text', [
+          ['Current city', m?.Address], ['Permanent city', d.permanentCity], ['Mailing city', d.mailingCity],
+        ]);
+      }
+      return editable(reviewOnly(suggest('currentCity', m?.Address, 'Confirm current city.')));
+    }
+    if (codeLabel.test(label) || (label === 'country' && (token === 'country' || maxLength === 2))) {
+      if (token === 'country-name') return conflict();
+      const code = d?.country && countryCode(d.country);
+      const row = code ? reviewOnly(suggest('country', code, 'Confirm the two-letter code for your current country.')) :
+        abstain('missing', 'Enter a two-letter country code.');
+      return editable(row, 'countryCode');
+    }
+    const parts = [
+      [/^(address line 1|address 1|street ?address|address|street)$/, 'street'], [/^(address line 2|address 2)$/, 'street2'],
+      [stateLabel, 'state'], [/^country$/, 'country'], [postalLabel, 'postalCode'],
+    ] as const;
+    const part = parts.find(([question]) => question.test(label));
+    if (part) return editable(reviewOnly(suggest(part[1], d?.[part[1]],
+      part[1] === 'state' ? 'Confirm current state or province.' : 'Confirm current address.')));
+    if (/^(address line 3|address 3)$/.test(label)) return editable(abstain('missing', 'No third address line saved.'));
   }
   if (text && general && label === 'current city') return suggest('currentCity', m?.Address, 'Current address.');
   if (text && general && label === 'preferred city') {
@@ -179,7 +263,7 @@ function match(field: Field, profile: Profile): Suggestion {
     return reviewOnly(suggest('orcid', d?.orcid, 'Confirm researcher identifier.'));
   }
   if ((kind === 'email' || text) && ((label === 'work email' && (work || general)) ||
-      (label === 'official email' && work))) return suggest('workEmail', d?.workEmail, 'Work email.');
+      (label === 'official email' && work))) return editable(suggest('workEmail', d?.workEmail, 'Work email.'), 'email');
   if (text && work) {
     if (label === 'employer') return suggest('employer', m?.Employment, 'Employment · Employer.');
     if (label === 'job title') return suggest('workTitle', d?.workTitle, 'Employment · Job title.');
@@ -187,32 +271,26 @@ function match(field: Field, profile: Profile): Suggestion {
   }
   if (!general && !student) return conflict();
   if (text && general) {
-    if (/^(first name|given name|forename)$/.test(label)) return suggest('givenName', d?.givenName, 'First name from this profile.');
-    if (/^(last name|surname|family name)$/.test(label)) return suggest('familyName', d?.familyName, 'Last name from this profile.');
+    if (/^(first name|given name|forename)$/.test(label)) return editable(suggest('givenName', d?.givenName, 'First name from this profile.'));
+    if (/^(last name|surname|family name)$/.test(label)) return editable(suggest('familyName', d?.familyName, 'Last name from this profile.'));
     if (label === 'middle initial') return suggest('middleInitial', d?.middleInitial, 'Saved middle initial.');
-    if (label === 'middle name') return abstain('missing', 'Only a middle initial can be saved. Leave blank.');
+    if (label === 'middle name' || label === 'additional name') return editable(abstain('missing', 'Only a middle initial can be saved.'));
     if (/^(company|company name|organization|organisation)$/.test(label)) {
-      return reviewOnly(suggest('employer', m?.Employment, 'Confirm the employer.'));
+      return editable(reviewOnly(suggest('employer', m?.Employment, 'Confirm the employer.')));
     }
     if (/^(position|job title)$/.test(label)) return reviewOnly(suggest('workTitle', d?.workTitle, 'Confirm the job title.'));
     if (label === 'home phone') return suggest('homePhone', d?.homePhone, 'Saved home phone.');
     if (label === 'work telephone') return suggest('workPhone', d?.workPhone, 'Saved work telephone.');
     if (label === 'cell phone') return reviewOnly(suggest('phone', profile.phone, 'Confirm this is a mobile phone.'));
-    if (label === 'city' && m?.Address && !d?.permanentCity && !d?.mailingCity) {
-      return reviewOnly(suggest('currentCity', m.Address, 'Confirm current city.'));
-    }
-    const address = [
-      [/^(address line 1|address 1|street address|address|street)$/, 'street'], [/^(address line 2|address 2)$/, 'street2'],
-      [/^(state|province|state ?\/ ?province)$/, 'state'], [/^country$/, 'country'],
-      [/^(zip|zip code|postal code|postcode|zip ?\/ ?postal code)$/, 'postalCode'],
-    ] as const;
-    const part = address.find(([question]) => question.test(label));
-    if (part) return reviewOnly(suggest(part[1], d?.[part[1]], 'Confirm current address.'));
   }
-  if (/^(email|email address|your email|email id)$/.test(label) && (kind === 'email' || text) && general) {
-    const emails = [profile.personalEmail, profile.collegeEmail, d?.workEmail].filter(Boolean);
-    if (emails.length > 1) return abstain('review', 'Several email addresses are available.');
-    return suggest('email', emails[0], 'Only email in this profile.');
+  if (/^(email|email address|your email|email id)$/.test(label) && (kind === 'email' || text) && (general || student)) {
+    const sources: [string, string | undefined][] = [
+      ['Personal email', profile.personalEmail], ['College email', profile.collegeEmail], ['Work email', d?.workEmail],
+    ];
+    const emails = sources.map(([, value]) => value).filter(Boolean);
+    if (emails.length > 1) return choose('Several email addresses are available.', 'email', sources);
+    const row = suggest('email', emails[0], 'Only email in this profile.');
+    return editable(student ? reviewOnly(row) : row, 'email');
   }
   if (text && label === 'skills') return reviewOnly(suggest('skills', m?.Skills, 'Check skill formatting.'));
   if (text && label === 'project title') return reviewOnly(suggest('project', m?.Projects, 'Confirm project.'));
@@ -227,19 +305,19 @@ function match(field: Field, profile: Profile): Suggestion {
     return suggest('person.fullName', profile.fullName, 'Full name from this profile.');
   }
   if (/^(name|your name|customer name)$/.test(label) && kind === 'text') {
-    return reviewOnly(suggest('person.fullName', profile.fullName, 'Confirm this asks for your full name.'));
+    return editable(reviewOnly(suggest('person.fullName', profile.fullName, 'Confirm this asks for your full name.')));
   }
-  if (/^(phone|phone number|phone no|mobile|mobile number|mobile no|telephone|telephone number)$/.test(label) &&
+  if (/^(phone|phone number|phone no|mobile|mobile number|mobile no|tel|telephone|telephone number)$/.test(label) &&
       (kind === 'text' || kind === 'tel')) {
-    return suggest('contact.phone', profile.phone, 'Phone from this profile.');
+    return editable(suggest('contact.phone', profile.phone, 'Phone from this profile.'));
   }
   if (/^(college|institutional|university|personal) email( address)?$/.test(label)) {
     if (kind !== 'email' && kind !== 'text') return conflict();
     if (label.startsWith('personal')) {
-      return suggest('contact.personalEmail', profile.personalEmail, 'Personal email from this profile.');
+      return editable(suggest('contact.personalEmail', profile.personalEmail, 'Personal email from this profile.'), 'email');
     }
     if (!student && (section || label.startsWith('institutional'))) return conflict();
-    return suggest('contact.collegeEmail', profile.collegeEmail, 'College email from this profile.');
+    return editable(suggest('contact.collegeEmail', profile.collegeEmail, 'College email from this profile.'), 'email');
   }
   const academic = label.replace(/^(semester|sem) ([1-9][0-9]?) (sgpa|cgpa)$/, '$3 semester $2');
   const term = /^(cgpa|sgpa) (?:through |up to )?(?:semester|sem) ([1-9][0-9]?)$/.exec(academic);

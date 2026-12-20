@@ -64,6 +64,12 @@ Choose **Settings** in the popup, then **Vault and backup** to download the encr
 
 When several profiles exist, each review starts with a profile picker. Choose **Switch profile** in the bottom bar to return to the picker before approving a batch. **Settings** opens a full tab with a summary card for each profile. Click a card or press Enter on it to view all its saved details, edit it or delete it. **Back to profiles** or Escape returns to the cards. Changing profiles discards selections and scans the original document again. A completed batch must be closed before starting another review. Deleting a profile changes only the local encrypted vault.
 
+When a form asks for **Email** or **City** and the profile has several possible answers, use **Choose a saved answer** in that row. Check the row and click **Fill selected** after reviewing it. Changing the answer clears its checkbox. **Enter once** lets you supply a one-time answer for supported contact and address fields without saving it. **On site** means the extension cannot safely offer an answer for that field.
+
+A mixed address and credit-card form can offer explicitly labelled contact and address fields when a clear address heading precedes a separate card heading. They start unchecked and need approval. Credential-bearing forms and card fields stay protected. Labels that exactly repeat known autocomplete tokens also work.
+
+**Address Level 2** offers city choices and **Address Level 1** offers a state or province for confirmation. For two-letter country fields the matcher uses a saved country code or an exact English country name. Native state and country dropdowns require a unique matching option and an empty starting selection. Street addresses use the saved first line. Confirm it before filling.
+
 On supported low-risk text questions, **Choose answer** offers a one-time value or skip. With an unlocked profile, **Save and use** saves a named custom detail. **Remember this field on this form** is a separate opt-in for complete, distinguishable single forms. Remembered suggestions start unchecked. Revoke them under **Switch profile**. Protected fields have no override.
 
 Education supports Class 10 and 12 percentages and individual semester records for one program. The matcher leaves grade conversions, mismatched scales and unknown semesters blank. The F02–F05 unit fixtures also exercise address scope, professional details and volunteer registration.

@@ -112,3 +112,105 @@ it('accepts a weak label source in a scan only on its own', () => {
     expect(validScan(scan(extra))).toBe(false);
   }
 });
+
+const multi: Profile = {
+  ...person, collegeEmail: 'rowan@campus.example',
+  details: { ...person.details, workEmail: 'rowan@work.example', country: 'India',
+    permanentCity: 'Lake City', mailingCity: 'Hill City' },
+};
+
+it.each([
+  ['Email:', 'email', ['Personal email', 'College email', 'Work email']],
+  ['Address Level 2:', 'address-level2', ['Current city', 'Permanent city', 'Mailing city']],
+  ['addressLevel2:', 'address-level2', ['Current city', 'Permanent city', 'Mailing city']],
+  ['City', '', ['Current city', 'Permanent city', 'Mailing city']],
+] as const)('offers explicit sources for %s without picking one', (label, autocomplete, names) => {
+  const result = row({ label, autocomplete }, multi);
+  expect(result.state).toBe('review');
+  expect(result.value).toBeUndefined();
+  expect(result.alternatives?.map(source => source.label)).toEqual(names);
+  expect(initiallySelected(result)).toBe(false);
+});
+
+it('filters by length without resolving an ambiguous email on the user’s behalf', () => {
+  const result = row({ label: 'Email', kind: 'email', autocomplete: 'email', maxLength: 12 },
+    { ...person, collegeEmail: 'a@b.example' });
+  expect(result.alternatives).toEqual([{ label: 'College email', value: 'a@b.example' }]);
+  expect(result.value).toBeUndefined();
+  expect(row({ label: 'Email', kind: 'email' }, { id: 'other', title: 'Other', results: [] }))
+    .toMatchObject({ state: 'missing', entry: 'email' });
+});
+
+it.each([
+  { label: 'Email', autocomplete: 'username' },
+  { label: 'Email', hint: 'Guardian email' },
+  { label: 'Email', section: 'Billing' },
+  { label: 'Email', kind: 'tel' as const },
+  { label: 'Address Level 2', autocomplete: 'address-level1' },
+  { label: 'Address Level 1', section: 'Permanent address' },
+  { label: 'Country (abbreviation)', autocomplete: 'country-name' },
+  { label: 'One-time password' },
+  { label: 'Aggregate' },
+])('never enables a correction for conflicting or excluded fields %j', field => {
+  const result = row(field, multi);
+  expect(result.value).toBeUndefined();
+  expect(result.alternatives).toBeUndefined();
+  expect(result.entry).toBeUndefined();
+});
+
+it.each([
+  ['Address Level 1:', 'address-level1', 'Testshire'],
+  ['postalCode:', 'postal-code', '00042'],
+  ['Country (2-digit abbreviation):', 'country', 'IN'],
+  ['Country (abbreviation)', 'country', 'IN'],
+  ['Country', 'country-name', 'India'],
+])('offers the requested format for %s', (label, autocomplete, value) => {
+  expect(row({ label, autocomplete }, multi)).toMatchObject({ state: 'review', value });
+});
+
+it('never truncates or guesses a country code', () => {
+  const field = { label: 'Country', autocomplete: 'country', maxLength: 2 };
+  expect(row(field, { ...person, details: { country: 'Exampleland' } }).value).toBeUndefined();
+  expect(row(field, { ...person, details: { country: 'United Kingdom' } }).value).toBe('GB');
+  expect(row(field, { ...person, details: { country: 'us' } }).value).toBe('US');
+  expect(row({ ...field, maxLength: 1 }, multi).value).toBeUndefined();
+});
+
+it('requires one exact address dropdown option and uses its opaque identifier', () => {
+  const field = { kind: 'select' as const, label: 'addressLevel1:', autocomplete: 'address-level1' };
+  const option = { id: 'match', text: 'Testshire' };
+  expect(row({ ...field, choices: [option] })).toMatchObject(
+    { state: 'review', value: 'Testshire', optionId: 'match' });
+  expect(row({ ...field, choices: [option, { id: 'other', text: 'TESTSHIRE' }] }).optionId).toBeUndefined();
+  expect(row({ ...field, choices: [{ id: 'other', text: 'Test' }] }).optionId).toBeUndefined();
+});
+
+it.each([
+  ['given-name', 'Rowan'],
+  ['family-name', 'Example'],
+  ['street-address', '1 Test Lane'],
+  ['address-line1', '1 Test Lane'],
+  ['address-level1', 'Testshire'],
+  ['postal-code', '00042'],
+  ['country-name', 'India'],
+])('recognises an agreeing literal autocomplete label %s', (token, value) => {
+  const result = row({ label: token + ':', autocomplete: token }, multi);
+  expect(result.value).toBe(value);
+  expect(row({ label: token, autocomplete: 'tel' }, multi).value).toBeUndefined();
+});
+
+it('recognises an abbreviated country code label', () => {
+  expect(row({ label: 'country (abbr.):', autocomplete: 'country' }, multi)).toMatchObject({
+    state: 'review', value: 'IN',
+  });
+});
+
+it('requires confirmation for every compatible mixed-payment suggestion', () => {
+  const field = { label: 'given-name:', autocomplete: 'given-name', mixedPayment: true as const };
+  const result = row(field, multi);
+  expect(result).toMatchObject({ state: 'review', value: 'Rowan' });
+  expect(initiallySelected(result)).toBe(false);
+  expect(row({ ...field, label: 'cc-given-name', autocomplete: 'cc-given-name' }, multi).state).toBe('skip');
+  expect(row({ ...field, autocomplete: 'family-name' }, multi).value).toBeUndefined();
+  expect(row({ ...field, section: 'Guardian' }, multi).value).toBeUndefined();
+});

@@ -1,6 +1,8 @@
 export type Field = {
   handle: string;
   adjacent?: true;
+  /** Address/contact field in a clearly separated part of a mixed card form. */
+  mixedPayment?: true;
   /** The control has no label element; its label text came from this weaker source. */
   labelSource?: 'placeholder' | 'aria-label';
   fingerprint?: string;

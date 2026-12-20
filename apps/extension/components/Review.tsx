@@ -91,13 +91,14 @@ function Plan({ hasVault, progress, target, run, signal, scan, cancel, lock, pro
 }) {
   const { origin } = target;
   const [editing, edit] = useState('');
-  const [overrides, setOverrides] = useState<Record<string, { value: string; reason: string }>>({});
+  type Override = { value: string; reason: string; source?: string };
+  const [overrides, setOverrides] = useState<Record<string, Override>>({});
   const rows = scan.fields.map(field => {
     const result = decide(field, profile);
     const mapped = remembered(profile, field, origin);
     const override = overrides[field.handle];
     const proposal = override ?? (mapped && { value: mapped.value, reason: 'Remembered detail · ' + mapped.label });
-    if (result.state !== 'skip' && proposal && manualAllowed(field)) {
+    if (result.state !== 'skip' && proposal && (result.entry || manualAllowed(field))) {
       return { ...result, ...proposal, state: proposal.value ? 'review' as const : 'skip' as const,
         label: field.label, field };
     }
@@ -114,12 +115,17 @@ function Plan({ hasVault, progress, target, run, signal, scan, cancel, lock, pro
     edit('');
     requestAnimationFrame(() => document.getElementById('choose-' + editing)?.focus());
   }
+  function stage(handle: string, answer: Override) {
+    setOverrides({ ...overrides, [handle]: answer });
+    select(selected.filter(id => id !== handle));
+    reveal(shown.filter(id => id !== handle));
+  }
   const current = rows.find(row => row.handle === editing);
-  if (!status && current && manualAllowed(current.field)) {
-    return <Frame title={profile.title}><Answer field={current.field} profile={profile} origin={origin} persist={persist}
+  if (!status && current && (current.entry || manualAllowed(current.field))) {
+    return <Frame title={profile.title}><Answer field={current.field} profile={profile} origin={origin}
+      entry={current.entry} persist={current.entry ? undefined : persist}
       close={doneEditing} stage={(value, reason) => {
-        setOverrides({ ...overrides, [editing]: { value, reason } });
-        select(selected.filter(handle => handle !== editing));
+        stage(editing, { value, reason });
         doneEditing();
       }} /></Frame>;
   }
@@ -192,8 +198,12 @@ function Plan({ hasVault, progress, target, run, signal, scan, cancel, lock, pro
       {saved && <p className="vault-note"><Icon name="shield" />Saved profile · Unlocked until you lock or quit the browser.</p>}
       <p className="stats"><b>{scan.fields.length}</b> eligible · <b>{scan.protectedCount}</b> protected · <b>{scan.skipped}</b> skipped</p>
       {scan.truncated && <p className="notice"><Icon name="info" />Only part of this page was scanned.</p>}
-      {scan.protectedCount > 0 && <p className="notice"><Icon name="info" />Protected fields such as verification codes stay blank.</p>}
-      {!scan.fields.length && <p className="notice"><Icon name="info" />No visible, empty fields with clear labels. Scroll the form to the fields you need, then reopen LatchFill.</p>}
+      {scan.protectedCount > 0 && <p className="notice"><Icon name="info" />Payment, login and other protected fields stay blank.</p>}
+      {scan.fields.some(field => field.mixedPayment) && <p className="notice"><Icon name="info" />
+        Review contact and address answers carefully. This form also contains payment fields.</p>}
+      {!scan.fields.length && <p className="notice"><Icon name="info" />
+        {scan.protectedCount ? 'No eligible fields in this view. Login, payment and other protected sections may block suggestions.' :
+          'No visible, empty fields with clear labels. Scroll the form to the fields you need, then reopen LatchFill.'}</p>}
       {!!scan.fields.length && <div className="toolbar-row">
         <label className="switch"><input type="checkbox" checked={masked} onChange={e => { reveal([]); mask(e.target.checked); }} /> Hide answers</label>
         {!status && available.length > 0 && <button type="button" className="btn text small"
@@ -206,18 +216,36 @@ function Plan({ hasVault, progress, target, run, signal, scan, cancel, lock, pro
           <input type="checkbox" className="check" checked={selected.includes(row.handle)}
             disabled={!!status || !row.value || (!selected.includes(row.handle) && selected.length >= 50)}
             onChange={e => select(e.target.checked ? [...selected, row.handle] : selected.filter(id => id !== row.handle))} />
-          <bdi className="row-label">{row.label}</bdi>
+          <bdi className="row-label" id={'label-' + row.handle}>{row.label}</bdi>
         </label>
-        <span className="badge" data-state={row.state}>{row.state}</span>
+        <span className="badge" data-state={row.state}>
+          {!row.value && row.state !== 'skip' && !row.entry && !manualAllowed(row.field) ? 'On site' : row.state}
+        </span>
+        {!status && !!row.alternatives?.length && <select className="source" aria-label={'Choose source for ' + row.label}
+          value={overrides[row.handle]?.source ?? ''}
+          onChange={e => {
+            const source = row.alternatives?.find(item => item.label === e.target.value);
+            if (source) stage(row.handle, { value: source.value, source: source.label, reason: source.label + ' from this profile.' });
+          }}>
+          <option value="" disabled>Choose a saved answer…</option>
+          {row.alternatives.map(source => <option key={source.label} value={source.label}>
+            {masked ? source.label : source.label + ' · ' + source.value}
+          </option>)}
+        </select>}
         {row.value && <div className="answer"><bdi>{masked && !shown.includes(row.handle) ? '••••••' : row.value}</bdi>
           {masked && <button type="button" className="btn text small" aria-label={'Reveal ' + row.label}
             aria-pressed={shown.includes(row.handle)} onClick={() =>
               reveal(shown.includes(row.handle) ? shown.filter(id => id !== row.handle) : [...shown, row.handle])}>
             {shown.includes(row.handle) ? 'Hide' : 'Reveal'}
           </button>}</div>}
-        <small className="reason">{row.reason}</small>
-        {!status && manualAllowed(row.field) && (row.state !== 'skip' || overrides[row.handle]) &&
-          <button type="button" className="btn text small choose" id={'choose-' + row.handle} onClick={() => edit(row.handle)}>Choose answer</button>}
+        <div className="row-details">
+          <small className="reason">{row.reason}</small>
+          {!status && (row.entry || manualAllowed(row.field)) && (row.state !== 'skip' || overrides[row.handle]) &&
+            <button type="button" className="btn text small choose" id={'choose-' + row.handle}
+              aria-describedby={'label-' + row.handle} onClick={() => edit(row.handle)}>
+              {row.entry ? 'Enter once' : 'Choose answer'}
+            </button>}
+        </div>
       </li>)}</ul>
     </div>
     <footer className="action-bar">

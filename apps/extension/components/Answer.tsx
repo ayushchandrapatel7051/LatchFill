@@ -1,3 +1,4 @@
+import { validEntry, type EntryFormat } from '../../../packages/matcher';
 import { Heading } from './Heading';
 import { useRef, useState } from 'react';
 import type { Profile } from '../../../packages/contracts';
@@ -5,8 +6,9 @@ import type { Field } from '../../../packages/contracts/fields';
 import { safeLabel } from '../../../packages/profiles/setup';
 import { Icon } from './Icon';
 
-export function Answer({ field, profile, origin, stage, persist, close }: {
+export function Answer({ field, profile, origin, stage, persist, close, entry }: {
   field: Field;
+  entry: EntryFormat | undefined;
   profile: Profile;
   origin: string;
   stage: (value: string, reason: string) => void;
@@ -22,8 +24,7 @@ export function Answer({ field, profile, origin, stage, persist, close }: {
   const [label, rename] = useState('');
   const [answer, change] = useState('');
   const value = fact?.value ?? answer;
-  const valid = !!value.trim() && value.length <= 1024 &&
-    (field.maxLength < 0 || value.length <= field.maxLength);
+  const valid = validEntry(entry ?? 'text', value, field.maxLength);
   const fingerprint = field.fingerprint;
   async function save() {
     if (!persist || pending.current || !valid) return;
@@ -55,14 +56,17 @@ export function Answer({ field, profile, origin, stage, persist, close }: {
     <p className="muted">Review your answer before filling. Nothing is sent to the site here.</p>
     <fieldset className="card" disabled={busy}>
       <legend>Answer source</legend>
-      <label className="field"><span>Choose detail</span>
+      {!entry && <label className="field"><span>Choose detail</span>
         <select value={id} onChange={e => choose(e.target.value)}>
           <option value="">New answer</option>
           {profile.custom?.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
-      </label>
-      <label className="field"><span>Answer</span><input autoComplete="off" maxLength={1024} readOnly={!!fact}
-        value={value} onChange={e => change(e.target.value)} /></label>
+      </label>}
+      <label className="field"><span>{entry === 'countryCode' ? 'Two-letter country code' :
+        entry === 'email' ? 'Email address' : 'Answer'}</span><input autoComplete="off"
+        type={entry === 'email' ? 'email' : 'text'} maxLength={entry === 'countryCode' ? 2 : 1024} readOnly={!!fact}
+        value={value} onChange={e => change(entry === 'countryCode' ? e.target.value.toUpperCase() : e.target.value)} /></label>
+      {value && !valid && <p role="alert" className="error">Check the format and length of this answer.</p>}
       <div className="actions wrap">
         <button type="button" className="btn primary" disabled={!valid || remember} onClick={() => stage(value, 'This review only')}>Fill once</button>
         <button type="button" className="btn outlined" onClick={() => stage('', 'Skipped by you.')}>Skip</button>

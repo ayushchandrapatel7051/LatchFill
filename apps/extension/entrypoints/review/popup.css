@@ -11,3 +11,11 @@ body { background: var(--bg); }
   background: var(--surface-2);
 }
 .vault-nav .btn { flex: 1 1 auto; padding: 8px 4px; font-size: .875rem; }
+.row .source {
+  min-width: 0;
+  max-width: calc(100% - 30px);
+  padding: 7px 8px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--surface);
+}

@@ -12,8 +12,10 @@ export function validScan(raw: unknown): raw is Snapshot {
   const handles = new Set<string>();
   for (const field of scan.fields) {
     if (!field || typeof field !== 'object' || Object.keys(field).length !== 7 + Number('adjacent' in field) + Number('fingerprint' in field) + Number('choices' in field) +
-          Number('labelSource' in field) ||
+          Number('labelSource' in field) + Number('mixedPayment' in field) ||
         ('adjacent' in field && field.adjacent !== true) ||
+        ('mixedPayment' in field && (field.mixedPayment !== true ||
+          'adjacent' in field || 'labelSource' in field || 'fingerprint' in field)) ||
         ('labelSource' in field && (field.labelSource !== 'placeholder' && field.labelSource !== 'aria-label' ||
           'adjacent' in field || 'fingerprint' in field || field.kind === 'select')) ||
         ('fingerprint' in field && (typeof field.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(field.fingerprint))) ||

@@ -136,8 +136,9 @@ details.card > * + * { margin-top: 14px; }
 .row[data-selected] { background: var(--selected); }
 .row-main { display: flex; align-items: center; gap: 12px; font-weight: 500; cursor: pointer; min-width: 0; }
 .row-main:has(input:disabled) { cursor: default; color: var(--muted); }
-.row .answer, .row .reason, .row .choose { grid-column: 1 / -1; margin-left: 30px; }
-.row .choose { justify-self: start; margin-left: 18px; }
+.row .answer, .row-details, .row .source { grid-column: 1 / -1; margin-left: 30px; }
+.row-details { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.row .choose { flex: none; padding-inline: 6px; }
 .badge { padding: 2px 8px; border-radius: 8px; font-size: .76rem; font-weight: 600; text-transform: capitalize; white-space: nowrap;
   background: var(--missing-bg); color: var(--missing); }
 .badge[data-state=ready] { background: var(--ready-bg); color: var(--ready); }
