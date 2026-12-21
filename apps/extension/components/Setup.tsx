@@ -35,6 +35,11 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
     grade(results.map((r, i) => i === index ? { ...r, ...patch } : r));
   }
   const [error, warn] = useState('');
+  // College email is asked only of students, teachers and professors. A saved or
+  // typed address stays visible, so editing a profile never drops it unseen.
+  const [college, setCollege] = useState(initial?.collegeEmail ?? '');
+  const askCollege = roles.includes('Student') || roles.includes('Teacher or professor') ||
+    !!initial?.collegeEmail || !!college;
   const suggested = sections(roles, extra);
   const keys = Object.keys(modules) as ModuleKey[];
   function change(id: string, patch: Partial<CustomFact>) {
@@ -69,7 +74,7 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
       }
       useOnce({
         ...initial, id: initial?.id ?? crypto.randomUUID(), title: get('title') || 'Personal', fullName: get('fullName'),
-        phone: get('phone'), personalEmail: get('personalEmail'), collegeEmail: get('collegeEmail'),
+        phone: get('phone'), personalEmail: get('personalEmail'), collegeEmail: college.trim(),
         results, details: facts, custom, modules: answers,
         bindings: (initial?.bindings ?? []).filter(b => custom.some(c => c.id === b.customId)),
       });
@@ -89,7 +94,8 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
           <label className="field"><span>Date of birth</span><input type="date" value={facts.birthDate ?? ''}
             onChange={e => detail({ ...facts, birthDate: e.target.value })} /></label>
           <label className="field"><span>Personal email</span><input name="personalEmail" defaultValue={initial?.personalEmail} type="email" maxLength={254} /></label>
-          <label className="field"><span>College email</span><input name="collegeEmail" defaultValue={initial?.collegeEmail} type="email" maxLength={254} /></label>
+          {askCollege && <label className="field"><span>College email</span><input name="collegeEmail" value={college}
+            onChange={e => setCollege(e.target.value)} type="email" maxLength={254} /></label>}
           <label className="field"><span>Phone</span><input name="phone" defaultValue={initial?.phone} type="tel" maxLength={32} /></label>
         </div>
       </fieldset>

@@ -38,8 +38,10 @@ function Facts({ filled }: { filled: Group[] }) {
   </section>)}</div>;
 }
 
-export function Profiles({ vault, origin, signal, update, choose, close }: {
+export function Profiles({ vault, origin, signal, update, choose, close, notice }: {
   vault: Unlocked;
+  /** A status shown on the profile list, such as a completed restore. */
+  notice?: string;
   origin: string;
   signal: AbortSignal;
   update: (next: Unlocked) => void;
@@ -143,6 +145,7 @@ export function Profiles({ vault, origin, signal, update, choose, close }: {
             {origin && <p className="origin" dir="ltr"><Icon name="globe" />{origin}</p>}
             <p className="lede">{choose ? 'Choosing a profile starts a fresh scan. Previous selections are discarded.' :
               'Use the toolbar to fill a form. Choose Lock now before sharing this browser.'}</p>
+            {notice && <p className="form-status" role="status">{notice}</p>}
           </div>
           <div className="head-actions">
             <button type="button" className={choose ? 'btn outlined' : 'btn primary'} disabled={busy || profiles.length >= 20} onClick={() => edit('new')}>

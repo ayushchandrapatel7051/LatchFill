@@ -13,10 +13,11 @@ it('rejects existing values, oversized labels and repeated handles', () => {
   }
 });
 
-it('accepts the mixed payment flag only for explicit native labels without a mapping', () => {
-  expect(validScan({ ...scan, fields: [{ ...field, mixedPayment: true }] })).toBe(true);
+it('accepts the mixed payment flag on any label source, never with a mapping', () => {
+  for (const extra of [{}, { adjacent: true }, { labelSource: 'aria-label' }]) {
+    expect(validScan({ ...scan, fields: [{ ...field, ...extra, mixedPayment: true }] })).toBe(true);
+  }
   for (const extra of [{ mixedPayment: false }, { mixedPayment: 'true' },
-    { mixedPayment: true, adjacent: true }, { mixedPayment: true, labelSource: 'aria-label' },
     { mixedPayment: true, fingerprint: 'a'.repeat(64) }]) {
     expect(validScan({ ...scan, fields: [{ ...field, ...extra }] })).toBe(false);
   }

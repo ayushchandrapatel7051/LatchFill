@@ -14,8 +14,7 @@ export function validScan(raw: unknown): raw is Snapshot {
     if (!field || typeof field !== 'object' || Object.keys(field).length !== 7 + Number('adjacent' in field) + Number('fingerprint' in field) + Number('choices' in field) +
           Number('labelSource' in field) + Number('mixedPayment' in field) + Number('description' in field) ||
         ('adjacent' in field && field.adjacent !== true) ||
-        ('mixedPayment' in field && (field.mixedPayment !== true ||
-          'adjacent' in field || 'labelSource' in field || 'fingerprint' in field)) ||
+        ('mixedPayment' in field && (field.mixedPayment !== true || 'fingerprint' in field)) ||
         ('labelSource' in field && (!['placeholder', 'aria-label', 'aria-labelledby'].includes(field.labelSource as string) ||
           'adjacent' in field || 'fingerprint' in field || (field.kind === 'select' && field.labelSource === 'placeholder'))) ||
         ('description' in field && (typeof field.description !== 'string' || !field.description.trim() ||

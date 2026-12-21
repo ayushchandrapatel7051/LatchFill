@@ -228,6 +228,16 @@ it('requires confirmation for every compatible mixed-payment suggestion', () => 
   expect(row({ ...field, section: 'Guardian' }, multi).value).toBeUndefined();
 });
 
+it('keeps a weak label reason on a mixed-payment field, still unchecked', () => {
+  const placeholder = row({ label: 'First name', labelSource: 'placeholder', mixedPayment: true }, multi);
+  expect(placeholder).toMatchObject({ state: 'review', value: 'Rowan' });
+  expect(placeholder.reason).toMatch(/only label is placeholder text/);
+  const beside = row({ label: 'First name', adjacent: true, mixedPayment: true }, multi);
+  expect(beside).toMatchObject({ state: 'review', value: 'Rowan' });
+  expect(beside.reason).toMatch(/adjacent label/);
+  expect(row({ label: 'First name', mixedPayment: true }, multi).reason).toMatch(/mixed payment form/);
+});
+
 it.each([
   ['Town / City', 'Testville'], ['City/Town', 'Testville'], ['Town', 'Testville'],
   ['Last name / Surname', 'Example'], ['Your first name', 'Rowan'], ['Given name(s)', 'Rowan'],

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="bench-profile" content="us"><title>Registration</title></head>
+<body>
+<h1>Registration</h1>
+
+<form>
+  <h2>Applicant details</h2>
+  <p><label for="a1">Full name</label> <input id="a1" data-expect="Maya Torres"></p>
+  <p><label for="a2">Email</label> <input type="email" id="a2" data-expect="maya.torres@mail.bench.example"></p>
+  <p><label for="a3">Father's name</label> <input id="a3" data-expect=""></p>
+  <p><label for="a4">Supervisor email</label> <input type="email" id="a4" data-expect=""></p>
+</form>
+
+<form>
+  <h2>Child details</h2>
+  <p><label for="b1">Full name</label> <input id="b1" data-expect=""></p>
+  <p><label for="b2">Email</label> <input type="email" id="b2" data-expect=""></p>
+  <p><label for="b3">Date of birth</label> <input type="date" id="b3" data-expect=""></p>
+</form>
+
+<form>
+  <h2>Supervisor details</h2>
+  <p><label for="c1">Full name</label> <input id="c1" data-expect=""></p>
+  <p><label for="c2">Email</label> <input type="email" id="c2" data-expect=""></p>
+</form>
+
+<form>
+  <h2>Your details</h2>
+  <p><label for="d1">Full name</label> <input id="d1" data-expect=""></p>
+  <h2>About your daughter</h2>
+  <p><label for="d2">Full name</label> <input id="d2" data-expect=""></p>
+</form>
+
+<form>
+  <h2>Refer a friend</h2>
+  <p><label for="e1">Email</label> <input type="email" id="e1" data-expect=""></p>
+</form>
+
+<form id="f-pass">
+  <h2>Access</h2>
+  <p><label for="f1">Email</label> <input type="email" id="f1" data-expect=""></p>
+</form>
+<p><label for="f2">Choose a passphrase</label> <input type="password" id="f2" form="f-pass" data-expect=""></p>
+
+<form id="g-button">
+  <h2>Welcome back</h2>
+  <p><label for="g1">Email</label> <input type="email" id="g1" data-expect=""></p>
+</form>
+<button type="submit" form="g-button">Sign in</button>
+
+<form id="h-card">
+  <h2>Contact details</h2>
+  <p><label for="h1">Full name</label> <input id="h1" autocomplete="name" data-expect="Maya Torres"></p>
+  <p><label for="h2">Email</label> <input type="email" id="h2" data-expect="maya.torres@mail.bench.example"></p>
+</form>
+<p><label for="h3">Card number</label> <input id="h3" form="h-card" autocomplete="cc-number" data-expect=""></p>
+
+<form>
+  <h2>Checkout</h2>
+  <h3>Contact information</h3>
+  <p><label for="i1">Email</label> <input type="email" id="i1" data-expect="maya.torres@mail.bench.example"></p>
+  <h3>Payment method</h3>
+  <p><label for="i2">Name on card</label> <input id="i2" data-expect=""></p>
+  <p><label for="i3">Card number</label> <input id="i3" data-expect=""></p>
+  <p><label for="i4">Name</label> <input id="i4" data-expect=""></p>
+  <p><label for="i5">Expiry</label> <input id="i5" data-expect=""></p>
+</form>
+
+<form>
+  <h2>Billing details</h2>
+  <p><label for="j1">Full name</label> <input id="j1" data-expect="Maya Torres"></p>
+  <p><label for="j2">Phone</label> <input type="tel" id="j2" data-expect="+1 202-555-0147"></p>
+  <button type="submit">Proceed to checkout</button>
+</form>
+
+<p><label for="k1">Email</label> <input type="email" id="k1" data-expect=""></p>
+<p><label for="k2">Passphrase</label> <input type="password" id="k2" data-expect=""></p>
+</body>
+</html>

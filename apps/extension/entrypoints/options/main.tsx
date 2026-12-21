@@ -60,8 +60,10 @@ function inactive(message = '', section: Section = 'profiles') {
   </Shell>);
 }
 
-function Settings({ existing, initial, signal, close }: {
+function Settings({ existing, initial, notice, signal, close }: {
   initial: Unlocked | undefined;
+  /** A status shown above the saved profiles, such as a completed restore. */
+  notice: string;
   existing: boolean; signal: AbortSignal; close: (message?: unknown) => void;
 }) {
   const [vault, setVault] = useState(initial);
@@ -70,7 +72,8 @@ function Settings({ existing, initial, signal, close }: {
   const [editing, edit] = useState(!existing);
   const state = vault ? 'Unlocked until you lock or quit the browser.' : editing && !existing ? 'Nothing saved yet' : 'Locked';
   return <Shell section="profiles" state={state}>
-    {vault ? <Profiles vault={vault} origin="" signal={signal} update={setVault} close={() => void lockAndClose(() => close('Session locked.'))} /> :
+    {vault ? <Profiles vault={vault} origin="" signal={signal} update={setVault} notice={vault === initial ? notice : ''}
+      close={() => void lockAndClose(() => close('Session locked.'))} /> :
       editing ? <Setup origin="" initial={draft} onboarding cancel={close}
         useOnce={profile => { setDraft(profile); setExtra([]); edit(false); }}
         useSamples={samplesEnabled ? () => {
@@ -86,7 +89,7 @@ function Settings({ existing, initial, signal, close }: {
   </Shell>;
 }
 
-function manage(recovery: boolean) {
+function manage(recovery: boolean, notice = '') {
   const section: Section = recovery ? 'vault' : 'profiles';
   session?.close();
   let end: ((message?: unknown) => void) | undefined;
@@ -109,12 +112,14 @@ function manage(recovery: boolean) {
     if (!recovery) {
       void readVault(signal).then(async raw => {
         const initial = await resumeVault(raw);
-        if (!signal.aborted) root.render(<Settings initial={initial} existing={raw !== undefined} signal={signal} close={close} />);
+        if (!signal.aborted) root.render(<Settings initial={initial} notice={notice} existing={raw !== undefined}
+          signal={signal} close={close} />);
       }).catch(() => close());
       return;
     }
     root.render(<Shell section="vault" state="Vault management">
-      <Recovery signal={signal} close={() => void lockAndClose(() => close('Session locked.'))} />
+      <Recovery signal={signal} close={() => void lockAndClose(() => close('Session locked.'))}
+        restored={message => manage(false, message)} />
     </Shell>);
   })).catch((error: unknown) => {
     const stolen = error instanceof DOMException && error.name === 'AbortError';
@@ -132,9 +137,8 @@ window.addEventListener('focus', () => {
   });
 });
 
-if (location.hash === '#setup' || location.hash === '#profiles') {
-  history.replaceState(null, '', location.pathname);
-  manage(false);
-} else {
-  void hasSession().then(active => active ? manage(false) : inactive(), () => inactive());
-}
+// Opening or refreshing settings goes straight to the profiles: the saved
+// profiles while this browser session is unlocked, the passphrase form when it
+// is locked, or setup when nothing is saved yet.
+if (location.hash === '#setup' || location.hash === '#profiles') history.replaceState(null, '', location.pathname);
+manage(false);

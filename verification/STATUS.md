@@ -1,5 +1,16 @@
 # LatchFill release assessment
 
+## Safety follow-up on 2026-12-21
+
+**Store submission and participant testing remain on hold until independent review.** Both reproduced form-protection blockers below are fixed. The owner also loosened the card rule.
+
+- **Other people (blocker 1).** Family words in a field's text, its legend, form headings, the form name or the page title protect the form. Role words such as supervisor, co-applicant, recipient or friend count inside the form only. The heading text and positions around every field are now rechecked before each write and undo. Renaming "Applicant details" to "Child details" or to "Dev's details" after the preview produced zero writes.
+- **Linked controls (blocker 2).** A password or sign-in button protects every control that submits with it, including controls linked from outside with the `form` attribute. Controls outside any form count as one group. A one-time code protects only itself, so F01 is unchanged.
+- **Card rule (owner decision).** Card controls and payment wording in the title, headings or buttons no longer protect the whole form. Non-card fields there are offered unchecked. Card fields and fields under a card or payment heading stay protected.
+- **Restore.** After **Restore verified backup**, settings opens the restored profiles with the passphrase used to verify the file. Before this change, the page stayed locked on Vault and backup, so restored profiles looked missing. The privacy policy wording was updated to match.
+- **Settings and setup.** Opening or refreshing settings shows saved profiles while unlocked, the passphrase form when locked and setup when nothing is saved. Setup asks for a college email only for Student or Teacher or professor, and keeps a saved or typed address visible.
+- **Checks.** check, test (280), build, build:samples, verify:package (activeTab, scripting, storage), diff --check and the full Brave `test:e2e`. The strict benchmark verified 190 of 191 writes, left all 121 exclusions alone and restored all 190 verified writes. The new `people` page failed the previous scanner with 11 unsafe offers. Restore was also reproduced and rechecked in the samples build.
+
 ## 0.1.0 follow-up on 2026-12-21
 
 **Source publication approved. Store submission and participant testing remain on hold.** The owner reviewed the work and authorized a GitHub push. Two separate automated reviews examined the candidate. Independent human sign-off and a consented pilot are still outstanding.

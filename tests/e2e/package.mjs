@@ -87,6 +87,28 @@ try {
     assert.equal((await document.locator('body').innerText()).trim(), text);
     await document.close();
   }
+  // College email is asked only of a student, teacher or professor. A typed
+  // address stays visible after the role is cleared, so it is never dropped unseen.
+  const collegeField = options.getByLabel('College email');
+  const roleBox = name => options.getByRole('checkbox', { name, exact: true });
+  assert.equal(await collegeField.count(), 0);
+  for (const role of ['Job seeker', 'Working professional', 'Researcher', 'General user']) {
+    await roleBox(role).check();
+    assert.equal(await collegeField.count(), 0, role + ' should not ask for a college email');
+    await roleBox(role).uncheck();
+  }
+  for (const role of ['Student', 'Teacher or professor']) {
+    await roleBox(role).check();
+    await collegeField.waitFor();
+    await roleBox(role).uncheck();
+    await collegeField.waitFor({ state: 'detached' });
+  }
+  await roleBox('Student').check();
+  await collegeField.fill('kept@campus.example');
+  await roleBox('Student').uncheck();
+  assert.equal(await collegeField.inputValue(), 'kept@campus.example');
+  await collegeField.fill('');
+  await collegeField.waitFor({ state: 'detached' });
   await options.getByRole('button', { name: 'Skip for now' }).click();
   await options.getByRole('heading', { name: 'Profiles' }).waitFor();
 
@@ -328,8 +350,12 @@ try {
     await backup(Buffer.from('{"format":1,"format":2}'), passphrase);
     await options.getByText(/Could not complete/).waitFor();
     await backup(file, passphrase);
+    await options.getByText(/Choose Restore verified backup to load it/).waitFor();
     await press('Restore verified backup');
-    await options.getByText(/Backup restored/).waitFor();
+    // Restoring opens the restored profiles without asking for the passphrase again.
+    await options.getByRole('heading', { name: 'Saved profiles' }).waitFor();
+    await options.getByText('Backup restored. These are its saved profiles.').waitFor();
+    assert.ok(await options.evaluate(async () => Object.keys(await chrome.storage.session.get(null)).length === 1));
     await press('Lock now');
     await options.getByText('Session locked.').waitFor();
     const restored = await invoke();
@@ -502,29 +528,36 @@ try {
       clean.setDefaultTimeout(8000);
       const manager = await installedOptions(clean);
       await manager.getByRole('button', { name: 'Skip for now' }).click();
+      // With nothing saved, settings opens setup directly.
       await manager.goto(new URL('options.html', base).href);
-      await manager.getByRole('button', { name: 'Manage vault' }).click();
+      await manager.getByRole('heading', { name: 'Set up your profile' }).waitFor();
+      await manager.getByRole('button', { name: 'Vault and backup', exact: true }).click();
       await manager.getByLabel('Backup file').setInputFiles({
         name: 'test.json', mimeType: 'application/json', buffer: file,
       });
       await manager.getByLabel('Backup passphrase').fill(passphrase);
       await manager.getByRole('button', { name: 'Verify backup' }).click();
       await manager.getByRole('button', { name: 'Restore verified backup' }).click();
-      await manager.getByText(/Backup restored/).waitFor();
-      await manager.getByRole('button', { name: 'Profiles', exact: true }).click();
-      await manager.getByLabel('Passphrase', { exact: true }).fill(passphrase);
-      await manager.getByRole('button', { name: 'Unlock', exact: true }).click();
       await manager.getByRole('heading', { name: 'Saved profiles' }).waitFor();
+      await manager.getByText('Backup restored. These are its saved profiles.').waitFor();
       const profilesUrl = new URL('options.html#profiles', base).href;
       await manager.reload();
       await manager.getByRole('heading', { name: 'Saved profiles' }).waitFor();
       await clean.close();
       clean = await launch();
       clean.setDefaultTimeout(8000);
+      // A locked vault opens on the passphrase form, without an extra click.
       const afterQuit = await clean.newPage();
-      await afterQuit.goto(profilesUrl);
+      await afterQuit.goto(profilesUrl.replace('#profiles', ''));
       await afterQuit.getByRole('heading', { name: 'Unlock your vault' }).waitFor();
       assert.ok(await afterQuit.evaluate(async () => !Object.keys(await chrome.storage.session.get(null)).length));
+      await afterQuit.reload();
+      await afterQuit.getByRole('heading', { name: 'Unlock your vault' }).waitFor();
+      await afterQuit.getByLabel('Passphrase', { exact: true }).fill(passphrase);
+      await afterQuit.getByRole('button', { name: 'Unlock', exact: true }).click();
+      await afterQuit.getByRole('heading', { name: 'Saved profiles' }).waitFor();
+      await afterQuit.reload();
+      await afterQuit.getByRole('heading', { name: 'Saved profiles' }).waitFor();
     } finally {
       await clean.close();
       await rm(userData, { recursive: true, force: true });
@@ -760,8 +793,9 @@ try {
     await signIn.getByText('0 eligible · 1 protected · 0 skipped').waitFor();
     await signIn.close();
 
-    // A clearly separated address section can be reviewed in a mixed
-    // address/card form. Credentials and card controls remain protected.
+    // Contact and address fields can be reviewed in a form with card fields
+    // (owner decision 2026-12-21). They start unchecked. Credentials, card
+    // controls and fields under a card heading remain protected.
     async function mixedForm(change = () => {}) {
       await source.evaluate(() => {
         document.body.innerHTML = '<h2>Address form</h2><form id="mixed">' +
@@ -800,14 +834,31 @@ try {
     assert.deepEqual(await values(), Array(8).fill(''));
     await mixed.close();
 
-    const ambiguousMixed = [
-      () => { document.querySelector('h2').textContent = 'Form'; },
-      () => { document.querySelector('h3').remove(); },
-      () => { document.querySelector('h3').style.opacity = '0'; },
+    // The layout around the card fields no longer matters. Every suggestion
+    // still starts unchecked, and a field under a hidden card heading stays protected.
+    for (const [change, stats] of [
+      [() => { document.querySelector('h2').textContent = 'Form'; }, '3 eligible · 5 protected · 0 skipped'],
+      [() => { document.querySelector('h3').remove(); }, '4 eligible · 4 protected · 0 skipped'],
+      [() => { document.querySelector('h3').style.opacity = '0'; }, '3 eligible · 5 protected · 0 skipped'],
+      [() => { document.querySelector('#mixed').prepend(document.querySelector('[autocomplete="cc-name"]').closest('label')); },
+        '3 eligible · 5 protected · 0 skipped'],
+      [() => { document.body.insertAdjacentHTML('beforeend', '<input autocomplete="cc-csc" form="mixed">'); },
+        '3 eligible · 6 protected · 0 skipped'],
+    ]) {
+      const loose = await mixedForm(change);
+      await loose.getByText(stats).waitFor();
+      await loose.getByText('0 selected', { exact: true }).waitFor();
+      await loose.getByText(/This form also contains payment fields/i).waitFor();
+      await loose.close();
+    }
+    // A password or sign-in button protects the whole form, inside it or
+    // linked to it from elsewhere with the form attribute.
+    const credentialMixed = [
       () => { document.querySelector('#mixed').insertAdjacentHTML('beforeend', '<input type="password">'); },
-      () => { document.querySelector('#mixed').prepend(document.querySelector('[autocomplete="cc-name"]').closest('label')); },
+      () => { document.body.insertAdjacentHTML('beforeend', '<input type="password" form="mixed">'); },
+      () => { document.body.insertAdjacentHTML('beforeend', '<button form="mixed">Sign in</button>'); },
     ];
-    for (const change of ambiguousMixed) {
+    for (const change of credentialMixed) {
       const rejected = await mixedForm(change);
       await rejected.getByText(/^0 eligible/).waitFor();
       assert.equal(await rejected.getByRole('button', { name: /^Fill / }).count(), 0);
@@ -817,7 +868,9 @@ try {
     // an approval, even when the reviewed control itself did not change.
     for (const [change, count] of [
       [() => document.querySelector('#mixed').insertAdjacentHTML('beforeend', '<input type="password">'), 9],
+      [() => document.body.insertAdjacentHTML('beforeend', '<input type="password" form="mixed">'), 9],
       [() => { document.querySelector('h2').textContent = 'Shipping address'; }, 8],
+      [() => { document.querySelector('h2').textContent = 'Child details'; }, 8],
     ]) {
       const changedMixed = await mixedForm();
       await changedMixed.getByText('3 eligible · 5 protected · 0 skipped').waitFor();
@@ -827,6 +880,34 @@ try {
       await changedMixed.getByText('0 verified · 1 skipped', { exact: false }).waitFor();
       assert.deepEqual(await values(), Array(count).fill(''));
       await changedMixed.close();
+    }
+
+    // Another person's section. A static "Child details" or "Supervisor details"
+    // heading offers nothing. Changing the heading after preview, even to a
+    // name that is not protected, stops every write.
+    async function personForm(heading) {
+      await source.evaluate(heading => {
+        document.body.innerHTML = '<form><h2></h2><label>Full name<input></label>' +
+          '<label>Personal email<input type="email"></label></form>';
+        document.querySelector('h2').textContent = heading;
+      }, heading);
+      return invoke();
+    }
+    for (const heading of ['Child details', 'Supervisor details']) {
+      const other = await personForm(heading);
+      await other.getByText('0 eligible · 2 protected · 0 skipped').waitFor();
+      assert.equal(await other.getByRole('button', { name: /^Fill / }).count(), 0);
+      await other.close();
+    }
+    for (const next of ['Child details', "Dev's details"]) {
+      const applicant = await personForm('Applicant details');
+      await applicant.getByText('2 eligible · 0 protected · 0 skipped').waitFor();
+      for (const name of ['Full name', 'Personal email']) await applicant.getByRole('checkbox', { name }).check();
+      await source.evaluate(next => { document.querySelector('h2').textContent = next; }, next);
+      await fill(applicant);
+      await applicant.getByText(/^0 verified/).waitFor();
+      assert.deepEqual(await values(), ['', '']);
+      await applicant.close();
     }
 
     // Labels sit in a plain text cell beside each input, and a separate column

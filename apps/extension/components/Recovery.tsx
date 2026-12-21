@@ -1,11 +1,25 @@
-import { lockVault } from '../session';
-import { useRef, useState } from 'react';
+import { lockVault, rememberVault } from '../session';
+import { useEffect, useRef, useState } from 'react';
 import { maxBackup, rotate, unlock, type Envelope } from '../../../packages/vault/codec';
 import { commit, readVault, reset } from '../../../packages/vault/repository';
 
-export function Recovery({ signal, close }: { signal: AbortSignal; close: () => void }) {
+export function Recovery({ signal, close, restored }: {
+  signal: AbortSignal;
+  close: () => void;
+  /** Shows the restored profiles. The browser session is already unlocked. */
+  restored: (notice: string) => void;
+}) {
   const [message, show] = useState('');
-  const [verified, offer] = useState<Envelope>();
+  const [verified, setVerified] = useState<Envelope>();
+  // The key derived while verifying, kept in memory only until restore so the
+  // restored vault opens without asking for the same passphrase again.
+  const key = useRef<Uint8Array>(undefined);
+  function offer(envelope?: Envelope, bytes?: Uint8Array) {
+    if (key.current !== bytes) key.current?.fill(0);
+    key.current = envelope ? bytes : undefined;
+    setVerified(envelope);
+  }
+  useEffect(() => () => { key.current?.fill(0); }, []);
   const [resetting, confirm] = useState<string>();
   const pending = useRef(false);
   const [busy, disable] = useState(false);
@@ -47,12 +61,35 @@ export function Recovery({ signal, close }: { signal: AbortSignal; close: () => 
     offer(undefined);
     if (!(file instanceof File) || file.size > maxBackup) throw Error();
     const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-    const checked = await unlock(text, phrase);
-    signal.throwIfAborted();
-    const empty = await readVault(signal) === undefined;
-    if (empty) offer(checked.envelope);
-    return 'Backup verified · Revision ' + checked.envelope.revision + ' · Profiles ' +
-      checked.data.profiles.length + (empty ? '. Ready to restore.' : '. Restore requires an empty vault.');
+    const bytes = new Uint8Array(32);
+    try {
+      const checked = await unlock(text, phrase, bytes);
+      signal.throwIfAborted();
+      const empty = await readVault(signal) === undefined;
+      if (empty) offer(checked.envelope, bytes);
+      return 'Backup verified · Revision ' + checked.envelope.revision + ' · Profiles ' +
+        checked.data.profiles.length + (empty ? '. Choose Restore verified backup to load it.' :
+          '. Restore requires an empty vault.');
+    } finally {
+      if (key.current !== bytes) bytes.fill(0);
+    }
+  }
+  async function restore(envelope: Envelope) {
+    const bytes = key.current;
+    key.current = undefined;
+    try {
+      await lockVault();
+      await commit(undefined, envelope, signal);
+      setVerified(undefined);
+      try {
+        if (!bytes) throw Error();
+        await rememberVault(bytes, signal);
+      } catch {
+        return 'Backup restored. Open Profiles and unlock it with the backup passphrase.';
+      }
+      if (!signal.aborted) restored('Backup restored. These are its saved profiles.');
+      return 'Backup restored.';
+    } finally { bytes?.fill(0); }
   }
   async function change(form: HTMLFormElement) {
     const data = new FormData(form);
@@ -89,12 +126,8 @@ export function Recovery({ signal, close }: { signal: AbortSignal; close: () => 
         <label className="field"><span>Backup passphrase</span><input type="password" name="phrase" required /></label>
         <div className="actions"><button type="submit" className="btn outlined">Verify backup</button></div>
       </form>
-      {verified && <button type="button" className="btn primary" onClick={() => void perform(async () => {
-        await lockVault();
-        await commit(undefined, verified, signal);
-        offer(undefined);
-        return 'Backup restored. Unlock from a new review.';
-      })}>Restore verified backup</button>}
+      {verified && <button type="button" className="btn primary" onClick={() => void perform(() => restore(verified))}>
+        Restore verified backup</button>}
     </fieldset>
     <fieldset className="card" disabled={busy}>
       <legend>Change passphrase</legend>

@@ -12,6 +12,19 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
 
   const blocked = /user[ _-]?(id|name)|\b(sex|age|income)\b|password|passcode|otp|two.?factor|2fa(?!x)|mfa|identity|beneficiary|emergency|guardian|parent|spouse|relative|reference.?contact|referee|nominee|depend[ae]nt|one.?time|verification|authenticat|security|captcha|credit|debit|card|cvv|cvc|cc-|payment|bank|account|routing|iban|swift|tax|government|national.?id|social.?security|ssn|aadha|passport|licen[cs]e|medical|health|disabil|insurance|diagnos|consent|terms|agree|legal|eligib|citizenship|visa|authoriz|declar|signature|gender|religion|caste|birth|\b(pin(?! ?code\b)|pan|tin|dob)\b/i;
   const unsafeForm = /sign.?in|log.?in|password|payment|checkout|billing|bank|credit.?card/i;
+  // Another person's details. Family words count anywhere, including the page
+  // title. Role words such as "Supervisor" also name jobs, so they count only
+  // in the field's own text and inside its form.
+  const family = /\b(?:child|children|kids?|sons?|daughters?|bab(?:y|ies)|infants?|toddlers?|siblings?|brothers?|sisters?|father|mother|husband|wife|grand(?:parent|father|mother|son|daughter|child)s?|step(?:son|daughter|child|father|mother|parent)s?|next of kin|family members?)\b/i;
+  const roles = /\b(?:supervisor|(?:line|reporting|hiring|direct|your) manager|manager'?s|recommender|co-?applicant|joint applicant|(?:second|other|additional) applicant|witness|co-?signer|guarantor|recipient|friend|colleague|roommate|landlord)s?\b/i;
+  // Owner decision 2026-12-21: card and payment wording around a form no longer
+  // protects the whole form. Card fields stay protected by their own text, their
+  // legend or the heading right above them. Other fields start unchecked.
+  const paymentWords = /credit|debit|\bcards?\b|cardholder|cvv|cvc|\bcc-|\bpay(?:ments?)?\b|checkout|billing/gi;
+  const notPayment = /\b(?:id|identity|report|student|membership|library|business|voter|health|insurance)\s?cards?\b/i;
+  const cardSection = /credit|debit|\bcards?\b|cardholder|cvv|cvc|\bcc-|\bpayments?\b/i;
+  const cardField = /expir|valid (?:thru|through|until)|security code|\bcsc\b/i;
+  const waive = (s: string) => notPayment.test(s) ? s : s.replace(paymentWords, ' ');
   const clean = (s: string) => s.normalize('NFKC').replace(/\s+/g, ' ').trim();
   const fullDate = /^(date of birth|dob|d\.?o\.?b\.?|birth ?date|birthday)(\s*\((?:[dmy]{1,4}[/.\- ]){2}[dmy]{1,4}\))?\s*[*:]?$/i;
 
@@ -75,45 +88,21 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
       !blocked.test(clean(column.innerText)) && !unsafeForm.test(clean(column.innerText));
   }
 
-  // A mixed address/card form can expose explicitly labelled address and
-  // contact fields before a clearly identified card section. Never use this
-  // exception for a credential-bearing form or a card field.
-  function paymentBoundary(input: Control, label: HTMLElement | undefined,
-    form: HTMLFormElement, headings: Element[], autocomplete: string) {
-    if (!(label instanceof HTMLLabelElement) || !form.contains(label) || !form.contains(input) ||
-        !/^(name|given-name|additional-name|family-name|organization|street-address|address-line[123]|address-level[1-4]|postal-code|country|country-name|email|tel(?:-country-code|-national|-area-code|-local|-local-prefix|-local-suffix|-extension)?)$/i.test(autocomplete)) return;
-    const before = (a: Node, b: Node) =>
-      !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    const rendered = (h: Element) => {
-      const rect = h.getBoundingClientRect();
-      if (rect.width < 2 || rect.height < 2 || h.closest('[hidden],[inert],[aria-hidden=true]')) return false;
-      for (let el: Element | null = h; el; el = el.parentElement) {
-        const style = getComputedStyle(el);
-        if (style.visibility !== 'visible' || Number(style.opacity) < 0.5 ||
-            style.clipPath !== 'none' || style.clip !== 'auto') return false;
-      }
-      return true;
-    };
-    const addressHeading = headings.filter(h => before(h, input)).at(-1);
-    if (!addressHeading || !rendered(addressHeading) ||
-        !/^(address|contact|personal|shipping)( form| address| details| information)?$/i.test(clean(addressHeading.textContent ?? ''))) return;
-    const payment = headings.filter(h => form.contains(h) && before(input, h));
-    const boundary = payment[0];
-    if (!boundary || !rendered(boundary) ||
-        !/^(credit card|debit card|payment)( details| information| form)?$/i.test(clean(boundary.textContent ?? ''))) return;
-    // form.elements includes associated controls outside the form, including
-    // hidden controls. Refuse a collection shadowed by a named field.
-    const controls = form.elements;
-    if (!(controls instanceof HTMLFormControlsCollection) || controls.length > 500) return;
-    const fields = Array.from(controls).filter(el =>
-      el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement);
-    if (fields.some(el => (el instanceof HTMLInputElement && el.type === 'password') ||
-        /(?:^|\s)(username|current-password|new-password|one-time-code|webauthn)(?:\s|$)/i.test(clean(el.getAttribute('autocomplete') ?? '')) ||
-        /username|user[ _-]?id|password|passcode|otp|sign.?in|log.?in/i.test(el.name + ' ' + el.id))) return;
-    const cards = fields.filter(el => /(?:^|\s)cc-/i.test(clean(el.getAttribute('autocomplete') ?? '')));
-    if (!cards.length || cards.some(el => !form.contains(el) || !before(boundary, el))) return;
-    return boundary;
+  // Controls that submit together: the form's own controls, including those
+  // placed elsewhere with the form attribute, or every control without a form.
+  // Read fresh on every check so a later association is noticed.
+  type Submitter = Control | HTMLButtonElement;
+  function scope(form: HTMLFormElement | null) {
+    return (Array.from(document.querySelectorAll('input,select,textarea,button')) as Submitter[])
+      .filter(el => el.form === form || !!form?.contains(el));
   }
+  // A one-time code field protects only itself: verification codes often sit in
+  // ordinary forms such as F01.
+  const credential = (el: Submitter) => (el instanceof HTMLInputElement && el.type === 'password') ||
+    /(?:^|\s)(?:current|new)-password(?:\s|$)/i.test(el.getAttribute('autocomplete') ?? '');
+  const card = (el: Submitter) => /(?:^|\s)cc-/i.test(el.getAttribute('autocomplete') ?? '') ||
+    /card|cvv|cvc|\bcc[-_]?(?:num|number|exp|csc)/i.test([el.getAttribute('name'), el.id,
+      el.getAttribute('aria-label'), el.getAttribute('placeholder')].join(' '));
 
   function describe(input: Control, handle: string, empty = true) {
     const kind = input instanceof HTMLSelectElement ? 'select' :
@@ -176,9 +165,6 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const form = input.form;
     const headings = headingsFor(input, form);
     if (headings.length > 8) return;
-    // Read attributes, not properties: a control named "name" or "id" replaces
-    // form.name and form.id with an element.
-    const cardBoundary = form && paymentBoundary(input, labelNode, form, headings, autocomplete);
     // A date of birth can be one control or day, month and year parts. Parts
     // belong together through a legend, one label shared by at most three
     // controls in the same box, or a heading right before them.
@@ -204,32 +190,45 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const birth = (kind === 'date' || kind === 'select' || kind === 'text') && (fullDate.test(label) || (kind !== 'date' && (
       /^(?:(?:date of birth|dob|birth) (day|month|year)|(day|month|year) of birth)$/i.test(label) ||
       (part.test(label) && (!!group || autocomplete.toLowerCase() === 'bday-' + label.toLowerCase())))));
-    const context = [document.title, form?.getAttribute('id') ?? '', form?.getAttribute('name') ?? '', form?.getAttribute('aria-label') ?? '',
-      ...headings.filter(h => h !== cardBoundary && !(birth && h === group?.[1])).map(h => h.textContent ?? '')];
+    // Read attributes, not properties: a control named "name" or "id" replaces
+    // form.name and form.id with an element.
+    const owner = [form?.getAttribute('id') ?? '', form?.getAttribute('name') ?? '', form?.getAttribute('aria-label') ?? ''];
+    const sections = headings.filter(h => !(birth && h === group?.[1]));
+    const inForm = sections.filter(h => form?.contains(h)).map(h => h.textContent ?? '');
+    const context = [document.title, ...owner, ...sections.map(h => h.textContent ?? '')];
     const safeDateKey = (key: string) => birth && /^(dob|birth|birthday|birth[_-]?date|date[_-]?of[_-]?birth)([_-]?(day|month|year|dd|mm|yyyy))?$/i.test(key) ? '' : key;
-    const signals = [birth ? '' : label, birth && fullDate.test(section) ? '' : section, hint, autocomplete,
-      birth && aria === label ? '' : aria, helpAll, safeDateKey(input.name), safeDateKey(input.id), ...context];
-    if (signals.some(s => typeof s !== 'string' || s.length > 160 || /[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(s)) || context.length > 12) return;
+    const own = [birth ? '' : label, birth && fullDate.test(section) ? '' : section, hint, autocomplete,
+      birth && aria === label ? '' : aria, helpAll, safeDateKey(input.name), safeDateKey(input.id)];
+    if ([...own, ...context].some(s => typeof s !== 'string' || s.length > 160 || /[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(s)) || context.length > 12) return;
+    const strict = (s: string) => blocked.test(s) || unsafeForm.test(s);
+    const relaxed = context.map(s => waive(clean(s)));
+    // The heading right above the field names its section, so a card section
+    // heading protects the fields under it.
+    const governing = headings.filter(h => !!(h.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING)).at(-1);
+    if (own.some(s => strict(clean(s)) || family.test(clean(s)) || roles.test(clean(s))) ||
+        [label, aria, input.name, input.id].some(s => cardField.test(clean(s))) ||
+        relaxed.some(strict) || context.some(s => family.test(clean(s))) ||
+        [...owner, ...inForm].some(s => roles.test(clean(s))) ||
+        cardSection.test(clean(governing?.textContent ?? ''))) return 'protected';
+    const controls = scope(form);
+    const buttons = form ? controls.filter(el => el instanceof HTMLButtonElement ||
+      (el instanceof HTMLInputElement && (el.type === 'submit' || el.type === 'image'))) : [];
+    const pressed = buttons.map(el => clean(el instanceof HTMLInputElement ? el.value || el.alt : el.textContent ?? ''));
+    if (buttons.length > 30 || pressed.some(s => unsafeForm.test(waive(s)))) return 'protected';
     // Owner decision 2026-12-20: the person's own date of birth may be offered,
-    // always unchecked, in a form that also holds password or card fields.
-    // Every other signal still protects it, including sign-in or payment
-    // titles, headings and buttons. Such forms are never fingerprinted because
-    // their password or card fields count as protected.
-    if (signals.some(s => blocked.test(clean(s)) || unsafeForm.test(clean(s))) ||
-        (form?.querySelector('input[type=password],input[autocomplete^="cc-" i]') &&
-          !cardBoundary && !isolatedColumn(input, form) && !birth)) return 'protected';
-    if (form) {
-      const buttons = form.querySelectorAll('button, input[type=submit]');
-      if (buttons.length > 30 || Array.from(buttons).some(node => unsafeForm.test(
-          node instanceof HTMLInputElement ? node.value : node.textContent ?? ''))) return 'protected';
-    }
+    // always unchecked, in a form that also holds password fields. Every other
+    // signal still protects it, including sign-in titles, headings and buttons.
+    // A password placed outside the form with the form attribute counts too.
+    if (controls.some(credential) && !(form && isolatedColumn(input, form)) && !birth) return 'protected';
+    const payment = controls.some(card) || relaxed.some((s, i) => s !== clean(context[i]!)) ||
+      pressed.some(s => waive(s) !== s);
     if (input.closest('fieldset')?.parentElement?.closest('fieldset') ||
         form?.matches('[onchange],[oninput]') || input.closest('[onchange],[oninput]')) return;
     if (!label || (aria && aria !== label)) return;
     // Parts grouped by a heading or a shared label carry that text as their section.
     const field: Field = { handle, kind, label, section: birth && group && !fullDate.test(section) ? group[0] : section,
       hint, autocomplete, maxLength: 'maxLength' in input ? input.maxLength : -1 };
-    if (cardBoundary) field.mixedPayment = true;
+    if (payment) field.mixedPayment = true;
     if (labelSource) field.labelSource = labelSource;
     else if (!input.labels?.length) field.adjacent = true;
     if (help) field.description = help;
@@ -265,10 +264,9 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const form = input.form;
     const label = labelFor(input);
     const options = input instanceof HTMLSelectElement ? Array.from(input.options) : [];
-    // A different address heading can change which saved address belongs in
-    // the field, even if the new heading still meets the mixed-form rule.
-    function mixedHeadingContext() {
-      if (!field.mixedPayment) return null;
+    // A changed heading can mean the form now asks about someone else, or about
+    // another address, even when the new wording is not protected.
+    function headingContext() {
       const headings = headingsFor(input, form);
       if (headings.length > 8) return null;
       return headings.map(h => [clean(h.textContent ?? ''),
@@ -277,7 +275,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const signature = () => JSON.stringify([input.id, input.name, input.required, input.inputMode,
       ...['pattern', 'minlength', 'min', 'max', 'step', 'value'].map(k => input.getAttribute(k)),
       form?.getAttribute('action'), form?.getAttribute('method'), options.map(o => [o.label, o.value, o.disabled, o.hidden]),
-      mixedHeadingContext()]);
+      headingContext()]);
     const original = signature();
     const section = input.closest('fieldset');
     function unchanged(empty: boolean) {

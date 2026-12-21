@@ -121,10 +121,6 @@ function restates(hint: string, label: string) {
 export function decide(field: Field, profile: Profile): Suggestion {
   const notes: Notes = {};
   const result = match(field, profile, notes);
-  if (field.mixedPayment && result.state === 'ready') {
-    return { ...result, state: 'review',
-      reason: result.reason + ' Confirm for this mixed payment form.' };
-  }
   if (result.state !== 'ready') return result;
   if (field.adjacent) return { ...result, state: 'review', reason: result.reason + ' Confirm the adjacent label.' };
   if (field.labelSource === 'placeholder') {
@@ -143,6 +139,8 @@ export function decide(field: Field, profile: Profile): Suggestion {
   if (notes.example) {
     return { ...result, state: 'review', reason: result.reason + ' The page shows an example answer. Check the format.' };
   }
+  // The more specific reasons above come first. Every one of them is unchecked.
+  if (field.mixedPayment) return { ...result, state: 'review', reason: result.reason + ' Confirm for this mixed payment form.' };
   return result;
 }
 
