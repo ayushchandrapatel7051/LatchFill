@@ -15,7 +15,7 @@ explains where each one came from and fills only what you approve.
 [![React 19](https://img.shields.io/badge/React-19-61DAFB.svg?logo=react&logoColor=black)](package.json)
 [![Status: prototype](https://img.shields.io/badge/status-prototype-orange.svg)](verification/STATUS.md)
 
-[Features](#features) · [Getting started](#getting-started) · [How it works](#how-it-works) · [Privacy](#privacy-and-security) · [Development](#development) · [License](#license)
+[Features](#features) · [Getting started](#getting-started) · [How it works](#how-it-works) · [Compatibility](#compatibility-and-limitations) · [Privacy](#privacy-and-security) · [Development](#development) · [License](#license)
 
 </div>
 
@@ -213,6 +213,35 @@ LatchFill does not offer your answers for someone else.
 
 </details>
 
+## Compatibility and limitations
+
+| | Status |
+| --- | --- |
+| **Browsers** | Desktop Chrome with Manifest V3. Tested in Google Chrome 159 and Brave 159 on Linux. Windows and macOS have not been tested yet. |
+| **Pages** | HTTPS pages only. Only the top-level document is reviewed, so forms inside frames are ignored. `http:`, `chrome://` and `about:` pages show **No form connected**. Incognito is not allowed. |
+| **Controls** | Native `input`, `select` and `textarea` elements. Custom-built dropdowns, date pickers and rich text editors are left for you to fill by hand. |
+| **Language** | Labels are matched in English. |
+| **Education** | One academic program per profile. |
+| **Sync** | None. The vault stays in one browser profile. Use an encrypted backup to move it. |
+
+**Benchmark results** (`pnpm bench --strict`, 12 scenario pages, latest run on 2026-12-21):
+
+| Measure | Result |
+| --- | --- |
+| Fields that should be filled | 190 of 191 correct: 56 pre-checked, 134 after you tick them |
+| Wrong or unsafe answers offered | 0 |
+| Fields that must stay untouched | 121 of 121 left alone |
+| Undo | 190 of 190 verified writes restored |
+
+The one failure is a page that rewrites a phone number after it is filled. LatchFill treats that write as uncertain and stops the batch, as designed.
+
+**Known gaps.**
+
+- There has been no independent security review and no participant pilot.
+- Chrome's own zoom and screen readers have not been checked by hand.
+- The held-out evaluation is small: 31 pre-checked answers across 10 form families, all correct. That is too few to quote a precision figure.
+- LatchFill will not work on every site. Check each answer before you fill.
+
 ## Privacy and security
 
 > [!WARNING]
@@ -234,7 +263,7 @@ LatchFill does not offer your answers for someone else.
 
 The [privacy policy](PRIVACY.md) covers local storage, unlocking, backups and deletion in full. The policy, the license and the third-party notices also open offline from **Extension options**, even while the vault is locked.
 
-**Reporting a vulnerability.** Please don't post vulnerability details or real personal data in public issues. A private reporting channel has not been set up yet. Until it is, open an issue that asks for a private contact and leave the details out.
+**Reporting a vulnerability.** Please don't open a public issue. Use [private vulnerability reporting](https://github.com/ayushchandrapatel7051/LatchFill/security/advisories/new) instead, and describe the problem with fictional data. The [security policy](SECURITY.md) explains what to include and what counts as a vulnerability.
 
 ## Development
 
@@ -285,6 +314,8 @@ CHROMIUM_PATH=/usr/bin/brave-browser pnpm test:e2e
 - **Network.** Outside HTTP(S) requests are blocked and counted.
 - **Not covered.** A physical toolbar click and a full network audit remain separate checks.
 
+**Release lifecycle check.** `tests/e2e/lifecycle.mjs` installs a candidate build in a clean profile and checks pages that should not be reviewed. It then creates a vault with a previous build, updates in place to the candidate and unlocks the same profile. Finally it uninstalls and confirms that a reinstall starts empty. Instructions for preparing both builds are at the top of the file. It needs a browser that supports `Extensions.loadUnpacked`, such as Google Chrome 134 or later.
+
 **F01 practice build.** The suite also builds a separate ZIP under `apps/extension/.fixture-output`. Only this test build supplies fictional answers, and only for the intercepted `https://placement.example` origin. The production build starts with an empty temporary profile. Previewing answers and changing checkboxes leave the page untouched. Approval expires after 30 seconds or when the review ends, whichever comes first. F01 expects three approved writes, one unresolved aggregate, one protected one-time code and zero submissions. Editing one answer before undo must keep that edit and restore only the other two.
 
 ### Form benchmark
@@ -329,7 +360,7 @@ The report counts:
 `pnpm test:corpus` prints raw counts and matcher timing for each synthetic form family. The frozen input and its checksum live in `fixtures/families.json` and `fixtures/families.sha256`.
 
 - **Results.** `verification/corpus.csv` covers decision logic only. A missed suggestion is counted in the report. An incorrect preselection also fails the safety test. F10 tests interrupted browser writes and backup recovery in disposable contexts.
-- **Size.** There are 20 development families and 10 held-out families, with only 30 preselected held-out answers. Extend the evaluation before quoting precision or starting a participant pilot. Collect independent labels and new families without tuning on the held-out set.
+- **Size.** There are 20 development families and 10 held-out families. In the latest run, every answerable field started checked with the right value: 27 of 27 in development and 31 of 31 held out. There were no mistakes across all 110 fields. That is still too small a sample. Extend the evaluation before quoting precision or starting a participant pilot. Collect independent labels and new families without tuning on the held-out set.
 
 ## Contributing
 

@@ -41,4 +41,8 @@ An exported backup is an encrypted file saved where you choose. LatchFill reads 
 
 ## Contact
 
-For general questions, contact the LatchFill maintainer through the [public project on GitHub](https://github.com/ayushchandrapatel7051/LatchFill/issues). GitHub processes posts under its own privacy policy. Public issues are visible to everyone. Never post personal information, private form URLs, passphrases, backups or sensitive security reports.
+For general questions, contact the LatchFill maintainer through the [public project on GitHub](https://github.com/ayushchandrapatel7051/LatchFill/issues). Public issues are visible to everyone. Never post personal information, private form URLs, passphrases, backups or sensitive security reports.
+
+To report a security or privacy problem, use [private vulnerability reporting](https://github.com/ayushchandrapatel7051/LatchFill/security/advisories/new) on GitHub. Only the maintainer and people they invite to a report can see it. Describe the problem with fictional data. The [security policy](https://github.com/ayushchandrapatel7051/LatchFill/blob/main/SECURITY.md) explains what to include.
+
+GitHub processes issues and reports under its own privacy policy.
