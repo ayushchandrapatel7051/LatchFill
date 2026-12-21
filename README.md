@@ -1,22 +1,62 @@
+<div align="center">
+
+<img src="apps/extension/public/icons/128.png" width="96" height="96" alt="LatchFill logo">
+
 # LatchFill
 
-A desktop Chrome extension for reviewing saved answers before filling forms.
+**Review every saved answer before it reaches a form.**
 
-[Review answers](store/screenshots/01-review.png) · [Undo a fill](store/screenshots/02-undo.png) · [Choose a profile](store/screenshots/03-choose-profile.png) · [Saved profiles](store/screenshots/04-saved-profiles.png) · [Profile details](store/screenshots/05-profile-details.png)
+A privacy-first Chrome extension that suggests answers from an encrypted local vault,<br>
+explains where each one came from and fills only what you approve.
 
-This prototype is for fictional data. See the [release assessment](verification/STATUS.md) for the known limitations and remaining review and pilot work.
+[![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE)
+[![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4.svg?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6.svg?logo=typescript&logoColor=white)](tsconfig.json)
+[![React 19](https://img.shields.io/badge/React-19-61DAFB.svg?logo=react&logoColor=black)](package.json)
+[![Status: prototype](https://img.shields.io/badge/status-prototype-orange.svg)](verification/STATUS.md)
 
-Use the toolbar on an HTTPS page to review its origin. The request expires after two minutes and is tied to one top document. The review reports eligible native inputs, protected fields and skips. Use **Quick setup** to enter fictional details for one review. Closing or refreshing the tab discards the profile. The matcher recognises common wordings for names, email, phone, address, employer, job title and website, including labels made of alternatives such as "Town / City" and a leading "Your". Standard autocomplete hints such as `given-name` or `postal-code` count when they agree with the label. A field labelled only by placeholder text, an `aria-label` or `aria-labelledby` starts unchecked, and so does a field with help text (`aria-describedby`) or a placeholder that only shows an example answer. Custom details require manual selection. Choose **Save in vault** separately to persist a test profile. Unlock once per browser session. Use **Lock now** before sharing the browser.
+[Features](#features) · [Getting started](#getting-started) · [How it works](#how-it-works) · [Privacy](#privacy-and-security) · [Development](#development) · [License](#license)
 
-## Privacy and licensing
+</div>
 
-Websites can read approved answers as soon as LatchFill inserts them, even before submission. Undo cannot withdraw information the site already received. See the [privacy policy](https://github.com/ayushchandrapatel7051/LatchFill/blob/main/PRIVACY.md) for local storage, unlocking, backups and deletion.
+> [!IMPORTANT]
+> LatchFill is a **prototype** and has not had an independent security review. Use **fictional data only**. It is not yet on the Chrome Web Store. The [release assessment](verification/STATUS.md) lists the known limitations and the review and pilot work that remain.
 
-LatchFill uses the [MIT license](LICENSE). The [third-party notices](THIRD_PARTY_NOTICES.txt) cover code included in the extension. All three documents open offline from **Extension options**, even with the vault locked.
+<p align="center">
+  <img src="store/screenshots/01-review.png" width="760" alt="The LatchFill review popup listing suggested answers with their reasons">
+</p>
 
-## Build and load
+<table>
+  <tr>
+    <td width="50%"><img src="store/screenshots/02-undo.png" alt="Undoing a fill"><p align="center"><sub>Undo unchanged fields</sub></p></td>
+    <td width="50%"><img src="store/screenshots/03-choose-profile.png" alt="Choosing a profile"><p align="center"><sub>Choose a profile</sub></p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="store/screenshots/04-saved-profiles.png" alt="Saved profiles"><p align="center"><sub>Saved profiles</sub></p></td>
+    <td width="50%"><img src="store/screenshots/05-profile-details.png" alt="Profile details"><p align="center"><sub>Profile details</sub></p></td>
+  </tr>
+</table>
 
-Use Node.js 22.23 or later in the 22.x series and pnpm 10.28.2. With Corepack installed, run `corepack enable pnpm` first.
+## Features
+
+- **You approve every write.** LatchFill shows the destination origin, the active profile, each value and the reason for it before anything changes on the page. Only confident matches start checked.
+- **Explains every suggestion.** Each row says which label, section or autocomplete hint it matched, so you can judge it before you fill.
+- **Encrypted local vault.** Profiles are encrypted with Web Crypto (PBKDF2 and AES-GCM) and stored in IndexedDB. There is no account, no backend and no telemetry.
+- **Profiles for different roles.** Nine role presets: Student, Job seeker, Working professional, Teacher or professor, Researcher, Business owner, Freelancer, General user and Custom profile. Combine roles to change which sections setup suggests.
+- **Undo.** **Undo unchanged fields** restores verified writes and leaves alone anything you edited afterwards.
+- **Protected by default.** Passwords, verification codes, card fields, government identifiers, medical details, consent and other sensitive fields are never filled. Forms about someone else, such as a child or a supervisor, are left alone.
+- **Never submits.** LatchFill does not submit, advance a form or accept terms.
+- **Minimal permissions.** The production build requests only `activeTab`, `scripting` and `storage`. It has no host permissions and no persistent content scripts.
+
+## Getting started
+
+### Requirements
+
+- Node.js 22.23 or later in the 22.x series
+- pnpm 10.28.2 (run `corepack enable pnpm` if you use Corepack)
+- A desktop Chrome or Chromium browser
+
+### Build and load
 
 ```sh
 pnpm install --frozen-lockfile
@@ -26,89 +66,281 @@ pnpm build
 pnpm verify:package
 ```
 
-Open `chrome://extensions`, enable Developer mode, choose **Load unpacked** and select `apps/extension/.output/chrome-mv3`. Pin LatchFill and click its toolbar button. Confirm the origin and cancel without changing the original page. Open **Extension options** to check the profiles page.
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Choose **Load unpacked** and select `apps/extension/.output/chrome-mv3`.
+3. Pin LatchFill and click its toolbar button on an HTTPS page. Confirm the origin, then cancel. The page should be unchanged.
+4. Open **Extension options** to see the profiles page.
 
-Use `pnpm dev` for local UI development. Only the production build is intended for permission checks. The package check creates a ZIP and inspects its manifest and entry points. It does not exercise Chrome's toolbar grant or measure network traffic.
+### Try it with sample profiles
 
-When changing dependencies, review the production bundle for new libraries and generated helpers. Update the notices with the applicable versions, copyright statements and license texts. The package check compares the offline documents with their sources and checks the versions of the currently identified dependencies.
+To skip typing test data, run `pnpm build:samples` and load `apps/extension/.output/chrome-mv3-samples` instead.
 
-## Code boundaries
+- Chrome lists this build as **LatchFill Samples**, with its own separate vault.
+- Its settings page shows a **Samples build** label beside the logo. If you don't see that label, you are on the production build, which has no sample buttons.
+- Setup offers **Use sample profiles**, which creates the vault with nine fictional people, one per role preset.
+- In **Settings**, **Add sample profiles** adds any sample whose nickname is not already in use, up to 20 profiles. It never replaces a saved profile.
+- `pnpm dev` shows the same buttons.
 
-- `apps/extension` connects the toolbar worker and React pages.
-- `packages/contracts` defines shared data without browser side effects.
-- `packages/matcher` handles decision policy. A separate compiler check excludes browser and Node globals.
-- `tests` covers decisions and rejection of unsafe manifests.
-- `scripts` checks packaged output. Production requests only `activeTab`, `scripting` and `storage`.
+The samples live in `fixtures/samples.ts`. They use `sample.example` addresses and phone numbers reserved for fiction. Because they fill any site you review with this build, use it only on test forms. Production builds leave out the samples and both buttons, and `pnpm verify:package` fails if either reaches the package.
 
-## Sample profiles (local testing only)
+## How it works
 
-To skip typing test data, run `pnpm build:samples` and load `apps/extension/.output/chrome-mv3-samples` instead. Chrome lists this build as **LatchFill Samples**, with its own separate vault. Its settings page shows a **Samples build** label beside the logo. Without that label, you are on the production build, which has no sample buttons. Setup offers **Use sample profiles** to create the vault with nine fictional people, one for each role preset. In **Settings**, **Add sample profiles** adds any sample whose nickname is not already in use, up to 20 profiles. It never replaces a saved profile. `pnpm dev` shows the same buttons.
+1. **Invoke.** Click the toolbar button on an HTTPS page. The request is tied to that one top document and expires after two minutes.
+2. **Review.** LatchFill scans the page's native inputs and reports eligible fields, protected fields and skipped controls. Each row gets one of four decisions:
 
-The samples live in `fixtures/samples.ts`. They use `sample.example` addresses and phone numbers reserved for fiction. They fill any site you review with this build, so use it only on test forms. Production builds leave out the samples and both buttons, and `pnpm verify:package` fails if either reaches the package.
+   | Decision | Meaning | Starts checked |
+   | --- | --- | --- |
+   | `ready` | A confident match from the active profile | Yes |
+   | `review` | A plausible answer that needs your confirmation | No |
+   | `missing` | The profile has no answer for this field | No |
+   | `skip` | Protected, unsupported or unsafe to fill | Never |
 
-## Browser smoke test
+   **On site** means the extension cannot safely offer an answer for that field.
+3. **Fill.** **Fill selected** sends one approved answer at a time to the reviewed document. Before each write, LatchFill checks that the tab, document, origin, profile, element and surrounding headings are unchanged. If a write is missing or uncertain, the rest of the batch stops.
+4. **Undo.** While the review is open, **Undo unchanged fields** restores verified writes in reverse order. It does not touch fields that were edited or replaced afterwards, including fields edited back to the inserted text. Closing the review or leaving the document ends undo. Site side effects cannot be reversed.
 
-With an extension-capable Chromium executable installed, run the following command using its path.
+**Quick setup** lets you enter fictional details for a single review. That profile is discarded when you close or refresh the tab. To keep a test profile, choose **Save in vault**. You unlock once per browser session. Use **Lock now** before sharing the browser.
+
+When several profiles exist, each review starts with a profile picker. **Switch profile** in the bottom bar returns to it before you approve a batch. Changing profiles discards selections and scans the original document again. Close a completed batch before you start another review.
+
+<details>
+<summary><strong>What the matcher recognises</strong></summary>
+
+<br>
+
+- Common wordings for names, email, phone, address, employer, job title and website. This includes labels made of alternatives, such as "Town / City", and labels that start with "Your".
+- Standard autocomplete hints such as `given-name` or `postal-code`, when they agree with the label. Labels that exactly repeat a known autocomplete token also work.
+- These fields always start unchecked:
+  - fields labelled only by placeholder text, `aria-label` or `aria-labelledby`;
+  - fields with help text (`aria-describedby`);
+  - fields whose placeholder only shows an example answer.
+- Custom details must be selected by hand.
+
+</details>
+
+<details>
+<summary><strong>Choosing between answers, one-time answers and remembered fields</strong></summary>
+
+<br>
+
+- When a form asks for **Email** or **City** and the profile has several possible answers, use **Choose a saved answer** in that row. Check the row and click **Fill selected** after reviewing it. Changing the answer clears its checkbox.
+- **Enter once** lets you type a one-time answer for supported contact and address fields without saving it.
+- On supported low-risk text questions, **Choose answer** offers a one-time value or a skip. With an unlocked profile, **Save and use** saves a named custom detail.
+- **Remember this field on this form** is a separate opt-in for complete forms that can be told apart from others. Remembered suggestions start unchecked. Revoke them under **Switch profile**.
+- Protected fields have no override.
+
+</details>
+
+<details>
+<summary><strong>Addresses, states and countries</strong></summary>
+
+<br>
+
+- **Address Level 2** offers city choices, and **Address Level 1** offers a state or province for you to confirm.
+- For two-letter country fields, the matcher uses a saved country code or an English country name.
+- A native state or country dropdown is filled only if one option matches and the list starts with an empty prompt such as "Select state", "--" or "Choose...".
+  - The exact saved name wins.
+  - Otherwise, one option may name the same place differently, such as "USA", "United States of America", "IL", "Illinois (IL)" or "IL - Illinois".
+- State codes are used only for the United States, Canada and Australia, and only for the saved country.
+- Street addresses use the saved first line. Confirm it before filling.
+
+</details>
+
+<details>
+<summary><strong>Dates of birth</strong></summary>
+
+<br>
+
+Save a date of birth with the date picker in **Basic details**. Native dates, birth date dropdowns, typed birth dates and skills text areas all start unchecked.
+
+- **Dropdowns.** A dropdown can offer an exact `YYYY-MM-DD` date, or a day, month or year that is clearly identified. Options such as "7", "07", "7th", "Mar", "MAR", "March", "3" or "03 - March" are supported.
+- **Grouping.** Day, month and year dropdowns can be grouped by any one of these:
+  - a legend;
+  - a heading right before them;
+  - one shared "Date of birth" label;
+  - one "Date of birth" text cell beside them.
+- **Placeholders.** A first option worded like "Month" may carry a filler value such as `0`. A dropdown labelled only "Date of birth" is read from its options.
+- **Typed dates.** A typed date is filled only when the field states its format, such as a `DD/MM/YYYY` placeholder or "Date of birth (YYYY-MM-DD)". Without a stated format, or with only an example date, it stays blank.
+- **Ambiguity.** Ambiguous options stay blank.
+
+</details>
+
+<details>
+<summary><strong>Education</strong></summary>
+
+<br>
+
+- Class 10 and 12 percentages and individual semester records for one program are supported.
+- Grade conversions, mismatched scales and unknown semesters are left blank. LatchFill never converts a CGPA to a percentage or substitutes a newer semester.
+- The graduation-year selector needs an empty placeholder and exactly one enabled option that matches.
+- Replacing a dropdown's options makes the reviewed control invalid.
+
+</details>
+
+<details>
+<summary><strong>Checkout, card and sign-in forms</strong></summary>
+
+<br>
+
+- **Checkout forms.** On checkout and other forms with card fields, LatchFill can offer contact, address and other non-card answers. These answers always start unchecked. Card and payment wording in the page title, form headings or buttons does not block the whole form.
+- **What stays protected.** Card fields stay protected. So does any field whose own label, legend or nearest heading names a card or payment section, such as "Payment method".
+- **Passwords.** A password field protects the whole form. This applies whether the password sits inside the form or is linked to it from elsewhere with the HTML `form` attribute. Controls outside any form are treated as one group.
+- **Date of birth exception.** Your own date of birth is still offered, unchecked, in a form with a password field. A sign-in heading, title or button on the form removes this exception.
+
+</details>
+
+<details>
+<summary><strong>Forms about someone else</strong></summary>
+
+<br>
+
+LatchFill does not offer your answers for someone else.
+
+- **Family.** A form stays protected if its labels, legends, headings or form name refer to a child, parent, spouse, sibling or other family member. Family words in the page title count too.
+- **Other roles.** Words such as supervisor, co-applicant, referee, recipient and friend count only when they appear inside the form.
+- **Heading checks.** Before each write and undo, LatchFill checks that the headings around the field have not changed since the review. If the page renames a section, for example from "Applicant details" to "Child details" or to another person's name, nothing is written.
+
+</details>
+
+<details>
+<summary><strong>Accessibility</strong></summary>
+
+<br>
+
+- **Keyboard.** Toggle checkboxes with Space, dismiss an answer draft with Escape and activate buttons with Enter.
+- **Hiding answers.** **Hide answers** masks the review and lets you reveal answers one at a time.
+- **Testing.** The browser checks cover narrow layouts with CSS zoom. Manual Chrome zoom and assistive technology checks are still pending.
+
+</details>
+
+## Privacy and security
+
+> [!WARNING]
+> Websites can read an approved answer as soon as LatchFill inserts it, even before you submit. Undo cannot withdraw information the site has already received.
+
+- **Local only.** There is no server, account, analytics or remote code. Each scan runs only when you click the toolbar button.
+- **Encrypted vault.** The vault stores one encrypted record in IndexedDB. Each update checks the previously read record inside the write transaction. The newest review or settings tab holds exclusive access. Opening another view discards the old preview and any unsaved changes.
+- **Session unlock.** Unlocking or creating a vault keeps the derived AES key bytes in the extension's [memory-only session storage](https://developer.chrome.com/docs/extensions/reference/api/storage#storage_areas). The passphrase, profiles and approvals never go there. Each view authenticates the latest encrypted record.
+- **No idle lock.** Anyone using the same browser profile can reopen saved answers until you choose **Lock now** or quit the browser. Closing a window can leave the browser running. Extension reloads, updates, passphrase changes and reset also end the unlock.
+- **Backup and restore.** In **Settings**, open **Vault and backup**. From there you can:
+  - download the encrypted record;
+  - verify a backup of up to 4 MiB;
+  - restore into empty storage;
+  - change the passphrase.
+
+  After **Restore verified backup**, any earlier unlock ends and settings opens the restored profiles with the passphrase you used to verify the file. Keep the original passphrase for older backups.
+- **Reset.** Reset requires typing `RESET`. It does not touch copies saved outside the extension.
+- **Profiles.** **Settings** opens a full tab with a summary card for each profile. Open a card to view, edit or delete its details. **Back to profiles** or Escape returns to the cards. Deleting a profile changes only the local encrypted vault. Switching profiles cancels pending approvals, and a missing answer is never borrowed from another profile.
+
+The [privacy policy](PRIVACY.md) covers local storage, unlocking, backups and deletion in full. The policy, the license and the third-party notices also open offline from **Extension options**, even while the vault is locked.
+
+**Reporting a vulnerability.** Please don't post vulnerability details or real personal data in public issues. A private reporting channel has not been set up yet. Until it is, open an issue that asks for a private contact and leave the details out.
+
+## Development
+
+### Scripts
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Runs the extension in development mode, with sample buttons |
+| `pnpm check` | Type-checks the project and compiles the matcher without browser or Node globals |
+| `pnpm test` | Runs the Vitest unit tests |
+| `pnpm build` | Builds the production extension |
+| `pnpm build:samples` | Builds **LatchFill Samples** with fictional profiles |
+| `pnpm verify:package` | Builds the ZIP and inspects its manifest, permissions, entry points and bundled documents |
+| `pnpm test:e2e` | Runs the full browser suite (needs `CHROMIUM_PATH`) |
+| `pnpm test:fixture` | Builds and tests the F01 practice build |
+| `pnpm bench` | Runs the form benchmark |
+| `pnpm test:corpus` | Prints matcher accuracy and timing for each synthetic form family |
+| `pnpm test:latency` | Measures scan latency in the packaged build |
+
+Only the production build counts for permission checks. The package check does not exercise Chrome's toolbar grant or measure network traffic.
+
+### Project structure
+
+```text
+apps/extension/       WXT extension: toolbar popup, service worker and settings page
+packages/adapter/     Page scanner, write path and target binding (runs in an isolated world)
+packages/contracts/   Shared data types and runtime validation, with no browser side effects
+packages/matcher/     Pure decision policy, with no DOM, network, storage or Chrome access
+packages/profiles/    Profile model, role presets and setup
+packages/vault/       Encrypted vault codec, schema and repository
+fixtures/             Fictional forms, profiles and the evaluation corpus
+tests/                Unit tests, browser suites (e2e/) and the form benchmark (bench/)
+scripts/              Package and manifest verification
+store/                Chrome Web Store screenshots taken with fictional data
+verification/         Release assessment and evaluation results
+```
+
+### Browser tests
+
+With a Chromium-based browser that can load extensions installed, pass its path:
 
 ```sh
 CHROMIUM_PATH=/usr/bin/brave-browser pnpm test:e2e
 ```
 
-The test unpacks a fresh ZIP into a temporary directory, starts a disposable browser profile, checks worker registration and opens both pages directly. It invokes the action via the Chromium debugging protocol on an intercepted HTTPS fixture, checks exclusive review ownership and replaces the document on the same origin. External HTTP(S) requests intercepted during the test are blocked and counted. A physical toolbar click and full network audit remain separate checks.
+- **Setup.** The suite unpacks a fresh ZIP into a temporary directory, starts a disposable browser profile, checks worker registration and opens both pages directly.
+- **Review flow.** It triggers the toolbar action through the Chromium debugging protocol on an intercepted HTTPS fixture. It checks that only one review owns the page, then replaces the document on the same origin.
+- **Network.** Outside HTTP(S) requests are blocked and counted.
+- **Not covered.** A physical toolbar click and a full network audit remain separate checks.
 
-## F01 practice build
+**F01 practice build.** The suite also builds a separate ZIP under `apps/extension/.fixture-output`. Only this test build supplies fictional answers, and only for the intercepted `https://placement.example` origin. The production build starts with an empty temporary profile. Previewing answers and changing checkboxes leave the page untouched. Approval expires after 30 seconds or when the review ends, whichever comes first. F01 expects three approved writes, one unresolved aggregate, one protected one-time code and zero submissions. Editing one answer before undo must keep that edit and restore only the other two.
 
-The browser suite also builds a separate ZIP under `apps/extension/.fixture-output`. Only this test build supplies fictional answers, restricted to the intercepted `https://placement.example` origin. The production build starts with an empty temporary profile. Previewing answers and changing checkboxes leave the page untouched.
+### Form benchmark
 
-In the F01 build, **Fill selected** sends one approved answer at a time to the captured document. Approval expires after 30 seconds or when the review ends, whichever comes first. A missing or uncertain result stops the batch. Check the site before starting another review. Websites can read or act on inserted answers immediately.
+`tests/bench/pages` holds plain HTML scenario pages covering:
 
-**Undo unchanged fields** restores verified writes in reverse order while the review is open. It leaves edited or replaced inputs alone, including observed edits back to the inserted text. Closing the review or leaving the document ends undo. Site side effects cannot be reversed.
+- dates of birth, as dropdowns and typed dates;
+- names, email and phone;
+- addresses, as text and dropdowns;
+- work and education;
+- label layouts;
+- an Indian admission form and a framework-controlled form;
+- forms about other people;
+- protected traps;
+- unseen wordings.
 
-## Vault prototype
-
-Use fictional data only. The local codec validates the current profile fields and a compact, versioned JSON envelope. Run the browser suite to test the codec against browser Web Crypto. The prototype has not received independent security review.
-
-The vault stores one encrypted record in IndexedDB. Each update checks the previously read encrypted record inside the write transaction. The newest review or settings tab holds exclusive access. Opening another view discards the old preview and any unsaved changes. Closing the popup ends undo. Each form review expires after two minutes.
-
-Unlocking or creating a vault keeps the derived AES key bytes in the extension’s [memory-only browser session storage](https://developer.chrome.com/docs/extensions/reference/api/storage#storage_areas). The passphrase, profiles and approvals stay out of that storage. Each view authenticates the latest encrypted record. There is no idle lock. Anyone using the same browser profile can reopen saved answers until you choose **Lock now** or quit the browser. Closing a window can leave the browser running. Extension reloads, updates, passphrase changes and reset also end the unlock. Restoring a backup ends any earlier unlock, then opens the restored vault using the backup passphrase you entered to verify it.
-
-Choose **Settings** in the popup, then **Vault and backup** to download the encrypted record, verify a compact backup up to 4 MiB, restore into empty storage or change a passphrase. After **Restore verified backup**, settings shows the restored profiles. Keep the original passphrase for older backups. Reset requires typing `RESET` and leaves external copies untouched.
-
-When several profiles exist, each review starts with a profile picker. Choose **Switch profile** in the bottom bar to return to the picker before approving a batch. **Settings** opens a full tab with a summary card for each profile. Click a card or press Enter on it to view all its saved details, edit it or delete it. **Back to profiles** or Escape returns to the cards. Changing profiles discards selections and scans the original document again. A completed batch must be closed before starting another review. Deleting a profile changes only the local encrypted vault.
-
-When a form asks for **Email** or **City** and the profile has several possible answers, use **Choose a saved answer** in that row. Check the row and click **Fill selected** after reviewing it. Changing the answer clears its checkbox. **Enter once** lets you supply a one-time answer for supported contact and address fields without saving it. **On site** means the extension cannot safely offer an answer for that field.
-
-On checkout and other forms with card fields, LatchFill can offer contact, address and other non-card answers. Card and payment wording in the page title, form headings or buttons no longer blocks the whole form. These answers always start unchecked. Card fields stay protected, and so does any field whose own label, legend or nearest heading names a card or payment section, such as "Payment method". A password field protects the whole form, whether it sits inside the form or is linked to it from elsewhere with the HTML `form` attribute. Controls outside any form are treated as one group. The one exception is your own date of birth: it is offered, unchecked, even in a form with a password field, unless a sign-in heading, title or button marks the form. Labels that exactly repeat known autocomplete tokens also work.
-
-LatchFill does not offer your answers for someone else. A form whose labels, legends, headings or form name refer to a child, parent, spouse, sibling or other family member stays protected. Family words in the page title count too. Supervisors, co-applicants, referees, recipients, friends and similar roles count only inside the form. Before each write and undo, LatchFill checks that the headings around the field have not changed since the review. If the page renames a section, for example from "Applicant details" to "Child details" or to another person's name, nothing is written.
-
-**Address Level 2** offers city choices and **Address Level 1** offers a state or province for confirmation. For two-letter country fields the matcher uses a saved country code or an English country name. Native state and country dropdowns require one matching option and an empty starting prompt such as "Select state", "--" or "Choose...". The exact saved name wins; otherwise one option may name the same place another way, such as "USA", "United States of America", "IL", "Illinois (IL)" or "IL - Illinois". State codes are only used for the United States, Canada and Australia, and only for the saved country. Street addresses use the saved first line. Confirm it before filling.
-
-On supported low-risk text questions, **Choose answer** offers a one-time value or skip. With an unlocked profile, **Save and use** saves a named custom detail. **Remember this field on this form** is a separate opt-in for complete, distinguishable single forms. Remembered suggestions start unchecked. Revoke them under **Switch profile**. Protected fields have no override.
-
-Education supports Class 10 and 12 percentages and individual semester records for one program. The matcher leaves grade conversions, mismatched scales and unknown semesters blank. The F02–F05 unit fixtures also exercise address scope, professional details and volunteer registration.
-
-Use the date picker in **Basic details** to save a date of birth. Native dates, birth date dropdowns, typed birth dates and skills text areas start unchecked. A dropdown can offer an exact YYYY-MM-DD date or a clearly identified day, month or year. Options such as "7", "07", "7th", "Mar", "MAR", "March", "3" or "03 - March" are supported. Day, month and year dropdowns can be grouped by a legend, a heading right before them, one shared "Date of birth" label or one "Date of birth" text cell beside them. A worded first option such as "Month" may carry a filler value such as `0`. A dropdown labelled only "Date of birth" is read from its options. A typed date is filled only when the field states its format, for example a `DD/MM/YYYY` placeholder or "Date of birth (YYYY-MM-DD)". Without a stated format, or with only an example date, it stays blank. Ambiguous options stay blank. The graduation-year selector requires an empty placeholder and a unique compatible enabled option. Option replacement invalidates the reviewed control. F06–F09 browser checks cover changed controls, unsafe fields, native controls and explicit learning.
-
-Keyboard users can toggle checkboxes with Space, dismiss an answer draft with Escape and activate buttons with Enter. **Hide answers** masks the review and permits individual reveals. The browser checks exercise narrow layout with CSS zoom. Manual Chrome zoom and assistive technology checks remain pending.
-
-## Form benchmark
-
-`tests/bench/pages` holds plain HTML scenario pages: date of birth dropdowns and typed dates, names, email and phone, address text and dropdowns, work and education, label layouts, an Indian admission form, a framework-controlled form, protected traps and a page of unseen wordings. Every control carries `data-expect` with the value it should end with, or an empty value when it must be left alone. Two fictional profiles in `tests/bench/profiles.ts` provide the answers.
+Every control carries `data-expect` with the value it should end up with, or an empty value when it must be left alone. Two fictional profiles in `tests/bench/profiles.ts` supply the answers.
 
 ```sh
 CHROMIUM_PATH=/usr/bin/brave-browser pnpm bench             # all pages
 CHROMIUM_PATH=/usr/bin/brave-browser pnpm bench dob-select  # one page
-pnpm bench --strict   # fail on anything that is not correct or marked data-known
-pnpm bench --json out.json / --compare out.json
+pnpm bench --strict                                          # fail on anything not correct or marked data-known
+pnpm bench --json out.json                                   # save results
+pnpm bench --compare out.json                                # compare with saved results
 ```
 
-The runner serves each page at `https://bench.example/`, runs the real scanner in an isolated world and the real matcher, approves every answer it offers, writes it through the real write path and compares the result. It counts answers that were pre-checked, answers that need a tick, misses, failed writes, wrong values and anything offered for a field that must stay untouched. Any wrong or unsafe result fails the run. `pnpm test:e2e` ends with `pnpm bench --strict`. This is not the toolbar popup.
+The runner serves each page at `https://bench.example/` and runs the real scanner in an isolated world, followed by the real matcher. It approves every answer offered, writes it through the real write path and compares the result. Any wrong or unsafe result fails the run.
 
-## Evaluation
+The report counts:
 
-Run `pnpm test:corpus` to print raw counts and matcher timing per synthetic family. The frozen input and checksum live in `fixtures/families.json` and `fixtures/families.sha256`. The report in `verification/corpus.csv` covers decision logic only. A missed suggestion is counted in the report. Incorrect preselection also fails the safety test. F10 exercises interrupted browser writes and backup recovery in disposable contexts.
+- answers that started checked;
+- answers that needed a tick;
+- misses;
+- failed writes;
+- wrong values;
+- anything offered for a field that must stay untouched.
 
-The current evaluation has 20 development families and 10 held out. There are only 30 preselected holdout answers. Extend the evaluation before quoting precision or beginning a participant pilot. Collect independent labels and fresh families without tuning on this holdout.
+`pnpm test:e2e` ends with `pnpm bench --strict`. The benchmark does not use the toolbar popup.
 
-See [private verification status](verification/STATUS.md) for the tested build, limitations and open review gates. The prototype is on hold for independent review.
+### Evaluation
+
+`pnpm test:corpus` prints raw counts and matcher timing for each synthetic form family. The frozen input and its checksum live in `fixtures/families.json` and `fixtures/families.sha256`.
+
+- **Results.** `verification/corpus.csv` covers decision logic only. A missed suggestion is counted in the report. An incorrect preselection also fails the safety test. F10 tests interrupted browser writes and backup recovery in disposable contexts.
+- **Size.** There are 20 development families and 10 held-out families, with only 30 preselected held-out answers. Extend the evaluation before quoting precision or starting a participant pilot. Collect independent labels and new families without tuning on the held-out set.
+
+## Contributing
+
+- **Use fictional data only.** Keep real personal details, keys, answers and sensitive URLs out of code, fixtures, logs, screenshots and issues.
+- **Run the checks.** Run `pnpm check`, `pnpm test` and `pnpm build` before opening a pull request. Run `pnpm test:e2e` when you change browser behavior.
+- **Add regression tests.** Cover changed behavior, including a case where LatchFill should refuse or leave a field blank.
+- **Keep permissions minimal.** Don't add permissions beyond `activeTab`, `scripting` and `storage`, and don't add telemetry or remote code.
+- **Update the notices.** When you change dependencies, review the production bundle for new libraries and generated helpers. Then update [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) with the versions, copyright statements and license texts. The package check compares the bundled documents with their sources and checks the versions of known dependencies.
+
+## License
+
+LatchFill is released under the [MIT License](LICENSE). Copyright © 2026 LatchFill contributors.
+
+The extension bundles third-party code, including React, React DOM and Scheduler. Their licenses are reproduced in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
