@@ -2,7 +2,17 @@
 
 A desktop Chrome extension for reviewing saved answers before filling forms.
 
+[Review answers](store/screenshots/01-review.png) · [Undo a fill](store/screenshots/02-undo.png) · [Choose a profile](store/screenshots/03-choose-profile.png) · [Saved profiles](store/screenshots/04-saved-profiles.png) · [Profile details](store/screenshots/05-profile-details.png)
+
+This prototype is for fictional data. See the [release assessment](verification/STATUS.md) for the known limitations and remaining review and pilot work.
+
 Use the toolbar on an HTTPS page to review its origin. The request expires after two minutes and is tied to one top document. The review reports eligible native inputs, protected fields and skips. Use **Quick setup** to enter fictional details for one review. Closing or refreshing the tab discards the profile. The matcher recognises common wordings for names, email, phone, address, employer, job title and website, including labels made of alternatives such as "Town / City" and a leading "Your". Standard autocomplete hints such as `given-name` or `postal-code` count when they agree with the label. A field labelled only by placeholder text, an `aria-label` or `aria-labelledby` starts unchecked, and so does a field with help text (`aria-describedby`) or a placeholder that only shows an example answer. Custom details require manual selection. Choose **Save in vault** separately to persist a test profile. Unlock once per browser session. Use **Lock now** before sharing the browser.
+
+## Privacy and licensing
+
+Websites can read approved answers as soon as LatchFill inserts them, even before submission. Undo cannot withdraw information the site already received. See the [privacy policy](https://github.com/ayushchandrapatel7051/LatchFill/blob/main/PRIVACY.md) for local storage, unlocking, backups and deletion.
+
+LatchFill uses the [MIT license](LICENSE). The [third-party notices](THIRD_PARTY_NOTICES.txt) cover code included in the extension. All three documents open offline from **Extension options**, even with the vault locked.
 
 ## Build and load
 
@@ -19,6 +29,8 @@ pnpm verify:package
 Open `chrome://extensions`, enable Developer mode, choose **Load unpacked** and select `apps/extension/.output/chrome-mv3`. Pin LatchFill and click its toolbar button. Confirm the origin and cancel without changing the original page. Open **Extension options** to check the profiles page.
 
 Use `pnpm dev` for local UI development. Only the production build is intended for permission checks. The package check creates a ZIP and inspects its manifest and entry points. It does not exercise Chrome's toolbar grant or measure network traffic.
+
+When changing dependencies, review the production bundle for new libraries and generated helpers. Update the notices with the applicable versions, copyright statements and license texts. The package check compares the offline documents with their sources and checks the versions of the currently identified dependencies.
 
 ## Code boundaries
 

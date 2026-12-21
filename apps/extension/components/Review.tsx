@@ -233,8 +233,8 @@ function Plan({ hasVault, progress, target, run, signal, scan, cancel, lock, pro
           </option>)}
         </select>}
         {row.value && <div className="answer"><bdi>{masked && !shown.includes(row.handle) ? '••••••' : row.value}</bdi>
-          {masked && <button type="button" className="btn text small" aria-label={'Reveal ' + row.label}
-            aria-pressed={shown.includes(row.handle)} onClick={() =>
+          {masked && <button type="button" className="btn text small"
+            aria-label={(shown.includes(row.handle) ? 'Hide ' : 'Reveal ') + row.label} onClick={() =>
               reveal(shown.includes(row.handle) ? shown.filter(id => id !== row.handle) : [...shown, row.handle])}>
             {shown.includes(row.handle) ? 'Hide' : 'Reveal'}
           </button>}</div>}

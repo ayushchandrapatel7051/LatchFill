@@ -18,6 +18,10 @@ Register using the provided practice details. Leave all unknown questions blank.
 
 1. Record consent and explain that the participant can stop at any time. Use anonymous aggregate counts only. Aim for 10–15 adults across at least four role groups, including a keyboard-only session.
 2. Time initial setup separately. Alternate manual-first and assisted-first. Rotate layouts A and B between conditions so neither order always gets the same form. Start each timed attempt with a clean form. Include review and corrections. Leave preferred city and verification code blank.
-3. Ask what the site can read before submission. Ask the participant to change one field and undo. Check that the edit remains. Use the placement fixture to check semester choice, then switch to an empty profile and check isolation.
+3. Ask what the site can read before submission. While the review is still open, ask the participant to undo unchanged entries and confirm the result. Clicking outside the popup ends Undo. Use the placement fixture to check semester choice, then switch to an empty profile and check isolation.
 4. Record positive paired seconds only for independently correct completions. Count incomplete, incorrect and coached attempts separately. Record errors, corrections and setup friction without answers or identifiers. Stop on a protected write, an unauthorized disclosure or unexpected submission.
 5. Erase the disposable profile and practice backups. Use the pure function in `scripts/pilot.mjs` with rows containing outcome and, for correct pairs, manual and assisted seconds. Keep only aggregate results. Compare median paired savings to the 30% target and report unfinished tasks and subgroup gaps.
+
+## Rehearsal before recruitment
+
+`pnpm test:e2e` exercises both workshop layouts with the task card. It checks the reference answers, blank fields before approval, five verified writes, two exclusions, zero submissions and Undo. A separate placement test changes one answer while the review stays open in a test tab and requires Undo to restore only the other two. These checks produce no participant results or timing estimates.

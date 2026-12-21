@@ -1,6 +1,5 @@
 const paths = {
   arrow: <path d="M4 12h16m-7-7 7 7-7 7" />,
-  logo: <><rect x="3" y="3" width="18" height="18" rx="5" /><path d="M8 12.5l2.6 2.6L16.2 9.5" /></>,
   lock: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   shield: <><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /><path d="M9 12l2 2 4-4" /></>,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
@@ -15,10 +14,11 @@ const paths = {
   link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
 };
 
-export type IconName = keyof typeof paths;
+export type IconName = keyof typeof paths | 'logo';
 
 // Decorative only. Every control keeps its own visible text or label.
 export function Icon({ name }: { name: IconName }) {
+  if (name === 'logo') return <img className="icon" src="/icons/48.png" alt="" width="24" height="24" />;
   return <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none"
     stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }

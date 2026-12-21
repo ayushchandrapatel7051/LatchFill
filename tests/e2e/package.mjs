@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { unzipSync } from 'fflate';
 import { chromium } from 'playwright-core';
+import { checkReflow, doubleZoom, tabTo } from './reflow.mjs';
+import { rehearseWorkshops } from './pilot.mjs';
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
 const practice = process.argv.includes("--fixture");
@@ -58,6 +60,33 @@ try {
   }
   const options = await installedOptions(context);
   await options.getByRole('heading', { name: 'Set up your profile' }).waitFor();
+  await options.locator('.brand img').evaluate(image => image.decode());
+  const iconsValid = await options.evaluate(async () => {
+    const { icons } = chrome.runtime.getManifest();
+    for (const [size, path] of Object.entries(icons)) {
+      const image = new Image();
+      image.src = chrome.runtime.getURL(path);
+      await image.decode();
+      if (image.naturalWidth !== Number(size) || image.naturalHeight !== Number(size)) return false;
+    }
+    return true;
+  });
+  assert.ok(iconsValid, 'Packaged icon dimensions do not match the manifest');
+  await options.getByText(/website can read your answers immediately, even before you submit/).waitFor();
+  for (const [name, path] of [
+    ['Privacy policy', 'PRIVACY.txt'],
+    ['License', 'LICENSE.txt'],
+    ['Third-party notices', 'THIRD_PARTY_NOTICES.txt'],
+  ]) {
+    const [document] = await Promise.all([
+      context.waitForEvent('page'),
+      options.getByRole('link', { name, exact: true }).click(),
+    ]);
+    await document.waitForURL(new URL(path, base).href);
+    const text = Buffer.from(files[path]).toString().replaceAll('\r\n', '\n').trim();
+    assert.equal((await document.locator('body').innerText()).trim(), text);
+    await document.close();
+  }
   await options.getByRole('button', { name: 'Skip for now' }).click();
   await options.getByRole('heading', { name: 'Profiles' }).waitFor();
 
@@ -88,8 +117,14 @@ try {
     await options.waitForFunction(() => chrome.extension.getViews({ type: 'popup' }).length === 0);
   }
   await action();
+  await options.evaluate(() => chrome.extension.getViews({ type: 'popup' })[0]
+    .document.querySelector('.brand img').decode());
   assert.ok(await options.evaluate(() => chrome.extension.getViews({ type: 'popup' })[0]
     .document.body.innerText.includes('4 eligible')));
+  await options.waitForFunction(() => {
+    const popup = chrome.extension.getViews({ type: 'popup' })[0];
+    return popup.innerWidth >= 420 && popup.document.querySelector('.scroll').clientHeight >= 200;
+  });
   await dismiss();
 
   // Playwright does not expose toolbar views as Pages. For the long-running
@@ -154,8 +189,11 @@ try {
   await newer.getByText('Review expired').waitFor();
   await newer.close();
   if (!practice) {
+    await rehearseWorkshops(source, invoke);
+    await source.goto('https://placement.example/second');
     const temporary = await invoke();
     await temporary.getByRole('button', { name: 'Quick setup' }).click();
+    await doubleZoom(temporary, 640);
     await temporary.getByLabel('Student', { exact: true }).check();
     await temporary.getByText('Education', { exact: true }).filter({ visible: true }).click();
     await temporary.getByLabel('Institution', { exact: true }).fill('Practice campus');
@@ -169,6 +207,7 @@ try {
     await temporary.getByLabel('Custom answer').fill('refuse');
     await temporary.getByRole('button', { name: 'Use once' }).click();
     await temporary.getByRole('alert').waitFor();
+    await checkReflow(temporary);
     await temporary.getByRole('button', { name: 'Remove', exact: true }).click();
     await temporary.getByRole('button', { name: 'Use once' }).click();
     await temporary.getByText('1 selected', { exact: true }).waitFor();
@@ -199,6 +238,7 @@ try {
     await save.getByLabel('Confirm passphrase').fill(passphrase);
     await save.getByRole('button', { name: 'Create vault' }).click();
     await save.getByText(/Saved profile/).waitFor();
+    await doubleZoom(save);
     const hidden = await save.evaluate(async ([marker, phrase]) => {
       const raw = await new Promise(resolve => {
         const request = indexedDB.open('latchfill');
@@ -214,8 +254,9 @@ try {
       return !!raw && !surfaces.includes(marker) && !surfaces.includes(phrase);
     }, [marker, passphrase]);
     assert.ok(hidden);
+    await tabTo(save, 'Lock now');
     await Promise.all([save.waitForEvent('close'),
-      save.getByRole('button', { name: 'Lock now' }).press('Enter').catch(e => { if (!save.isClosed()) throw e; })]);
+      save.keyboard.press('Enter').catch(e => { if (!save.isClosed()) throw e; })]);
     const reopen = await invoke();
     const enter = async value => {
       await reopen.getByLabel('Passphrase', { exact: true }).fill(value);
@@ -387,10 +428,12 @@ try {
     assert.equal(await settings.getByText(updated).count(), 0);
     await settings.close();
     await edited.getByText('1 selected', { exact: true }).waitFor();
+    await doubleZoom(edited, 640);
     assert.ok(await edited.evaluate(([now, old]) => document.body.innerText.includes(now) &&
       !document.body.innerText.includes(old), [updated, marker]));
     await edited.getByRole('button', { name: 'Fill 1 selected' }).click();
     await edited.getByText('1 verified · 0 skipped').waitFor();
+    await checkReflow(edited);
     assert.equal(await source.locator('#personal').inputValue(), updated);
     await edited.getByRole('button', { name: 'Undo unchanged fields' }).click();
     await edited.getByText('1 restored · 0 left unchanged').waitFor();
@@ -611,27 +654,30 @@ try {
     assert.deepEqual(await values(), Array(5).fill(''));
     await lost.close();
     const keyboard = await reset();
-    await keyboard.setViewportSize({ width: 900, height: 800 });
-    await keyboard.evaluate(() => { document.documentElement.style.zoom = '2'; });
-    assert.equal(await keyboard.evaluate(() =>
-      document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    await doubleZoom(keyboard);
     await keyboard.keyboard.press('Tab');
     assert.equal(await keyboard.evaluate(() => document.activeElement?.textContent), 'Profile settings');
     await keyboard.keyboard.press('Tab');
     await keyboard.keyboard.press('Space');
     assert.equal(await keyboard.getByLabel('Hide answers').isChecked(), true);
     assert.equal(await keyboard.getByText('8.68', { exact: true }).count(), 0);
-    const reveal = keyboard.getByRole('button', { name: 'Reveal CGPA through semester 4' });
-    await reveal.press('Enter');
+    await tabTo(keyboard, 'Reveal CGPA through semester 4');
+    await keyboard.keyboard.press('Enter');
     await keyboard.getByText('8.68').waitFor();
-    await keyboard.getByRole('button', { name: 'Fill 3 selected' }).press('Enter');
+    await keyboard.getByRole('button', { name: 'Hide CGPA through semester 4' }).waitFor();
+    await tabTo(keyboard, 'Fill 3 selected');
+    await keyboard.keyboard.press('Enter');
     await keyboard.getByText('3 verified · 0 skipped').waitFor();
-    await keyboard.getByRole('button', { name: 'Undo unchanged fields' }).press('Enter');
+    await checkReflow(keyboard);
+    await tabTo(keyboard, 'Undo unchanged fields');
+    await keyboard.keyboard.press('Enter');
     await keyboard.getByText('3 restored · 0 left unchanged').waitFor();
     await keyboard.close();
     const cancel = await reset();
+    await doubleZoom(cancel, 640);
+    await tabTo(cancel, 'Cancel');
     await Promise.all([cancel.waitForEvent('close'),
-      cancel.getByRole('button', { name: 'Cancel' }).press('Enter').catch(e => { if (!cancel.isClosed()) throw e; })]);
+      cancel.keyboard.press('Enter').catch(e => { if (!cancel.isClosed()) throw e; })]);
     assert.deepEqual(await values(), Array(5).fill(''));
     const controls = await readFile('fixtures/controls.html', 'utf8');
     await source.route('https://placement.example/controls', route =>
@@ -702,7 +748,9 @@ try {
     const deceptive = await invoke();
     await deceptive.getByText('1 eligible · 2 protected · 2 skipped').waitFor();
     await deceptive.getByText('<img src=x onerror=alert(1)>').waitFor();
-    assert.equal(await deceptive.locator('img').count(), 0);
+    // Untrusted label markup must never create an image. Only the packaged logo is present.
+    assert.deepEqual(await deceptive.locator('img').evaluateAll(images => images.map(image => image.src)),
+      [new URL('icons/48.png', base).href]);
     assert.equal(await deceptive.getByRole('button', { name: /^Fill / }).count(), 0);
     await deceptive.close();
     await source.evaluate(() => {

@@ -1,8 +1,56 @@
-# LatchFill private prototype assessment
+# LatchFill release assessment
+
+## 0.1.0 follow-up on 2026-12-21
+
+**Source publication approved. Store submission and participant testing remain on hold.** The owner reviewed the work and authorized a GitHub push. Two separate automated reviews examined the candidate. Independent human sign-off and a consented pilot are still outstanding.
+
+### Changes and verification
+
+- **Zoom and keyboard access (B16, T23).** Before the fix, a 420 px popup overflowed a 400 px layout viewport at 200% browser zoom. The [popup](../apps/extension/entrypoints/review/popup.css) now fits the available width. On narrow layouts the buttons wrap, the review list scrolls and the action area stays accessible. Hide and Reveal have matching visible and accessible names.
+- **Browser coverage.** The [packaged tests](../tests/e2e/package.mjs) use [browser zoom](../tests/e2e/reflow.mjs) in a tab hosting the popup document. At 200% the 800 × 600 and 640 × 600 viewports provided 400 × 300 and 320 × 300 CSS pixels. The checks cover horizontal overflow, errors, focus visibility, Fill, Undo, Cancel and Lock. Google Chrome 159 also passed a separate reflow check. The actual Chrome toolbar popup at normal zoom measured 420 × 600 on the saved-profile flow, filled four approved choices on a fictional page and restored all four. Manual zoom in the toolbar and screen-reader testing remain open.
+- **Bundle (B18).** The production manifest now includes the final name, a description and [five PNG icons](../apps/extension/public/icons/). The ZIP includes the [MIT license](../LICENSE), [third-party notices](../THIRD_PARTY_NOTICES.txt) and policy. Settings opens all three offline. The package verifier checks the bundled document contents, versions of React, React DOM, Scheduler, WXT, @wxt-dev/browser and the Rolldown helper, and the three permissions. The build uses a stable archive name across checkout directories.
+- **Privacy and listing.** The [public policy](https://github.com/ayushchandrapatel7051/LatchFill/blob/main/PRIVACY.md), raw text and general questions page were accessible without signing in. Onboarding explains that websites can read inserted answers before submission. The [five screenshots](../store/screenshots/) are 1280 × 800 RGB PNGs taken in the production build with fictional data. They stay outside the ZIP.
+- **Checks.** Type checks, 279 unit tests, production build, ZIP verification and the Brave browser suite passed. F01 verified three approved writes, left the aggregate and verification code blank, recorded zero submissions and preserved a later edit while restoring two fields. The benchmark verified 183 of 184 writes, left all 101 exclusions untouched and restored all 183 verified writes. One test page reformatted a phone number and the extension stopped on the uncertain write.
+- **Security review.** The two automated inspections found no new permission, disclosure or submission path in the changes. The ZIP requests only activeTab, scripting and storage. The production audit reported zero advisories. The full audit still reported 13 development advisories including one critical. The dependency review and private reporting channel remain open.
+- **Workshop rehearsal (B19).** Both [workshop layouts](../fixtures/pilot/README.md) passed the [automated rehearsal](../tests/e2e/pilot.mjs). Five verified writes and five restores per layout, no writes before approval, two exclusions and zero submissions. The facilitator now asks users to undo while the popup remains open. The automated placement test covers later edits separately. No participants were recruited and no paired times or comprehension results were collected.
+
+### Remaining decision (B20)
+
+The owner deferred the wrong-person fix. Name and email started checked under certain other-person headings, and the page could change the heading after preview. Users can uncheck rows before pressing Fill. The owner intends email to be available on login and payment forms. The difference between inline and externally associated controls still needs a consistent rule. See the historical reproductions below. Review these risks before participant testing. Obtain independent human review, resolve the remaining safety and maintenance issues, complete the evaluation and consented pilot, and recheck the store declarations before release.
+
+## Historical release decision for 0.1.0 on 2026-12-20
+
+**Hold Chrome Web Store upload, distribution and participant testing.** The production popup wrote answers after the form changed whom it was asking about. It also offered email on forms that should have been protected. Both failures were reproduced with fictional profiles on intercepted pages in headless Google Chrome. No form was submitted. B18 and B20 remain open. B19 has materials only.
+
+### Reproduced release blockers
+
+1. **Wrong person within the same form.** [The scanner](../packages/adapter/scan.ts#L173) uses a fieldset legend for ordinary section context. [Heading revalidation](../packages/adapter/scan.ts#L270) is specific to mixed payment fields. An ordinary form headed “Child details” or “Supervisor details” preselected the active profile's full name and personal email and offered its date of birth unchecked. “Guardian details” correctly protected all three. In a separate check, changing only the heading from “Applicant details” to “Child details” after preview and pressing Fill wrote both preselected values. The website could read them immediately. Test both static headings and a heading change on the same elements. Require no suggestions for another person and zero writes after the change. Bind the relevant heading context to the review and recheck it before assignment and undo.
+2. **Protected form missed.** [Form-level checks](../packages/adapter/scan.ts#L218) search descendants. With Personal email inside a form, move its password input outside and preserve ownership with the HTML `form` attribute. The email changed from protected to checked and was written after approval. An externally associated card input or Sign in button produced the same email write. Password and card fields remained empty. Check associated controls and submitters on scan and apply. Test each layout against its inline equivalent and add a case where the association changes after preview. Require zero email offers or writes on those protected forms.
+3. **Incomplete release ZIP.** [Production config](../apps/extension/wxt.config.ts#L8) emits “LatchFill Development” with no description, icons entry or PNG. [Package validation](../scripts/manifest.mjs#L3) permits the omissions and its asset list rejects PNGs and notice files. Set the chosen public name, provide a description of at most 132 characters and include a declared 128×128 PNG. Add tests for missing, misnamed and wrong-sized files while preserving the permission and asset restrictions. See Google's [manifest preparation](https://developer.chrome.com/docs/webstore/prepare) and [image requirements](https://developer.chrome.com/docs/webstore/images).
+
+### Other release work
+
+- **Privacy and listing.** [Setup](../apps/extension/components/Setup.tsx#L53) says everything stays on device. Distinguish encrypted local storage from disclosure to the destination as soon as answers are inserted, as the [review warning](../apps/extension/components/Review.tsx#L253) does. Check this wording during onboarding and review. The local release plan's storage justification is obsolete. [Session handling](../apps/extension/session.ts#L15) caches derived key bytes in `chrome.storage.session` across views until lock, browser exit or invalidation, with no idle timeout. Profiles and mappings persist in encrypted IndexedDB. Include temporary review data, scanned page metadata, website access, retention, backup and deletion in the [public privacy policy](https://developer.chrome.com/docs/webstore/program-policies/privacy). Google [requires disclosure for local processing](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq). Complete [purpose, permissions, remote code and data declarations](https://developer.chrome.com/docs/webstore/cws-dashboard-privacy).
+- **Store evidence.** No published policy URL or store screenshots were found in the repository. Prepare at least one screenshot with fictional data at 1280×800 or 640×400. Confirm the [listing](https://developer.chrome.com/docs/webstore/cws-dashboard-listing), distribution, [verified contact](https://developer.chrome.com/docs/webstore/set-up-account) and [two-step verification](https://developer.chrome.com/docs/webstore/program-policies/two-step-verification) in the publisher account. No dashboard access, upload or submission was attempted.
+- **Accessibility.** With simulated 200% CSS zoom the production popup measured 840 px across in an 800 px viewport. The [fixed 420 px width](../apps/extension/entrypoints/review/popup.css#L2) can push actions beyond the right edge. [The 900 px test](../tests/e2e/package.mjs#L614) misses this. Require no horizontal scroll at the actual cap and check keyboard access to Fill, Undo and Lock. Manual native zoom, screen reader, restricted-page and toolbar checks remain open.
+- **Dependencies and licensing.** `pnpm audit --prod` reported zero advisories. The full audit reported 13 in the development toolchain across adm-zip, shell-quote, tmp, uuid and esbuild (1 critical, 7 high, 4 moderate, 1 low). Review the [critical shell-quote advisory](https://github.com/advisories/GHSA-w7jw-789q-3m8p) in the WXT → web-ext-run → fx-runner chain and resolve or document each exposure before rebuilding. No runtime exploit was established. Confirm the final name and project license. Include the applicable dependency notices and check the resulting archive. No license or notices were found in this ZIP.
+- **Independent gates.** Recheck the corrected package and obtain independent review of permissions, write authorization, mappings, vault, recovery and build dependencies. Establish a private reporting channel. Rehearse upgrade, migration, uninstall data handling and remaining manual and fault cases. Expand independent evaluation before the consented fictional-data pilot. The paired 30% median time-saving goal remains unmeasured. Require a new build digest and explicit release decision.
+
+### Evidence for this assessment
+
+- Commit `b5791e40d592c48938ce85a671135e3e4a104803`. ZIP `apps/extension/.output/latchfill-0.1.0-chrome.zip` was 111,201 bytes, SHA-256 `c843084a090ccb2fca1d5074e83c4d34f83590a93cb43c1968c717888c7b8946`. Lockfile SHA-256 `5bad6f125714d8fd855089eea3ba6102529b071a8d7de9c82223a55640b87c13`. The earlier ZIP in `.output/verified/` is a different build of the same version.
+- Ubuntu 26.04.1, Node 22.23.4, pnpm 10.28.2, WXT 0.20.27, React and React DOM 19.3.1, Scheduler 0.28.0, Playwright Core 1.61.0. `pnpm check`, `pnpm test` (263 tests), `pnpm build` and `pnpm verify:package` passed. A clean archive of the commit with an offline frozen-lockfile install reproduced all 10 files byte for byte after extraction. Root MV3 manifest, only `activeTab`, `scripting` and `storage`, no host permissions or persistent content scripts, and extension-page CSP with local scripts and connections disabled. No fixture or sample markers detected.
+- `CHROMIUM_PATH=/usr/bin/brave-browser pnpm test:e2e` passed in headless Brave 159.1.101.63. Production, practice and vault checks also passed in headless Google Chrome 159.0.8154.58 using a temporary launcher with `Extensions.loadUnpacked`. Re-loading on restart opened a second setup view. Waiting for that view before opening settings confirmed a locked vault and empty session storage. Longer packaged flows simulated the popup in a tab. No unexpected HTTP(S) requests were observed by the interceptors.
+- A separate Chrome run exercised the actual production popup via `Extensions.triggerAction`, with a synthetic saved profile and F01. Preview made zero writes. Approval filled three answers, leaving aggregate and OTP blank. Undo preserved a simulated edit and restored two. Zero submissions. Automated uninstall completed in the disposable profile. On 20 invocations with 50 controls and an unlocked vault, the second run's p95 from action through visible scan count was 60 ms. These were automated checks.
+- The strict benchmark passed with 183 of 184 correct, 101 of 101 exclusions preserved and 183 of 183 verified writes restored. One known phone reformat produced an uncertain write. The two failures above were separate cases outside that benchmark. `pnpm test:corpus` produced 31 correct preselected answers across ten held-out families. The older [CSV](corpus.csv) remains historical. The sample falls below the project's 300-answer minimum for public precision claims.
+
+---
+
+## Historical assessment for 2026-12-19
 
 **Decision on 2026-12-19 — hold distribution and participant testing.** B18 has an automated and local inspection pass. Independent security review remains open. B19 has materials only. This is an interim B20 assessment without pilot evidence or release approval.
 
-## Tested build
+### Tested build
 
 - Extension 0.1.0 at `a8b1eb7696e5f80bc7f5962080cb412c94e8516a`. Later pilot materials and verification notes are outside the extension.
 - Rechecked production ZIP in `apps/extension/.output/verified/` with SHA-256 `ee9b2b777e27d2128f18f8b033fa08dcc09869798982255af73ec18823fb3a47`. This identifies one build. ZIP timestamps can change the digest on rebuild.
@@ -10,7 +58,7 @@
 - Ubuntu 26.04.1 x86-64, Node 22.23.4, pnpm 10.28.2, WXT 0.20.27, React and React DOM 19.3.1, Scheduler 0.28.0. Playwright Core 1.61.0 drove headless Brave 159.1.101.63.
 - Checks run with `pnpm check`, `pnpm test`, `pnpm build`, `pnpm verify:package`, `pnpm test:corpus` and `CHROMIUM_PATH=/usr/bin/brave-browser pnpm test:e2e`. The suite runs both production and isolated practice builds. The action was triggered by Chromium's debugging protocol. No manual toolbar claim is made.
 
-## Verification matrix
+### Verification matrix
 
 | Checks | Observations and limits |
 | --- | --- |
@@ -28,7 +76,7 @@
 | T27–T28 | Replayed a consumed command in the browser harness and observed rejection. Competing review declined. Markup rendered as text and overlong labels stayed excluded. |
 | T29–T30 | Terminated the background worker after claim and completed the bound review. Tested lost receipt by dropping a real response in the harness. Closing the original tab during the second write reported one verified write. Opening an identical page produced zero writes. |
 
-## Scope and evidence gaps
+### Scope and evidence gaps
 
 The frozen matcher report in [corpus.csv](corpus.csv) contains 20 development families and 10 evaluation families. There were 31 answerable held-out questions and 30 preselected answers. One expected suggestion was missed and no incorrect preselection was observed. These small synthetic families share a profile and were authored alongside the implementation. Independent labels and at least 300 preselected evaluation answers are required before reporting public precision. Keep future evaluation families separate from any tuning.
 
@@ -36,7 +84,7 @@ The optional `pnpm test:latency` path was exercised with the verified ZIP and 20
 
 The adapter supports visible labeled top-document native controls with conservative matching. It excludes offscreen controls, complex widgets, frames, multiple selects and uncertain metadata. Sites can act on input events, replace elements, or change values without observable edits. Undo cannot retract disclosure. The review and undo deadline is two minutes. A navigation or lost result requires inspection and a fresh invocation.
 
-## Before a pilot or release
+### Before a pilot or release
 
 1. Keep sensitive work local. Obtain independent review of authorization, storage, cryptographic use, mapping scope, backup parsing, dependencies and package contents. The earlier public prototype already includes write and undo behavior. Do not distribute it for live personal data.
 2. Resolve the manual and fault-testing gaps above. Recheck the actual Chrome toolbar, browser versions, clean install, update, uninstall and migration handling. Verify license obligations, notices, icons, supported environments, privacy disclosures and a private reporting channel.

@@ -5,6 +5,9 @@ docs/
 PROGRESS.md
 MEMORY.md
 
+# Local master artwork and design notes. Release icons live in the extension.
+/brand/
+
 # Dependencies
 node_modules/
 .pnpm-store/

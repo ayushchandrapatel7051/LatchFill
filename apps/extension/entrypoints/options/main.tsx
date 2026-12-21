@@ -11,6 +11,7 @@ import { Recovery } from '../../components/Recovery';
 import { Icon, type IconName } from '../../components/Icon';
 import { sampleProfiles } from '../../../../fixtures/samples';
 import { samplesEnabled } from '../../samples';
+import documents from '../../documents.json';
 import '../style.css';
 
 const root = createRoot(document.getElementById('root')!);
@@ -30,6 +31,10 @@ function Shell({ section, state, children }: { section: Section; state: string; 
       {item('profiles', 'Profiles', 'user')}
       {item('vault', 'Vault and backup', 'key')}
       <p className="lock-state"><Icon name="lock" />{state}</p>
+      <div className="legal-links">
+        {documents.map(({ label, path }) =>
+          <a key={path} href={'/' + path} target="_blank" rel="noopener noreferrer">{label}</a>)}
+      </div>
     </nav>
     <main className="settings-main">{children}</main>
   </div>;

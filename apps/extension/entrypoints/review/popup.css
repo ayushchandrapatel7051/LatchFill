@@ -1,7 +1,22 @@
-/* Toolbar popup sizing. Chrome caps popups at 800 × 600. */
-html { width: 420px; }
-body { background: var(--bg); }
+/* Keep the preferred width for Chrome's popup sizing pass. At 200% the
+   800 × 600 cap leaves at most 400 × 300 CSS pixels. */
+html { width: 420px; max-width: 100%; }
+html, body, #root { height: 100%; }
+body { background: var(--bg); container-type: inline-size; }
 #root { max-height: 600px; }
+.scroll { grid-template-columns: minmax(0, 1fr); }
+
+/* Only constrain height once the popup is narrower than its preferred
+   width. Otherwise Chrome can size the initial view to the footer alone. */
+@container (width < 420px) {
+  .popup { max-height: 100%; }
+  .app-bar { padding-block: 6px 2px; }
+  .action-bar { gap: 4px; padding: 6px 12px 8px; }
+  .action-bar .actions .btn { white-space: normal; padding-inline: 10px; }
+  .popup .form-actions { position: static; }
+  .scroll { min-height: 96px; }
+  .row-details { flex-wrap: wrap; }
+}
 .vault-nav {
   display: flex;
   justify-content: space-evenly;

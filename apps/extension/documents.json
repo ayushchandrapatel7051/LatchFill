@@ -1,0 +1,5 @@
+[
+  { "label": "Privacy policy", "source": "PRIVACY.md", "path": "PRIVACY.txt" },
+  { "label": "License", "source": "LICENSE", "path": "LICENSE.txt" },
+  { "label": "Third-party notices", "source": "THIRD_PARTY_NOTICES.txt", "path": "THIRD_PARTY_NOTICES.txt" }
+]
