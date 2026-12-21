@@ -1,5 +1,54 @@
 # LatchFill release assessment
 
+## Release preparation on 2026-12-21
+
+**Store submission and participant testing remain on hold until independent review.** Release work that can be done without a reviewer or participants is complete. The owner decides when to submit.
+
+- **Private reporting.** GitHub private vulnerability reporting is enabled. [SECURITY.md](../SECURITY.md) describes what to report and asks for fictional data only. The README and the [privacy policy](../PRIVACY.md) point to it, and the packaged `PRIVACY.txt` matches.
+- **Name.** The owner checked the Chrome Web Store and trademarks and found no conflict with LatchFill.
+- **Development dependencies.** `pnpm.overrides` in [package.json](../package.json) moves `shell-quote`, `tmp`, `uuid`, `adm-zip` and `esbuild` to patched versions. `pnpm audit` now reports 0 advisories, down from 13 (1 critical), and `pnpm audit --prod` still reports 0. The production ZIP was rebuilt before and after the change. All files were byte-identical, so the shipped code is unchanged. WXT still declares esbuild `^0.27.1`. The override to 0.28.2 passed the production and samples builds and the full browser suite. Remove the overrides when WXT ships patched ranges.
+- **Lifecycle.** The new [lifecycle check](../tests/e2e/lifecycle.mjs) passed in Google Chrome 159.0.8154.58. It covers the following, with 0 outside network requests:
+  - **Clean install:** setup opens, the manifest has only the three permissions, no host permissions or content scripts, nothing is stored before setup and the three offline documents are bundled.
+  - **Unsupported pages:** `http:`, `chrome://version` and `about:blank` show **No form connected** without touching the page.
+  - **Update:** a vault created by the previous public build (1588233) survived an in-place update. The update did not reopen setup and ended the unlock. A wrong passphrase was refused, and the right one opened the same profile.
+  - **Uninstall:** after uninstalling, a reinstall started with no IndexedDB vault and no local or session storage.
+
+  The update ran through `Extensions.loadUnpacked` on the same path, not a store CRX update.
+- **Store materials.** [store/listing.md](../store/listing.md) drafts the summary, description, category, single purpose, permission justifications, remote code answer, data usage disclosures, privacy URL, visibility and reviewer notes. A 440 × 280 [promo tile](../store/promo/small-tile-440x280.png) joins the five screenshots. The dashboard was not opened and nothing was submitted.
+- **Compatibility.** The README now lists tested browsers, supported pages and controls, benchmark counts and known gaps.
+- **Checks.**
+  - `pnpm check` and `pnpm test` (280) passed.
+  - `pnpm build:samples`, `pnpm build` and `pnpm verify:package` passed. The manifest has activeTab, scripting and storage only.
+  - The full Brave `test:e2e` passed, including F01, the vault, the workshop rehearsal and the strict benchmark. The benchmark verified 190 of 191 writes, with 56 pre-checked and 134 confirmed. There were 0 wrong and 0 unsafe answers, all 121 exclusions were left alone and all 190 verified writes were restored. The one failure is the known phone reformat.
+  - `pnpm test:corpus` had no mistakes: 27 of 27 development answers and 31 of 31 held-out answers.
+
+### Release candidate record
+
+| Item | Record |
+| --- | --- |
+| Version and commit | 0.1.0 at `7b2a7ae` |
+| ZIP | `apps/extension/.output/latchfill-0.1.0-chrome.zip`, 135,308 bytes, 10 files, SHA-256 `5743b4accbb0871a46cb8373280a4d8a4174745448cff46df062c35b7e2494bd`. ZIP timestamps can change the digest on rebuild. The extracted files matched the tested candidate. |
+| Lockfile | SHA-256 `0ce29961f04f0949ce52620fdd2924f7728ad161bc4325d39201b82e543c52e7` |
+| Toolchain | Ubuntu 26.04.1, Node 22.23.4, pnpm 10.28.2, WXT 0.20.27, React and React DOM 19.3.1 |
+| Browsers | Google Chrome 159.0.8154.58 for the lifecycle check, Brave 159.1.101.63 for the browser suite |
+| Permissions and network | activeTab, scripting and storage only; 0 outside requests in the lifecycle check |
+| Backup, restore and update | F10 and the vault suite passed; update from 1588233 kept the vault |
+| Independent review | Not done |
+| Participant pilot | Not done |
+| Decision | Hold. Submit only after the owner decides, preferably to Private or Unlisted visibility first |
+
+### Still open
+
+1. **Independent human review** of the vault, permissions, write binding, data flows and dependencies.
+2. **Consented participant pilot**, with paired manual and assisted timings and comprehension checks.
+3. **A larger evaluation** with independently labelled new families. The project's own minimum is 300 held-out answers before quoting precision.
+4. **Manual checks:**
+   - a physical toolbar click;
+   - Chrome's own zoom at 200%;
+   - a screen reader;
+   - Windows and macOS.
+5. **Store dashboard:** register the developer account, enter the listing and privacy answers from [store/listing.md](../store/listing.md), upload the ZIP and choose visibility.
+
 ## Safety follow-up on 2026-12-21
 
 **Store submission and participant testing remain on hold until independent review.** Both reproduced form-protection blockers below are fixed. The owner also loosened the card rule.
