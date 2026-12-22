@@ -3,6 +3,7 @@ import { modules } from '../../../packages/profiles/setup';
 import type { ModuleKey, Profile } from '../../../packages/contracts';
 import { Heading } from './Heading';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { openOn } from '../../../packages/profiles/slots';
 import { revise, type Unlocked } from '../../../packages/vault/codec';
 import { commit } from '../../../packages/vault/repository';
 import { Setup } from './Setup';
@@ -13,12 +14,13 @@ import { samplesEnabled } from '../samples';
 type Group = [string, [string, string | undefined][]];
 
 function groups(profile: Profile) {
-  const sections = [...new Set<ModuleKey>([...Object.keys(modules) as ModuleKey[], ...detailKeys.map(k => details[k][0])])];
+  const sections = Object.keys(modules) as ModuleKey[];
   const all: Group[] = [
-    ['Contact', [['Full name', profile.fullName], ['Personal email', profile.personalEmail],
+    ['Contact', [['Full name', profile.fullName], ...(['givenName', 'middleName', 'familyName', 'middleInitial'] as const)
+      .map((k): [string, string | undefined] => [details[k][1], profile.details?.[k]]), ['Personal email', profile.personalEmail],
       ['College email', profile.collegeEmail], ['Phone', profile.phone], ['Date of birth', profile.details?.birthDate]]],
     ...sections.map((key): Group => [key, [[modules[key], profile.modules?.[key]],
-      ...detailKeys.filter(k => k !== 'birthDate' && details[k][0] === key).map((k): [string, string | undefined] => [details[k][1], profile.details?.[k]])]]),
+      ...detailKeys.filter(k => details[k][0] === key).map((k): [string, string | undefined] => [details[k][1], profile.details?.[k]])]]),
     ['Results', profile.results.map((r): [string, string] => [r.metric + ' · Semester ' + r.semester, r.value + ' / ' + r.scale])],
     ['Custom details', (profile.custom ?? []).map((c): [string, string] => [c.label, c.value])],
   ];
@@ -45,7 +47,8 @@ export function Profiles({ vault, origin, signal, update, choose, close, notice 
   origin: string;
   signal: AbortSignal;
   update: (next: Unlocked) => void;
-  choose?: (profile: Profile) => Promise<void>;
+  /** Starts a review with this profile, and opens it on this site next time if asked. */
+  choose?: (profile: Profile, remember: boolean) => Promise<void>;
   close?: () => void;
 }) {
   const { profiles } = vault.data;
@@ -63,6 +66,7 @@ export function Profiles({ vault, origin, signal, update, choose, close, notice 
   }, [selectedId, draft]);
   const [deleting, remove] = useState<string>();
   const [error, warn] = useState('');
+  const [remember, setRemember] = useState(true);
   const [busy, disable] = useState(false);
   const pending = useRef(false);
   async function attempt(action: () => Promise<void>) {
@@ -82,6 +86,15 @@ export function Profiles({ vault, origin, signal, update, choose, close, notice 
     if (selectedId && !nextProfiles.some(p => p.id === selectedId)) select(undefined);
     edit(undefined);
     remove(undefined);
+  }
+  function sites(profile: Profile) {
+    if (!profile.sites?.length) return null;
+    return <div className="mappings"><h3>Opens automatically on</h3>
+      {profile.sites.map(site => <div className="mapping" key={site}>
+        <span><bdi>{site}</bdi></span>
+        <button type="button" className="btn text small" aria-label={'Forget site ' + site}
+          onClick={() => void attempt(() => save(openOn(profiles, site)))}>Forget site</button>
+      </div>)}</div>;
   }
   function mappings(profile: Profile) {
     if (!profile.bindings?.length) return null;
@@ -103,7 +116,7 @@ export function Profiles({ vault, origin, signal, update, choose, close, notice 
         <button type="button" className="btn text" onClick={() => remove(undefined)}>Keep profile</button>
       </div>
     </div> : <div className="card-actions">
-      {choose && <button type="button" className="btn primary" onClick={() => void attempt(() => choose(profile))}>Review with this profile</button>}
+      {choose && <button type="button" className="btn primary" onClick={() => void attempt(() => choose(profile, remember))}>Review with this profile</button>}
       <button type="button" className={choose ? 'btn text' : 'btn primary'} onClick={() => edit(profile)}>Edit</button>
       <button type="button" className="btn text danger" onClick={() => remove(profile.id)}>Delete</button>
     </div>;
@@ -136,7 +149,7 @@ export function Profiles({ vault, origin, signal, update, choose, close, notice 
           <fieldset className="profile-controls" disabled={busy}>{actions(selected)}</fieldset>
         </div>
         <Facts filled={filled} />
-        {!!selected.bindings?.length && <fieldset className="card" disabled={busy}>{mappings(selected)}</fieldset>}
+        {!!(selected.bindings?.length || selected.sites?.length) && <fieldset className="card" disabled={busy}>{sites(selected)}{mappings(selected)}</fieldset>}
       </section> :
       <section className="screen" key="directory">
         <div className="content-head">
@@ -159,6 +172,8 @@ export function Profiles({ vault, origin, signal, update, choose, close, notice 
             {lock}
           </div>
         </div>
+        {choose && profiles.length > 1 && <label className="inline-check"><input type="checkbox" className="check" checked={remember}
+          onChange={e => setRemember(e.target.checked)} />Remember my choice for this site</label>}
         <div className="profile-grid">{profiles.map(profile => {
           const filled = groups(profile);
           const identity = <>

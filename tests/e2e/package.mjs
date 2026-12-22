@@ -300,8 +300,10 @@ try {
     await action();
     assert.ok(await options.evaluate(() => {
       const doc = chrome.extension.getViews({ type: 'popup' })[0].document;
-      const bar = doc.querySelector('.vault-nav');
-      return bar?.textContent.includes('Switch profile') && bar.getBoundingClientRect().bottom <= 601 &&
+      // The header holds the profile, settings and lock, so most of the popup shows answers.
+      const footer = doc.querySelector('.action-bar').getBoundingClientRect();
+      return doc.querySelector('button[aria-label^="Switch profile"]') && doc.querySelector('.vault-nav [aria-label="Lock now"]') &&
+        footer.bottom <= 601 && footer.height <= 112 && doc.querySelector('.rows').getBoundingClientRect().top <= 140 &&
         doc.body.scrollWidth <= 420;
     }));
     await dismiss();
@@ -364,7 +366,7 @@ try {
     await restored.getByText('1 selected', { exact: true }).waitFor();
     assert.ok(await restored.evaluate(m => document.body.innerText.includes(m), marker));
     const button = name => restored.getByRole('button', { name, exact: true });
-    const manage = () => button('Switch profile').click();
+    const manage = () => restored.getByRole('button', { name: /^Switch profile/ }).click();
     const group = name => restored.getByRole('group', { name, exact: true });
     await manage();
     await button('Add profile').click();
@@ -380,6 +382,14 @@ try {
     assert.ok(await restored.evaluate(m => !document.body.innerText.includes(m), marker));
     assert.equal(await restored.getByRole('button', { name: /^Fill / }).count(), 0);
     await manage();
+    await group('Personal').getByRole('button', { name: 'Review with this profile' }).click();
+    await restored.getByText('1 selected', { exact: true }).waitFor();
+    // The choice was remembered for this site, so the next review skips the picker.
+    await restored.reload();
+    await restored.getByText('1 selected', { exact: true }).waitFor();
+    await manage();
+    await restored.getByRole('heading', { name: 'Choose a profile' }).waitFor();
+    await restored.getByLabel('Remember my choice for this site').uncheck();
     await group('Personal').getByRole('button', { name: 'Review with this profile' }).click();
     await restored.getByText('1 selected', { exact: true }).waitFor();
     await restored.reload();
@@ -511,6 +521,71 @@ try {
     const revoked = await club();
     assert.equal(await revoked.getByText('CLUB042').count(), 0);
     await revoked.close();
+    // A typed answer can be saved to its own place in the profile. Buttons and
+    // number boxes take saved details, start unticked and never submit the page.
+    await source.evaluate(() => {
+      window.submitted = 0;
+      document.body.innerHTML = '<form><label>First name<input id="first"></label><label>Notice period<input id="notice"></label>' +
+        '<label>Graduation year<input id="year" type="number"></label>' +
+        '<fieldset><legend>Willing to relocate?</legend><label><input type="radio" name="move" value="y">Yes</label>' +
+        '<label><input type="radio" name="move" value="n">No</label></fieldset><button>Apply</button></form>';
+      document.querySelector('form').addEventListener('submit', event => { event.preventDefault(); window.submitted++; });
+    });
+    const answered = await club();
+    const edit = async (label, value, action) => {
+      await answered.locator('.row').filter({ hasText: label }).getByRole('button', { name: /^(Enter once|Choose answer)$/ }).click();
+      await answered.getByLabel('Answer', { exact: true }).fill(value);
+      if (action === 'Save and use') assert.equal(await answered.getByLabel('Saved detail label').inputValue(), label);
+      await answered.getByRole('button', { name: action }).click();
+      await answered.getByRole('heading', { name: 'Review answers' }).waitFor();
+    };
+    await edit('First name', 'Rowan', 'Save to profile and use');
+    await answered.getByText('Saved in your profile · First name').waitFor();
+    await edit('Notice period', '30 days', 'Save and use');
+    await answered.close();
+    const later = await club();
+    await later.getByText('First name from this profile.').waitFor();
+    await later.getByText('Saved detail · Notice period. Confirm.').waitFor();
+    assert.equal(await later.getByRole('checkbox', { name: 'Notice period' }).isChecked(), false);
+    assert.ok(await later.getByRole('checkbox', { name: 'Willing to relocate?' }).isDisabled());
+    await later.getByRole('button', { name: 'Settings', exact: true }).click();
+    await later.close();
+    const extras = context.pages().find(p => p.url().includes('options.html') && p !== options);
+    const mine = extras.getByRole('group', { name: 'Personal', exact: true });
+    await mine.getByRole('button', { name: /View details/ }).click();
+    await mine.getByText('Rowan', { exact: true }).waitFor();
+    await mine.getByRole('button', { name: 'Edit' }).click();
+    await extras.getByRole('button', { name: 'Add custom detail' }).click();
+    await extras.getByLabel('Custom label').last().fill('Willing to relocate');
+    await extras.getByLabel('Custom answer').last().fill('Yes');
+    await extras.getByRole('button', { name: 'Save profile' }).click();
+    await mine.getByText('Willing to relocate').waitFor();
+    await extras.close();
+    const buttons = await club();
+    await buttons.getByRole('checkbox', { name: 'Willing to relocate?' }).check();
+    await buttons.getByRole('checkbox', { name: 'Notice period' }).check();
+    await buttons.getByRole('button', { name: 'Fill 3 selected' }).click();
+    await buttons.getByText('3 verified · 0 skipped').waitFor();
+    const state = () => source.evaluate(() => [document.querySelector('#first').value, document.querySelector('#notice').value,
+      document.querySelector('#year').value, document.querySelector('[name=move]:checked')?.value, window.submitted]);
+    assert.deepEqual(await state(), ['Rowan', '30 days', '', 'y', 0]);
+    await buttons.getByText('Undo cannot clear chosen buttons.', { exact: false }).waitFor();
+    await buttons.getByRole('button', { name: 'Undo unchanged fields' }).click();
+    await buttons.getByText('2 restored · 1 left unchanged').waitFor();
+    assert.deepEqual(await state(), ['', '', '', 'y', 0]);
+    await buttons.close();
+    // Editing a saved detail replaces it instead of adding a second one.
+    const revised = await club();
+    await revised.locator('.row').filter({ hasText: 'Notice period' }).getByRole('button', { name: 'Choose answer' }).click();
+    assert.equal(await revised.getByLabel('Answer', { exact: true }).inputValue(), '30 days');
+    await revised.getByLabel('Answer', { exact: true }).fill('45 days');
+    await revised.getByRole('button', { name: 'Replace in profile and use' }).click();
+    await revised.getByText('Saved in your profile · Notice period').waitFor();
+    await revised.close();
+    const replacedDetail = await club();
+    await replacedDetail.getByText('45 days', { exact: true }).waitFor();
+    assert.equal(await replacedDetail.getByText('30 days', { exact: true }).count(), 0);
+    await replacedDetail.close();
     // Simulate loss of the memory-only session while preserving IndexedDB.
     await options.evaluate(() => chrome.storage.session.clear());
     const locked = await invoke();

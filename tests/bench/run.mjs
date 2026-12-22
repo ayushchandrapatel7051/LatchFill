@@ -62,6 +62,9 @@ const setup = `(async () => {
   const scan = await inspect(location.origin, 'bench');
   const controls = Array.from(document.querySelectorAll('[data-expect]'));
   globalThis.benchControls = controls;
+  // A radio group is marked on its first button and holds the pressed button's value.
+  globalThis.benchValue = el => el.type !== 'radio' ? el.value :
+    Array.from(document.getElementsByName(el.name)).find(r => r.checked)?.value ?? '';
   const text = s => (s ?? '').replace(/\\s+/g, ' ').trim();
   return {
     scan, tall: document.documentElement.scrollHeight > innerHeight,
@@ -70,7 +73,7 @@ const setup = `(async () => {
       return {
         name: text(el.labels?.[0]?.innerText) || text(el.getAttribute('aria-label')) || text(el.getAttribute('placeholder')) || el.id || el.name,
         id: el.id || el.name || el.tagName.toLowerCase(), expect: el.dataset.expect, known: el.dataset.known,
-        refuse: el.hasAttribute('data-refuse'), unchecked: el.hasAttribute('data-unchecked'), ready: el.hasAttribute('data-ready'), initial: el.value,
+        refuse: el.hasAttribute('data-refuse'), unchecked: el.hasAttribute('data-unchecked'), ready: el.hasAttribute('data-ready'), initial: globalThis.benchValue(el), radio: el.type === 'radio',
         status: field === 'protected' ? 'protected' : field ? 'field' : 'skipped',
         handle: field && field !== 'protected' ? field.handle : null,
       };
@@ -137,18 +140,18 @@ try {
       control.outcome = await evaluate(`globalThis.latchTargets.get('bench').execute(${JSON.stringify(command)})`);
     }
     await page.evaluate(() => document.dispatchEvent(new Event('bench:rerender')));
-    const finals = await evaluate('globalThis.benchControls.map(el => el.value)');
+    const finals = await evaluate('globalThis.benchControls.map(globalThis.benchValue)');
     controls.forEach((control, i) => {
       control.final = finals[i];
       control.result = grade(control);
     });
     // Undo every verified write: each control must return to its starting value.
     for (const control of controls) {
-      if (control.outcome !== 'verified') continue;
+      if (control.outcome !== 'verified' || control.radio) continue; // Pressed buttons stay pressed.
       const command = { op: 'undo', handle: control.handle, deadline: Date.now() + 20_000 };
       control.undo = await evaluate(`globalThis.latchTargets.get('bench').execute(${JSON.stringify(command)})`);
     }
-    const undone = await evaluate('globalThis.benchControls.map(el => el.value)');
+    const undone = await evaluate('globalThis.benchControls.map(globalThis.benchValue)');
     controls.forEach((control, i) => {
       if (control.undo) control.undone = control.undo === 'restored' && undone[i] === control.initial;
     });

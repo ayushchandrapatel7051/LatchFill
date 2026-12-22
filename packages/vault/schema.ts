@@ -21,7 +21,7 @@ function text(value: unknown, max: number): value is string {
 
 function profile(value: unknown): value is Profile {
   if (!record(value, ['id', 'title', 'fullName', 'phone', 'collegeEmail', 'personalEmail', 'results',
-    'custom', 'modules', 'bindings', 'details']) || !uuid(value.id) || !text(value.title, 60) || !value.title.trim()) return false;
+    'custom', 'modules', 'bindings', 'details', 'sites']) || !uuid(value.id) || !text(value.title, 60) || !value.title.trim()) return false;
   if ('fullName' in value && !text(value.fullName, 160)) return false;
   if ('phone' in value && !text(value.phone, 32)) return false;
   for (const key of ['personalEmail', 'collegeEmail']) {
@@ -57,6 +57,8 @@ function profile(value: unknown): value is Profile {
       keys.add(key);
     }
   }
+  if ('sites' in value && (!Array.isArray(value.sites) || value.sites.length > 200 || new Set(value.sites).size !== value.sites.length ||
+      !value.sites.every(site => text(site, 512) && secureOrigin(site) === site))) return false;
   if (!Array.isArray(value.results) || value.results.length > 100) return false;
   if ('details' in value) {
     const d = value.details;
@@ -71,5 +73,7 @@ export function validate(value: unknown): asserts value is Vault {
       !Array.isArray(value.profiles) || value.profiles.length > 20 ||
       !value.profiles.every(profile) ||
       new Set(value.profiles.map(p => p.title.trim().normalize('NFKC').toLowerCase())).size !== value.profiles.length ||
-      new Set(value.profiles.map(p => p.id)).size !== value.profiles.length) throw Error('Invalid vault data');
+      new Set(value.profiles.map(p => p.id)).size !== value.profiles.length ||
+      // A site opens one profile. Two claims would make the choice a guess.
+      new Set(value.profiles.flatMap(p => p.sites ?? [])).size !== value.profiles.flatMap(p => p.sites ?? []).length) throw Error('Invalid vault data');
 }

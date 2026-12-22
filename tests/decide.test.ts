@@ -79,10 +79,13 @@ it.each([
 it('keeps name, phone and address answers out of other sections and profiles', () => {
   for (const section of ['Student details', 'Work details', 'Guardian', 'Billing address']) {
     for (const label of ['First name', 'Home phone', 'Address line 1']) {
+      // A student section may ask for the student's own name, unchecked.
+      if (section === 'Student details' && label === 'First name') continue;
       expect(decide({ ...base, section, label }, contact).value).toBeUndefined();
     }
   }
-  expect(decide({ ...general, label: 'First name' }, practice).state).toBe('missing');
+  expect(decide({ ...base, label: 'First name' }, contact)).toMatchObject({ state: 'review', value: 'Ada' });
+  expect(decide({ ...general, label: 'First name' }, { ...practice, fullName: 'Practice' }).state).toBe('missing');
   expect(decide({ ...general, label: 'Home phone', kind: 'email' }, contact).value).toBeUndefined();
   expect(decide({ ...general, label: 'City' }, { ...contact,
     details: { ...contact.details, permanentCity: 'Elsewhere' } }).value).toBeUndefined();

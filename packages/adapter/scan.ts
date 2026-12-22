@@ -10,7 +10,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     binding?.active() === true;
   if (!binding || binding.attempted || !active()) return null;
 
-  const blocked = /user[ _-]?(id|name)|\b(sex|age|income)\b|password|passcode|otp|two.?factor|2fa(?!x)|mfa|identity|beneficiary|emergency|guardian|parent|spouse|relative|reference.?contact|referee|nominee|depend[ae]nt|one.?time|verification|authenticat|security|captcha|credit|debit|card|cvv|cvc|cc-|payment|bank|account|routing|iban|swift|tax|government|national.?id|social.?security|ssn|aadha|passport|licen[cs]e|medical|health|disabil|insurance|diagnos|consent|terms|agree|legal|eligib|citizenship|visa|authoriz|declar|signature|gender|religion|caste|birth|\b(pin(?! ?code\b)|pan|tin|dob)\b/i;
+  const blocked = /user[ _-]?(id|name)|\b(sex|age|income)\b|password|passcode|otp|two.?factor|2fa(?!x)|mfa|identity|beneficiary|emergency|guardian|parent|spouse|relative|reference.?contact|referee|nominee|depend[ae]nt|one.?time|verification|authenticat|security|captcha|credit|debit|card|cvv|cvc|cc-|payment|bank|account|routing|iban|swift|tax|government|national.?id|social.?security|ssn|aadha|passport|licen[cs]e|medical|health|disabil|insurance|diagnos|consent|terms|agree|legal|eligib|citizenship|visa|authoriz|declar|signature|gender|religion|caste|ethnic|\brace\b|veteran|sexual|pronouns?|criminal|convict|felony|pregnan|sponsorship|birth|\b(pin(?! ?code\b)|pan|tin|dob)\b/i;
   const unsafeForm = /sign.?in|log.?in|password|payment|checkout|billing|bank|credit.?card/i;
   // Another person's details. Family words count anywhere, including the page
   // title. Role words such as "Supervisor" also name jobs, so they count only
@@ -58,7 +58,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
   }
 
   type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
-  const optionIds = new WeakMap<HTMLOptionElement, string>();
+  const optionIds = new WeakMap<HTMLOptionElement | HTMLInputElement, string>();
   // The scan runs in one go, so the page cannot change under this list. It is
   // dropped afterwards and every check before a write reads the page again.
   const allHeadings = () => Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]'));
@@ -140,6 +140,47 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     return text;
   }
 
+  // Radio buttons with one name are one question. Its first button stands for the
+  // group. The question must be stated by the group itself: an ARIA label, the
+  // legend of a fieldset holding nothing else, or plain text right before the buttons.
+  type Choice = { radios: HTMLInputElement[]; options: HTMLElement[]; text: string; node?: HTMLElement; legend?: true };
+  function choiceFor(input: HTMLInputElement): Choice | undefined {
+    if (!input.name) return;
+    const radios = (Array.from(document.querySelectorAll('input[type=radio]')) as HTMLInputElement[])
+      .filter(radio => radio.name === input.name && radio.form === input.form);
+    const options = radios.map(radio => radio.labels?.length === 1 ? radio.labels[0]! : undefined)
+      .filter((label): label is HTMLLabelElement => !!label);
+    if (radios[0] !== input || radios.length < 2 || radios.length > 12 || options.length !== radios.length) return;
+    const only = (root: Element) => radios.every(radio => root.contains(radio)) &&
+      Array.from(root.querySelectorAll('input:not([type=hidden]),select,textarea')).every(el => radios.includes(el as HTMLInputElement));
+    const group = input.closest<HTMLElement>('[role=radiogroup]');
+    if (group && only(group)) {
+      const ids = clean(group.getAttribute('aria-labelledby') ?? '').split(' ').filter(Boolean);
+      const [node] = ids.map(id => document.getElementById(id));
+      if (ids.length === 1 && node && !options.some(option => option.contains(node))) {
+        return { radios, options, text: clean(node.innerText), node };
+      }
+      const aria = clean(group.getAttribute('aria-label') ?? '');
+      if (!ids.length && aria) return { radios, options, text: aria };
+    }
+    const fieldset = input.closest('fieldset');
+    const legend = fieldset?.querySelector<HTMLElement>(':scope > legend');
+    if (fieldset && legend && only(fieldset)) return { radios, options, text: clean(legend.innerText), node: legend, legend: true };
+    // The smallest box around every button and its label.
+    let box: Element | null = input.parentElement;
+    while (box && ![...radios, ...options].every(node => box!.contains(node))) box = box.parentElement;
+    if (!box) return;
+    let first: Element = options[0]!.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING ? options[0]! : input;
+    while (first.parentElement && first.parentElement !== box) first = first.parentElement;
+    const outer = box.parentElement;
+    const node = first.previousElementSibling ?? (only(box) ? box.previousElementSibling ??
+      (outer && outer !== document.body && only(outer) ? outer.previousElementSibling : null) : null);
+    if (!(node instanceof HTMLElement) || !node.matches('label,p,span,div,strong,b,h2,h3,h4,h5,h6,dt,th,td') ||
+        node.querySelector('input,select,textarea,button,a,[contenteditable]') ||
+        (node instanceof HTMLLabelElement && node.control && !radios.includes(node.control as HTMLInputElement))) return;
+    return { radios, options, text: clean(node.innerText), node };
+  }
+
   // Mixed practice forms may have a separate, non-submitting column.
   function isolatedColumn(input: Control, form: HTMLFormElement) {
     const row = input.parentElement?.parentElement;
@@ -176,16 +217,30 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const kind = input instanceof HTMLSelectElement ? 'select' :
       input instanceof HTMLTextAreaElement ? 'textarea' : input.type;
     if (kind === 'password') return 'protected';
-    if ((kind !== 'email' && kind !== 'text' && kind !== 'tel' && kind !== 'url' &&
-          kind !== 'date' && kind !== 'select' && kind !== 'textarea') ||
+    const choice = kind === 'radio' ? choiceFor(input as HTMLInputElement) : undefined;
+    if ((kind !== 'email' && kind !== 'text' && kind !== 'tel' && kind !== 'url' && kind !== 'number' &&
+          kind !== 'date' && kind !== 'select' && kind !== 'textarea' && !(kind === 'radio' && choice)) ||
         !input.isConnected || input.getRootNode() !== document ||
         input.matches(':disabled,[readonly],[role],[list],[multiple],[aria-readonly=true],[onchange],[oninput]') ||
         // A select is checked below: its first option must be an unselected prompt.
-        (empty && !(input instanceof HTMLSelectElement) &&
-          (input.value !== '' || ('defaultValue' in input && input.defaultValue !== ''))) || !visible(input)) return;
-    const rect = input.getBoundingClientRect();
-    for (const factor of [0.2, 0.5, 0.8]) {
-      if (document.elementFromPoint(rect.x + rect.width * factor, rect.y + rect.height / 2) !== input) return;
+        (empty && !choice && !(input instanceof HTMLSelectElement) &&
+          (input.value !== '' || ('defaultValue' in input && input.defaultValue !== '') || input.validity.badInput)) ||
+        (!choice && !visible(input))) return;
+    if (choice) {
+      // Sites often hide the native button and style its label, so the label is
+      // what must be visible and on top.
+      if ((empty && choice.radios.some(radio => radio.checked || radio.defaultChecked)) ||
+          choice.radios.some(radio => radio.matches(':disabled,[role],[onchange],[oninput],[onclick]') || radio.closest('[hidden],[inert]')) ||
+          (choice.node && !visible(choice.node)) || choice.options.some((option, i) => {
+            const r = option.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return !visible(option) || !(hit && (option.contains(hit) || hit === choice.radios[i]));
+          })) return;
+    } else {
+      const rect = input.getBoundingClientRect();
+      for (const factor of [0.2, 0.5, 0.8]) {
+        if (document.elementFromPoint(rect.x + rect.width * factor, rect.y + rect.height / 2) !== input) return;
+      }
     }
     // aria-labelledby names the field and aria-describedby adds help text. Both
     // may point only at a few plain elements in this document.
@@ -207,15 +262,15 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const helpAll = clean(described.map(node => node.textContent ?? '').join(' '));
     const help = clean(described.filter(node => node.checkVisibility()).map(node => node.innerText).join(' '));
     if ((named.length && !namedText) || help.length > 160) return;
-    const labelNode = named.length ? (input.labels?.length === 1 ? input.labels[0] : undefined) : labelFor(input);
+    const labelNode = choice ? undefined : named.length ? (input.labels?.length === 1 ? input.labels[0] : undefined) : labelFor(input);
     const hint = 'placeholder' in input ? clean(input.placeholder) : '';
-    const aria = clean(input.getAttribute('aria-label') ?? '');
+    const aria = choice ? '' : clean(input.getAttribute('aria-label') ?? '');
     // Without any label element, linked text, an aria-label or else the
     // placeholder names the field. That is weak evidence, so the matcher never
     // preselects it. A select needs more than a placeholder. Search boxes are
     // left out so they do not crowd the review.
-    const labelSource = labelNode ? undefined : named.length ? 'aria-labelledby' : aria ? 'aria-label' : 'placeholder';
-    if (labelNode ? !visible(labelNode) : input.labels?.length ||
+    const labelSource = labelNode || choice ? undefined : named.length ? 'aria-labelledby' : aria ? 'aria-label' : 'placeholder';
+    if (labelNode ? !visible(labelNode) : (!choice && input.labels?.length) ||
         (input instanceof HTMLSelectElement && labelSource === 'placeholder') ||
         input.closest('search,[role=search]') ||
         [aria, hint, input.name, input.id].some(s => /search|\bquery\b|^q$/i.test(s))) return;
@@ -226,8 +281,10 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const labelText = !labelNode ? '' : clean(wrapped ? Array.from(labelNode.childNodes, node =>
       node.nodeType === Node.TEXT_NODE ? node.textContent : '').join(' ') : labelNode.innerText);
     if (labelNode && named.length && labelText !== namedText) return;
-    const label = labelNode ? labelText : namedText || aria || hint;
-    const legend = input.closest('fieldset')?.querySelector(':scope > legend');
+    const label = choice ? choice.text : labelNode ? labelText : namedText || aria || hint;
+    // A legend that asks the radio question itself leaves the section to an outer fieldset.
+    const fieldset = choice?.legend ? input.closest('fieldset')?.parentElement?.closest('fieldset') : input.closest('fieldset');
+    const legend = fieldset?.querySelector(':scope > legend');
     const section = legend instanceof HTMLElement ? clean(legend.innerText) : '';
     const autocomplete = clean(input.getAttribute('autocomplete') ?? '');
     const form = input.form;
@@ -265,7 +322,8 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const context = [document.title, ...owner, ...sections.map(h => h.textContent ?? '')];
     const safeDateKey = (key: string) => birth && /^(dob|birth|birthday|birth[_-]?date|date[_-]?of[_-]?birth)([_-]?(day|month|year|dd|mm|yyyy))?$/i.test(key) ? '' : key;
     const own = [birth ? '' : label, birth && fullDate.test(section) ? '' : section, hint, autocomplete,
-      birth && aria === label ? '' : aria, helpAll, safeDateKey(input.name), safeDateKey(input.id)];
+      birth && aria === label ? '' : aria, helpAll, safeDateKey(input.name), safeDateKey(input.id),
+      ...(choice ? choice.options.map(option => clean(option.innerText)) : [])];
     if ([...own, ...context].some(s => typeof s !== 'string' || s.length > 160 || /[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(s)) || context.length > 12) return;
     const strict = (s: string) => blocked.test(s) || unsafeForm.test(s);
     const relaxed = context.map(s => waive(clean(s)));
@@ -293,7 +351,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     if (controls.some(credential) && !(form && isolatedColumn(input, form)) && !birth) return 'protected';
     const payment = controls.some(card) || relaxed.some((s, i) => s !== clean(context[i]!)) ||
       pressed.some(s => waive(s) !== s);
-    if (input.closest('fieldset')?.parentElement?.closest('fieldset') ||
+    if (fieldset?.parentElement?.closest('fieldset') ||
         form?.matches('[onchange],[oninput]') || input.closest('[onchange],[oninput]')) return;
     if (!label || (aria && aria !== label)) return;
     // Parts grouped by a heading or a shared label carry that text as their section.
@@ -301,8 +359,17 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
       hint, autocomplete, maxLength: 'maxLength' in input ? input.maxLength : -1 };
     if (payment) field.mixedPayment = true;
     if (labelSource) field.labelSource = labelSource;
-    else if (!input.labels?.length) field.adjacent = true;
+    else if (!choice && !input.labels?.length) field.adjacent = true;
     if (help) field.description = help;
+    if (choice) {
+      field.choices = choice.radios.map((radio, i) => {
+        const id = optionIds.get(radio) ?? crypto.randomUUID();
+        optionIds.set(radio, id);
+        return { id, text: clean(choice.options[i]!.innerText) };
+      });
+      if (field.choices.some(c => !c.text || c.text.length > 120) ||
+          new Set(field.choices.map(c => c.text.toLowerCase())).size !== field.choices.length) return;
+    }
     if (input instanceof HTMLSelectElement) {
       // The first option must be an empty prompt: blank, dashes, "Select…",
       // "Choose…", the label itself or a date part such as "Month" or "YYYY".
@@ -335,6 +402,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const form = input.form;
     const label = labelFor(input);
     const options = input instanceof HTMLSelectElement ? Array.from(input.options) : [];
+    const radios = field.kind === 'radio' ? choiceFor(input as HTMLInputElement)?.radios ?? [] : [];
     const caption = captionFor(input, form);
     // A changed heading can mean the form now asks about someone else, or about
     // another address, even when the new wording is not protected.
@@ -347,6 +415,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const signature = () => JSON.stringify([input.id, input.name, input.required, input.inputMode,
       ...['pattern', 'minlength', 'min', 'max', 'step', 'value'].map(k => input.getAttribute(k)),
       form?.getAttribute('action'), form?.getAttribute('method'), options.map(o => [o.label, o.value, o.disabled, o.hidden]),
+      radios.map(r => [r.value, r.disabled, r.isConnected]),
       headingContext(), caption?.isConnected && clean(caption.textContent ?? '')]);
     const original = signature();
     const section = input.closest('fieldset');
@@ -387,6 +456,16 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
       if (consumed) return 'skipped';
       consumed = true;
       if (!unchanged(true) || !input.willValidate) return 'skipped';
+      if (field.kind === 'radio') {
+        const chosen = radios.find(radio => optionIds.get(radio) === command.value);
+        if (!chosen) return 'skipped';
+        if (!active() || Date.now() >= deadline) return 'expired';
+        // Frameworks listen for the click, so press the button as a person would.
+        // A pressed button cannot be reliably cleared again, so undo skips it.
+        chosen.click();
+        await new Promise(resolve => setTimeout(resolve, 120));
+        return chosen.checked && unchanged(false) ? 'verified' : 'uncertain';
+      }
       let value = command.value;
       if (input instanceof HTMLSelectElement) {
         option = options.find(o => optionIds.get(o) === command.value);
@@ -443,6 +522,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const legend = input.closest('fieldset');
     if (label && controls.some((el, i) => labels[i] === label && el !== input && el.type === input.type &&
         el.closest('fieldset') === legend && governingFor(el, form) === governing)) field.repeated = true;
+    if (field.kind === 'radio') return;
     // A number saved with "+" would repeat the code chosen in a picker beside it.
     const at = controls.indexOf(input);
     if ([controls[at - 1], controls[at + 1]].some(el => el && (
@@ -454,6 +534,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
   const nodes = document.querySelectorAll('input,textarea,select,[contenteditable=true]');
   const start = performance.now();
   let singleForm = document.forms.length === 1;
+  const seenRadios = new Map<HTMLFormElement | null, Set<string>>();
   for (let index = 0; index < nodes.length; index++) {
     if (index === 500 || scan.fields.length === 100 || performance.now() - start > 200) {
       scan.truncated = true;
@@ -462,6 +543,13 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const input = nodes[index];
     if (!(input instanceof HTMLInputElement || input instanceof HTMLSelectElement ||
         input instanceof HTMLTextAreaElement)) { scan.skipped++; continue; }
+    // Count a group of buttons once, at its first button.
+    if (input.type === 'radio' && input.name) {
+      const names = seenRadios.get(input.form) ?? new Set();
+      seenRadios.set(input.form, names);
+      if (names.has(input.name)) continue;
+      names.add(input.name);
+    }
     const field = describe(input, crypto.randomUUID());
     if (field === 'protected') scan.protectedCount++;
     else if (!field) scan.skipped++;

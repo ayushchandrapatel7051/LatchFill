@@ -1,6 +1,6 @@
 # LatchFill Privacy Policy
 
-Effective December 21, 2026 · Desktop Chrome extension
+Effective December 22, 2026 · Desktop Chrome extension
 
 LatchFill helps you review and fill web forms. It matches answers on your device. You can try a temporary profile or save one in an encrypted local vault. No LatchFill account is required.
 
@@ -19,6 +19,7 @@ You decide which details to enter. These can include a profile nickname, name, b
 - **Temporary use.** Unsaved answers and review choices are kept in memory for the review. Closing the popup ends the review and undo. A review expires after two minutes. Answers already inserted on the website may remain there.
 - **Saved profiles.** When you choose to save, LatchFill encrypts your profiles and remembered fields together with AES-256-GCM in your browser profile's local IndexedDB storage. The vault identifier, format, revision, encryption parameters and encrypted record size remain visible. LatchFill does not sync the vault across devices.
 - **Remembered fields.** If you choose to remember a mapping, LatchFill stores the site's origin, a fingerprint of the form structure and field position, a reference to the selected custom answer, the date and a format version in the vault. This lets it suggest that answer for the same form and profile later. It does not save the full page URL in the mapping.
+- **Remembered sites.** When you have several profiles and leave **Remember my choice for this site** ticked, LatchFill stores the site's origin with that profile in the encrypted vault, so the profile opens there next time. Untick the box to store nothing. Settings lists these sites under **Opens automatically on**, where you can forget each one.
 - **Unlocking.** LatchFill uses your passphrase locally to derive an encryption key. It does not save your passphrase. After you create, unlock or restore a vault, the derived key stays in Chrome's memory-only extension session storage until you lock the vault, quit the browser, reload or update the extension, change the passphrase, reset the vault or restore another backup. Restoring uses the backup passphrase you entered to verify the file. There is no idle timeout. Anyone using the same browser profile can access unlocked answers. Choose **Lock now** before sharing your device. Closing one window may leave Chrome running.
 
 ## Who receives information
@@ -35,7 +36,7 @@ LatchFill's use and transfer of information received from Google APIs complies w
 
 ## Retention, deletion and backups
 
-Saved data stays in your browser profile until you edit or delete it, reset the vault or remove the extension's local data. Use **Profiles** in settings to edit or delete a profile or forget a remembered field. Deleting a profile also removes its mappings. Use **Vault and backup** to change the passphrase or reset the local vault.
+Saved data stays in your browser profile until you edit or delete it, reset the vault or remove the extension's local data. Use **Profiles** in settings to edit or delete a profile or forget a remembered field or site. Deleting a profile also removes its mappings and sites. Use **Vault and backup** to change the passphrase or reset the local vault.
 
 An exported backup is an encrypted file saved where you choose. LatchFill reads a backup you select locally to verify it or restore it into an empty vault. Changing the passphrase or deleting local data does not change older backups. Protect or delete those copies separately. The developer cannot recover a lost passphrase. Removing local data does not erase information already shared with websites.
 

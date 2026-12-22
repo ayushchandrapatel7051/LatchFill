@@ -65,7 +65,11 @@ async function walk(key, extension) {
     const wanted = new Map();
     const want = (section, label, value) => { if (value) wanted.set(section, [...wanted.get(section) ?? [], [label, value]]); };
     for (const [section, value] of Object.entries(person.modules ?? {})) want(section, modules[section], value);
-    for (const [name, value] of Object.entries(person.details ?? {})) if (name !== 'birthDate') want(details[name][0], details[name][1], value);
+    for (const [name, value] of Object.entries(person.details ?? {})) {
+      if (name === 'birthDate') continue;
+      if (details[name][0] === 'Basic') { if (value) await put(settings, details[name][1], value); }
+      else want(details[name][0], details[name][1], value);
+    }
     await settings.locator('summary').filter({ hasText: 'All sections' }).click();
     for (const [section, entries] of wanted) {
       const card = settings.locator('details.module').filter({ has: settings.locator('summary span', { hasText: new RegExp('^' + section + '$') }) });
@@ -97,7 +101,7 @@ async function walk(key, extension) {
       const view = chrome.extension.getViews({ type: 'popup' })[0];
       if (!view) return undefined;
       const { document: page } = view;
-      const button = name => [...page.querySelectorAll('button')].find(b => b.textContent.trim() === name || b.textContent.trim().startsWith(name));
+      const button = name => [...page.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') ?? b.textContent.trim()).startsWith(name));
       if (action === 'text') return page.body?.innerText;
       if (action === 'press') { button(args[0]).click(); return true; }
       if (action === 'type') {
@@ -211,8 +215,10 @@ async function walk(key, extension) {
     assert.equal(await site.evaluate(id => fetch(`chrome-extension://${id}/review.html`).then(() => true, () => false), id), false);
     await close();
 
-    // Task 5. Lock. The next review asks for the passphrase and refuses a wrong one.
-    await visit('workshop', 'Choose a profile');
+    // Task 5. Lock. The site remembers Dev, never the first person. The next
+    // review asks for the passphrase and refuses a wrong one.
+    const again = await visit('workshop', 'Review answers');
+    for (const fact of own) assert.ok(!again.includes(fact), "The wrong profile opened on a remembered site");
     await popup('press', 'Lock now');
     await settings.waitForFunction(async () => !chrome.extension.getViews({ type: 'popup' }).length &&
       !Object.keys(await chrome.storage.session.get(null)).length);
@@ -223,7 +229,7 @@ async function walk(key, extension) {
     await see('Could not open the vault.');
     await popup('type', 'input[name=phrase]', phrase);
     await popup('press', 'Unlock');
-    await see('Choose a profile');
+    assert.ok((await see('Review answers')).includes('Dev Rao'));
     await close();
     const stored = await settings.evaluate(async () => {
       const db = await new Promise((done, fail) => { const r = indexedDB.open('latchfill'); r.onsuccess = () => done(r.result); r.onerror = fail; });

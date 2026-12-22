@@ -101,7 +101,7 @@ The samples live in `fixtures/samples.ts`. They use `sample.example` addresses a
 
 **Quick setup** lets you enter details for a single review. That profile is discarded when you close or refresh the tab. To keep the profile, choose **Save in vault**. You unlock once per browser session. Use **Lock now** before sharing the browser.
 
-When several profiles exist, each review starts with a profile picker. **Switch profile** in the bottom bar returns to it before you approve a batch. Changing profiles discards selections and scans the original document again. Close a completed batch before you start another review.
+When several profiles exist, the first review on a site starts with a profile picker. Leave **Remember my choice for this site** ticked and that profile opens there next time. The site is stored in the encrypted vault, and **Settings** lists remembered sites so you can forget them. Click the profile name at the top of the popup to switch before you approve a batch. Changing profiles discards selections and scans the original document again. Close a completed batch before you start another review.
 
 <details>
 <summary><strong>What the matcher recognises</strong></summary>
@@ -114,7 +114,11 @@ When several profiles exist, each review starts with a profile picker. **Switch 
   - fields labelled only by placeholder text, `aria-label` or `aria-labelledby`;
   - fields with help text (`aria-describedby`);
   - fields whose placeholder only shows an example answer.
-- Custom details must be selected by hand.
+- School and college questions such as "10th percentage", "Branch", "CGPA (out of 10)" and "College name". Under an education heading, exact answers start checked. Without one they start unchecked.
+- Experience in months or years. Months that are not whole years are offered as completed or decimal years, and you choose.
+- First and last name taken from your full name, for review only, when you haven't saved them separately.
+- Custom details, when the form asks in the same words. "Expected CTC" matches "Expected salary", but "Notice" does not match "Notice period". They always start unchecked.
+- Number boxes take digits only. Yes/No and other option buttons are answered only by a saved custom detail that matches one option. Undo cannot clear a chosen button.
 
 </details>
 
@@ -124,7 +128,7 @@ When several profiles exist, each review starts with a profile picker. **Switch 
 <br>
 
 - When a form asks for **Email** or **City** and the profile has several possible answers, use **Choose a saved answer** in that row. Check the row and click **Fill selected** after reviewing it. Changing the answer clears its checkbox.
-- **Enter once** lets you type a one-time answer for supported contact and address fields without saving it.
+- **Enter once** and **Choose answer** let you type an answer for this review only. With a saved profile you can also choose **Save to profile and use**, which shows the value it replaces.
 - On supported low-risk text questions, **Choose answer** offers a one-time value or a skip. With an unlocked profile, **Save and use** saves a named custom detail.
 - **Remember this field on this form** is a separate opt-in for complete forms that can be told apart from others. Remembered suggestions start unchecked. Revoke them under **Switch profile**.
 - Protected fields have no override.
@@ -220,23 +224,23 @@ LatchFill does not offer your answers for someone else.
 | --- | --- |
 | **Browsers** | Desktop Chrome with Manifest V3. Tested in Google Chrome 159 and Brave 159 on Linux. Windows and macOS have not been tested yet. |
 | **Pages** | HTTPS pages only. Only the top-level document is reviewed, so forms inside frames are ignored. `http:`, `chrome://` and `about:` pages show **No form connected**. Incognito is not allowed. |
-| **Controls** | Native `input`, `select` and `textarea` elements. Custom-built dropdowns, date pickers and rich text editors are left for you to fill by hand. |
+| **Controls** | Native text, number and date inputs, `select`, `textarea` and radio buttons. Checkboxes, custom-built dropdowns, date pickers and rich text editors are left for you to fill by hand. |
 | **Language** | Labels are matched in English. |
 | **Education** | One academic program per profile. |
 | **Sync** | None. The vault stays in one browser profile. Use an encrypted backup to move it. |
 
-**Benchmark results** (`pnpm bench --strict`, 13 scenario pages, latest run on 2026-12-22):
+**Benchmark results** (`pnpm bench --strict`, 14 scenario pages, latest run on 2026-12-22):
 
 | Measure | Result |
 | --- | --- |
-| Fields that should be filled | 203 of 204 correct: 61 pre-checked, 142 after you tick them |
+| Fields that should be filled | 221 of 222 correct: 62 pre-checked, 159 after you tick them |
 | Wrong or unsafe answers | 0 |
-| Fields that must stay untouched | 146 of 146 unchanged. 21 of them had an unchecked offer with a warning about the section |
-| Undo | 203 of 203 verified writes restored |
+| Fields that must stay untouched | 153 of 153 unchanged. 21 of them had an unchecked offer with a warning about the section |
+| Undo | 218 of 218 verified writes restored. Chosen buttons are not undone |
 
 The one failure is a page that rewrites a phone number after it is filled. LatchFill treats that write as uncertain and stops the batch, as designed.
 
-**Synthetic evaluation** (`pnpm eval`, 137 invented forms and 12 invented people, 2026-12-22): 364 answers started checked and none was wrong. 364 of 488 answerable fields (74.6%) were pre-checked, 77 more were correct after a tick and 47 were not offered. The forms and the expected answers were written by the same automated process, not by independent people, so these counts do not predict accuracy on real sites.
+**Synthetic evaluation** (`pnpm eval`, 137 invented forms and 12 invented people, 2026-12-22): 364 answers started checked and none was wrong. 364 of 488 answerable fields (74.6%) were pre-checked, 80 more were correct after a tick and 44 were not offered. The forms and the expected answers were written by the same automated process, not by independent people, so these counts do not predict accuracy on real sites.
 
 **Known limits.**
 
@@ -332,13 +336,14 @@ CHROMIUM_PATH=/usr/bin/brave-browser pnpm test:e2e
 - names, email and phone;
 - addresses, as text and dropdowns;
 - work and education;
+- everyday job and college questions, number boxes and option buttons;
 - label layouts;
 - an Indian admission form and a framework-controlled form;
 - forms about other people and unfamiliar section headings;
 - protected traps;
 - unseen wordings.
 
-Every control carries `data-expect` with the value it should end up with, or an empty value when it must be left alone. Two fictional profiles in `tests/bench/profiles.ts` supply the answers.
+Every control carries `data-expect` with the value it should end up with, or an empty value when it must be left alone. Three fictional profiles in `tests/bench/profiles.ts` supply the answers.
 
 ```sh
 CHROMIUM_PATH=/usr/bin/brave-browser pnpm bench             # all pages

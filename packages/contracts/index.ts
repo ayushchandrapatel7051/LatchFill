@@ -17,6 +17,8 @@ export type Profile = {
   modules?: Readonly<Partial<Record<ModuleKey, string>>>;
   collegeEmail?: string;
   personalEmail?: string;
+  /** Sites where this profile opens without asking. Stored only in the encrypted vault. */
+  sites?: readonly string[];
   results: readonly { semester: number; metric: 'CGPA' | 'SGPA'; scale: number; value: string }[];
 };
 
@@ -32,5 +34,8 @@ export type Binding = {
   created: string;
 };
 
-export type DetailKey = 'givenName' | 'familyName' | 'middleInitial' | 'homePhone' | 'workPhone' | 'street' | 'street2' | 'state' | 'country' | 'postalCode' | 'school10' | 'school12' | 'usn' | 'gradYear' | 'branch' | 'workEmail'
+export type DetailKey = 'givenName' | 'familyName' | 'middleName' | 'middleInitial' | 'degree' | 'linkedin' | 'github' | 'homePhone' | 'workPhone' | 'street' | 'street2' | 'state' | 'country' | 'postalCode' | 'school10' | 'school12' | 'usn' | 'gradYear' | 'branch' | 'workEmail'
   | 'workTitle' | 'experienceMonths' | 'permanentCity' | 'mailingCity' | 'orcid' | 'birthDate' | 'availableDate';
+
+/** One place in a profile that can hold a typed answer. */
+export type Slot = 'fullName' | 'phone' | 'personalEmail' | 'collegeEmail' | DetailKey | `section:${ModuleKey}`;

@@ -36,4 +36,25 @@ export const benchProfiles: Record<string, Profile> = {
     modules: { Address: 'Bengaluru', Education: 'Lakeside College' },
     results: [],
   },
+  everyday: {
+    id: '3c9f1b52-7a4d-4e8b-9f06-5b1d2c3e4f50',
+    title: 'Bench · Rohan Mehta',
+    fullName: 'Rohan Mehta',
+    phone: '+1 202-555-0111',
+    personalEmail: 'rohan.mehta@mail.bench.example',
+    details: {
+      school10: '85.00', school12: '81.20', gradYear: '2026', branch: 'Electronics', degree: 'B.Tech', experienceMonths: '24',
+      street: '7B Sunrise Road', state: 'Maharashtra', postalCode: '411045', country: 'India',
+      linkedin: 'https://links.bench.example/rohan', github: 'https://code.bench.example/rohan',
+    },
+    modules: { Address: 'Pune', Education: 'Westbrook University' },
+    results: [{ semester: 7, metric: 'CGPA', scale: 10, value: '8.26' }, { semester: 8, metric: 'CGPA', scale: 10, value: '8.30' }],
+    custom: [
+      { id: '7d0a9c1e-1b2c-4d3e-8f4a-5b6c7d8e9f01', label: 'Notice period', value: '30 days' },
+      { id: '7d0a9c1e-1b2c-4d3e-8f4a-5b6c7d8e9f02', label: 'Expected CTC', value: '600000' },
+      { id: '7d0a9c1e-1b2c-4d3e-8f4a-5b6c7d8e9f03', label: 'Willing to relocate', value: 'Yes' },
+      { id: '7d0a9c1e-1b2c-4d3e-8f4a-5b6c7d8e9f04', label: 'Work mode', value: 'Hybrid' },
+      { id: '7d0a9c1e-1b2c-4d3e-8f4a-5b6c7d8e9f05', label: 'Can work night shifts', value: 'No' },
+    ],
+  },
 };

@@ -1,5 +1,5 @@
 import { Heading } from './Heading';
-import { details, detailKeys, validDetail, validResults } from '../../../packages/profiles/details';
+import { details, detailKeys, links, tidyLink, validDetail, validResults } from '../../../packages/profiles/details';
 import { useState } from 'react';
 import type { CustomFact, ModuleKey, Profile } from '../../../packages/contracts';
 import { modules, roleList, safeLabel, sections, type Role } from '../../../packages/profiles/setup';
@@ -24,7 +24,7 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
   const [roles, choose] = useState<Role[]>([]);
   const [extra, add] = useState<ModuleKey[]>([...new Set<ModuleKey>([
     ...Object.keys(initial?.modules ?? {}) as ModuleKey[],
-    ...detailKeys.filter(k => k !== 'birthDate' && initial?.details?.[k]).map(k => details[k][0]),
+    ...detailKeys.filter(k => initial?.details?.[k]).map(k => details[k][0]).filter(key => key !== 'Basic'),
     ...((initial?.results.length ?? 0) > 0 ? ['Education' as const] : []),
   ])]);
   const [answers, update] = useState<Partial<Record<ModuleKey, string>>>(initial?.modules ?? {});
@@ -46,7 +46,7 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
     edit(custom.map(item => item.id === id ? { ...item, ...patch } : item));
   }
 
-  const count = (key: ModuleKey) => [answers[key], ...detailKeys.filter(k => k !== 'birthDate' && details[k][0] === key).map(k => facts[k]),
+  const count = (key: ModuleKey) => [answers[key], ...detailKeys.filter(k => details[k][0] === key).map(k => facts[k]),
     ...(key === 'Education' ? results.map(r => r.value) : [])].filter(Boolean).length;
   return <section className="screen setup" onKeyDown={e => {
     if (e.key === 'Escape' && !busy) cancel();
@@ -68,14 +68,16 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
         warn('Use distinct, non-sensitive labels and fill each custom answer or remove it.');
         return;
       }
-      if (!validResults(results) || detailKeys.some(key => !validDetail(key, facts[key] ?? ''))) {
-        warn('Check years, percentages, contact formats and unique semester results against their scales.');
+      const saved = { ...facts };
+      for (const key of links) if (saved[key]) saved[key] = tidyLink(saved[key]);
+      if (!validResults(results) || detailKeys.some(key => !validDetail(key, saved[key] ?? ''))) {
+        warn('Check years, percentages, links, contact formats and unique semester results against their scales.');
         return;
       }
       useOnce({
         ...initial, id: initial?.id ?? crypto.randomUUID(), title: get('title') || 'Personal', fullName: get('fullName'),
         phone: get('phone'), personalEmail: get('personalEmail'), collegeEmail: college.trim(),
-        results, details: facts, custom, modules: answers,
+        results, details: saved, custom, modules: answers.Social ? { ...answers, Social: tidyLink(answers.Social) } : answers,
         bindings: (initial?.bindings ?? []).filter(b => custom.some(c => c.id === b.customId)),
       });
     }}>
@@ -91,6 +93,9 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
         <div className="grid-2">
           <label className="field"><span>Profile nickname</span><input name="title" maxLength={60} defaultValue={initial?.title ?? 'Personal'} /></label>
           <label className="field"><span>Full name</span><input name="fullName" defaultValue={initial?.fullName} maxLength={160} /></label>
+          {(['givenName', 'middleName', 'familyName', 'middleInitial'] as const).map(key => <label key={key} className="field">
+            <span>{details[key][1]}</span><input maxLength={160} value={facts[key] ?? ''}
+              onChange={e => detail({ ...facts, [key]: e.target.value })} /></label>)}
           <label className="field"><span>Date of birth</span><input type="date" value={facts.birthDate ?? ''}
             onChange={e => detail({ ...facts, birthDate: e.target.value })} /></label>
           <label className="field"><span>Personal email</span><input name="personalEmail" defaultValue={initial?.personalEmail} type="email" maxLength={254} /></label>
@@ -111,7 +116,7 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
         <div className="grid-2">
           <label className="field"><span>{modules[key]}</span><input maxLength={256} value={answers[key] ?? ''}
             onChange={event => update({ ...answers, [key]: event.target.value })} /></label>
-          {detailKeys.filter(k => k !== 'birthDate' && details[k][0] === key).map(k => <label key={k} className="field">
+          {detailKeys.filter(k => details[k][0] === key).map(k => <label key={k} className="field">
             <span>{details[k][1]}</span><input maxLength={256} value={facts[k] ?? ''}
               onChange={e => detail({ ...facts, [k]: e.target.value })} />
           </label>)}
@@ -139,7 +144,7 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
       </details>)}
       <fieldset className="card">
         <legend>Custom details</legend>
-        <p className="muted">Use plain text only. Custom answers are never selected automatically.</p>
+        <p className="muted">For questions a form asks in the same words, such as “Notice period” or “Willing to relocate”. LatchFill offers them unticked.</p>
         {custom.map(item => <div key={item.id} className="grid-2 custom-row">
           <label className="field"><span>Custom label</span><input maxLength={80} value={item.label}
             onChange={e => change(item.id, { label: e.target.value })} /></label>

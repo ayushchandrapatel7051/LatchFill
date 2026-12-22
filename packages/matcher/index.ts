@@ -1,8 +1,10 @@
 import { countryOf, sameCountry, sameState } from './country';
 import { birthNumber, birthPart, birthSection, formatDate, formatPart, optionNumber, optionsPart, parseFormat, splitFormat } from './dates';
 import { validDetail } from '../profiles/details';
-import type { Decision, Profile } from '../contracts';
+import type { Decision, Profile, Slot } from '../contracts';
 import type { Field } from '../contracts/fields';
+import { degreeOption, gradePointScale, schoolLevel } from './study';
+import { customFor, fit, protectedText } from './saved';
 
 export function initiallySelected(decision: Decision): boolean {
   return decision.state === 'ready';
@@ -14,6 +16,21 @@ export type Suggestion = Decision & {
   optionId?: string;
   entry?: EntryFormat;
   alternatives?: { label: string; value: string }[];
+  /** Where a typed answer to this question belongs in the profile. */
+  slot?: Slot;
+};
+
+const slots: Record<string, Slot> = {
+  'person.fullName': 'fullName', 'contact.phone': 'phone', phone: 'phone',
+  'contact.personalEmail': 'personalEmail', 'contact.collegeEmail': 'collegeEmail', workEmail: 'workEmail',
+  givenName: 'givenName', middleName: 'middleName', familyName: 'familyName', middleInitial: 'middleInitial',
+  homePhone: 'homePhone', workPhone: 'workPhone', street: 'street', street2: 'street2', state: 'state',
+  country: 'country', postalCode: 'postalCode', currentCity: 'section:Address', 'current address': 'section:Address',
+  'permanent address': 'permanentCity', 'mailing address': 'mailingCity', preferredCity: 'section:Preferences',
+  institution: 'section:Education', degree: 'degree', branch: 'branch', gradYear: 'gradYear', school10: 'school10',
+  school12: 'school12', usn: 'usn', employer: 'section:Employment', workTitle: 'workTitle', months: 'experienceMonths',
+  teaching: 'section:Teaching', research: 'section:Research', orcid: 'orcid', skills: 'section:Skills',
+  project: 'section:Projects', portfolio: 'section:Social', linkedin: 'linkedin', github: 'github',
 };
 
 export function validEntry(format: EntryFormat, value: string, maxLength: number) {
@@ -69,6 +86,24 @@ const aliases = new Map([
   ['college name', 'institution'], ['university name', 'institution'], ['name of institution', 'institution'],
   ['institution name', 'institution'], ['institute', 'institution'], ['year of graduation', 'graduation year'],
   ['year of passing', 'graduation year'], ['passing year', 'graduation year'], ['passout year', 'graduation year'],
+  ['passing out year', 'graduation year'], ['year of completion', 'graduation year'], ['completion year', 'graduation year'],
+  ['expected graduation year', 'graduation year'], ['expected year of graduation', 'graduation year'],
+  ['name of college', 'institution'], ['name of the college', 'institution'], ['name of university', 'institution'],
+  ['name of the university', 'institution'], ['name of the institution', 'institution'], ['name of institute', 'institution'],
+  ['institute name', 'institution'], ['current college', 'institution'], ['current university', 'institution'],
+  ['branch', 'degree branch'], ['branch of study', 'degree branch'], ['branch name', 'degree branch'],
+  ['branch / specialization', 'degree branch'], ['branch/specialization', 'degree branch'],
+  ['specialization', 'field of study'], ['specialisation', 'field of study'], ['stream', 'field of study'],
+  ['area of study', 'field of study'], ['major', 'field of study'], ['discipline', 'field of study'],
+  ['degree name', 'degree'], ['name of degree', 'degree'], ['course name', 'course'], ['name of course', 'course'],
+  ['programme', 'course'], ['program', 'course'], ['qualification', 'highest qualification'],
+  ['highest degree', 'highest qualification'], ['highest education', 'highest qualification'],
+  ['highest level of education', 'highest qualification'], ['educational qualification', 'highest qualification'],
+  ['education qualification', 'highest qualification'], ['highest educational qualification', 'highest qualification'],
+  ['linkedin', 'linkedin url'], ['linkedin profile', 'linkedin url'], ['linkedin profile url', 'linkedin url'],
+  ['linkedin link', 'linkedin url'], ['linkedin profile link', 'linkedin url'], ['linkedin id', 'linkedin url'],
+  ['github', 'github url'], ['github profile', 'github url'], ['github profile url', 'github url'],
+  ['github link', 'github url'], ['github profile link', 'github url'], ['github account', 'github url'],
 ]);
 const secondLine = /^(?:address line 2|address 2|apartment|apt|suite|flat)(?: (?:apartment|apt|suite|unit|building|floor|number|no))*(?: etc)?$/;
 function canonical(label: string): string {
@@ -85,6 +120,7 @@ function canonical(label: string): string {
 function example(hint: string, label: string) {
   if (/^(?:e\.?g\.?|eg|ex|example|for example|such as)\b/.test(hint)) return true;
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(hint)) return /email/.test(label);
+  if (/^(?:https?:? ?\/\/|www\.)\S+$/.test(hint)) return /\burl$|website|homepage/.test(label);
   return /^\+?[\d\s().-]{3,}$/.test(hint) && /phone|mobile|tel|cell|number|zip|postal|post ?code|pin ?code|year/.test(label);
 }
 const dateHint = (hint: string) => !!parseFormat(hint) || /^(d{1,2}|m{1,2}|yy|yyyy)$/.test(hint);
@@ -120,7 +156,7 @@ function restates(hint: string, label: string) {
 
 export function decide(field: Field, profile: Profile): Suggestion {
   const notes: Notes = {};
-  const result = match(field, profile, notes);
+  const result = savedDetail(field, profile, match(field, profile, notes));
   // A saved answer may still belong to someone else on this form. Say so on
   // every offer, and never preselect one.
   const doubt = field.about ? ' Check who “' + field.about + '” asks about.' :
@@ -152,6 +188,21 @@ export function decide(field: Field, profile: Profile): Suggestion {
   return result;
 }
 
+// A saved custom detail answers a question with the same words. It always starts
+// unchecked: the label matches, but only the user knows the answer still fits.
+function savedDetail(field: Field, profile: Profile, result: Suggestion): Suggestion {
+  if (result.state === 'skip' || result.value || result.alternatives?.length ||
+      !['', 'on', 'off', 'url'].includes(normalize(field.autocomplete)) ||
+      protectedText(field.label, field.section, field.hint)) return result;
+  const fact = customFor(profile, field.label);
+  const answer = fact && fit(field, fact.value);
+  if (!fact) return result;
+  if (!answer) return { ...result, state: 'review', reason: 'Your saved detail “' + fact.label + '” does not fit this field.' };
+  const unit = /\([^)]*\)/.exec(field.label)?.[0];
+  return { ...result, ...answer, state: 'review', factKey: 'custom',
+    reason: 'Saved detail · ' + fact.label + '. Confirm' + (unit && !/required|optional|mandatory/i.test(unit) ? ' it fits ' + unit : '') + '.' };
+}
+
 type Notes = { example?: true };
 function match(field: Field, profile: Profile, notes: Notes): Suggestion {
   const { handle, kind, maxLength } = field;
@@ -174,15 +225,20 @@ function match(field: Field, profile: Profile, notes: Notes): Suggestion {
   const abstain = (state: Decision['state'], reason: string): Suggestion =>
     ({ handle, state, reason, evidence });
   const suggest = (factKey: string, value: string | undefined, reason: string): Suggestion => {
-    if (!value) return abstain('missing', 'No matching answer in this profile.');
+    const slot = slots[factKey];
+    if (!value) return { ...abstain('missing', 'No matching answer in this profile.'), ...(slot && { slot }) };
+    if (kind === 'number' && !/^\d+(\.\d+)?$/.test(value)) {
+      return abstain('review', 'This field accepts only digits.');
+    }
     if (value.length > 1024 || (maxLength >= 0 && value.length > maxLength)) {
       return abstain('review', 'Answer exceeds the field length.');
     }
-    return { handle, state: 'ready', reason, evidence, factKey, value };
+    return { handle, state: 'ready', reason, evidence, factKey, value, ...(slot && { slot }) };
   };
-  if (/password|otp|one.time|payment|card|\bcc-|consent|agree|terms|medical|government|legal|verification|security|bank|tax|captcha/.test(
-    [label, section, hint, token].join(' '))) return abstain('skip', 'Protected field.');
+  if (protectedText(label, section, hint, token)) return abstain('skip', 'Protected field.');
   if (!label) return abstain('skip', 'No label.');
+  // Buttons take only their own options. Only a saved detail can answer them.
+  if (kind === 'radio') return abstain('review', 'Choose this on the site.');
   const student = /^(student|education|academic|college)( details| information)?$/.test(section);
   const conflict = () => abstain('review', 'Check the field context and format.');
   const birth = (kind === 'select' || kind === 'date' || kind === 'text') && birthPart(label, section, token);
@@ -232,6 +288,10 @@ function match(field: Field, profile: Profile, notes: Notes): Suggestion {
   const research = /^(research|researcher)( details| information)?$/.test(section);
   const teaching = /^(teacher|teaching|faculty)( details| information)?$/.test(section);
   const text = kind === 'text';
+  const typed = text || kind === 'number';
+  // Without an education heading the same words can mean something else.
+  const studied = student || general;
+  const study = (row: Suggestion) => student ? row : reviewOnly(row);
   const d = profile.details;
   const m = profile.modules;
   function reviewOnly(row: Suggestion): Suggestion {
@@ -262,13 +322,25 @@ function match(field: Field, profile: Profile, notes: Notes): Suggestion {
     if (matches?.length !== 1 || !matches[0]) return abstain('review', 'No unique matching address option.');
     return { ...reviewOnly(suggest(key, matches[0].text, 'Confirm current ' + key + '.')), optionId: matches[0].id };
   }
+  if (kind === 'select' && studied && /^(degree|course|highest qualification)$/.test(label)) {
+    if (!d?.degree) return abstain('missing', 'No degree in this profile.');
+    const option = degreeOption(field.choices ?? [], d.degree);
+    if (!option) return abstain('review', 'No unique option matches your saved degree.');
+    return { ...reviewOnly(suggest('degree', option.text, 'Confirm your degree · Saved as ' + d.degree + '.')), optionId: option.id };
+  }
+  if (kind === 'select' && studied && /^(degree branch|field of study)$/.test(label)) {
+    if (!d?.branch) return abstain('missing', 'No degree branch in this profile.');
+    const answer = fit(field, d.branch);
+    if (!answer?.optionId) return abstain('review', 'No unique option matches your saved branch.');
+    return { ...reviewOnly(suggest('branch', answer.value, 'Confirm your degree branch.')), optionId: answer.optionId };
+  }
   if (kind === 'select') {
-    if (!student || label !== 'graduation year') return conflict();
+    if (!studied || label !== 'graduation year') return conflict();
     const year = d?.gradYear;
     if (!year) return abstain('missing', 'No graduation year.');
     const matches = field.choices?.filter(c => c.text === year);
     if (matches?.length !== 1 || !matches[0]) return conflict();
-    return { ...suggest('gradYear', year, 'Education · Exact graduation option.'), optionId: matches[0].id };
+    return { ...study(suggest('gradYear', year, 'Education · Exact graduation option.')), optionId: matches[0].id };
   }
   if (kind === 'date' && (general || student)) {
     if (label === 'available date') return reviewOnly(suggest('availableDate', d?.availableDate, 'Confirm availability.'));
@@ -276,25 +348,26 @@ function match(field: Field, profile: Profile, notes: Notes): Suggestion {
   if (kind === 'textarea' && (general || student) && label === 'skills') {
     return reviewOnly(suggest('skills', m?.Skills, 'Check formatting before sharing skills.'));
   }
-  if (text && student) {
-    if (/^(ssc|class (10|x)) (percentage|marks in %)$/.test(label)) {
-      return suggest('school10', d?.school10, 'Education · Class 10 percentage.');
-    }
-    if (/^(hsc|class (12|xii)|xii) (percentage|marks in %)$/.test(label)) {
-      return suggest('school12', d?.school12, 'Education · Class 12 percentage.');
-    }
-    if (label === 'graduation year') return suggest('gradYear', d?.gradYear, 'Education · Graduation year.');
-    if (label === 'degree branch') return suggest('branch', d?.branch, 'Education · Degree branch.');
-    if (label === 'institution') return suggest('institution', m?.Education, 'Education · Institution.');
+  if (typed && studied) {
+    const level = schoolLevel(label);
+    if (level === 10) return study(suggest('school10', d?.school10, 'Education · Class 10 percentage.'));
+    if (level === 12) return study(suggest('school12', d?.school12, 'Education · Class 12 percentage.'));
+    if (label === 'graduation year') return study(suggest('gradYear', d?.gradYear, 'Education · Graduation year.'));
+    if (label === 'degree branch') return study(suggest('branch', d?.branch, 'Education · Degree branch.'));
+    if (label === 'field of study') return reviewOnly(suggest('branch', d?.branch, 'Confirm your degree branch.'));
+    if (label === 'degree') return study(suggest('degree', d?.degree, 'Education · Degree.'));
+    if (/^(course|highest qualification)$/.test(label)) return reviewOnly(suggest('degree', d?.degree, 'Confirm your degree.'));
+    if (label === 'institution') return study(suggest('institution', m?.Education, 'Education · Institution.'));
     if (label === 'degree percentage') return abstain('missing', 'No recorded percentage. Grades are never converted.');
     if (/^(usn|university seat number)$/.test(label)) {
       return reviewOnly(suggest('usn', d?.usn, 'Confirm your university seat number.'));
     }
-    if (label === 'current cgpa') {
+    const scale = gradePointScale(label);
+    if (scale !== undefined) {
       const records = profile.results.filter(r => r.metric === 'CGPA').sort((a, b) => b.semester - a.semester);
       const latest = records[0];
       if (!latest) return abstain('missing', 'No cumulative record.');
-      if (records.some(r => r.scale !== latest.scale)) return conflict();
+      if (records.some(r => r.scale !== latest.scale) || (scale && scale !== latest.scale)) return conflict();
       return reviewOnly(suggest('currentCGPA', latest.value,
         'Confirm the latest record · Semester ' + latest.semester + ' · CGPA out of ' + latest.scale + '.'));
     }
@@ -308,7 +381,12 @@ function match(field: Field, profile: Profile, notes: Notes): Suggestion {
   if (address && kind === 'textarea' && /^street ?address$/.test(label)) {
     return editable(reviewOnly(suggest('street', d?.street, 'Confirm current address line 1.')));
   }
-  if (address && text) {
+  if (address && kind === 'textarea' && /^(?:(?:full|complete|current|present|residential|home|postal|contact) )?address$/.test(label)) {
+    const full = d?.street && [d.street, d.street2, m?.Address, d.state, d.postalCode, d.country].filter(Boolean).join(', ');
+    return editable(full ? { ...reviewOnly(suggest('address', full, 'Your saved current address on one line. Confirm.')) } :
+      abstain('missing', 'No saved street address.'));
+  }
+  if (address && typed) {
     if (cityLabel.test(label)) {
       if (d?.permanentCity || d?.mailingCity) {
         return choose('Choose the city for this address.', 'text', [
@@ -351,18 +429,52 @@ function match(field: Field, profile: Profile, notes: Notes): Suggestion {
     if (label === 'job title') return suggest('workTitle', d?.workTitle, 'Employment · Job title.');
     if (label === 'experience in months') return suggest('months', d?.experienceMonths, 'Experience in months.');
   }
+  if (typed && (work || general)) {
+    const months = d?.experienceMonths;
+    if (/^(?:total |overall )?(?:work )?experience \(?(?:in )?months\)?$|^(?:total )?months of (?:work )?experience$/.test(label)) {
+      return reviewOnly(suggest('months', months, 'Confirm your experience in months.'));
+    }
+    if (/^(?:total |overall )?(?:number of )?years of (?:total |work |professional |relevant )?experience$|^(?:total |overall )?(?:work |professional )?experience(?: \(?(?:in )?(?:years|yrs)\)?)$|^total (?:work )?experience$/.test(label)) {
+      if (!months) return { ...abstain('missing', 'No saved experience in months.'), entry: 'text' };
+      const total = Number(months);
+      if (total % 12 === 0) return editable(reviewOnly(suggest('years', String(total / 12), months + ' saved months as years. Confirm.')));
+      return choose('Your ' + months + ' saved months are not whole years. Choose how to answer.', 'text', [
+        ['Completed years', String(Math.floor(total / 12))], ['Decimal years', (total / 12).toFixed(1)],
+      ]);
+    }
+  }
+  if ((text || kind === 'url') && /^(linkedin|github) url$/.test(label)) {
+    const key = label.startsWith('linkedin') ? 'linkedin' : 'github';
+    const row = suggest(key, d?.[key], (key === 'linkedin' ? 'LinkedIn' : 'GitHub') + ' link from this profile.');
+    return editable(general || work || student ? row : reviewOnly(row));
+  }
   if (!general && !student) return conflict();
+  if (text && label === 'department') {
+    const [branch, teachingUnit] = [d?.branch, m?.Teaching];
+    if (branch && teachingUnit) return choose('Choose which department this asks for.', 'text', [['Degree branch', branch], ['Teaching department', teachingUnit]]);
+    return teachingUnit ? reviewOnly(suggest('teaching', teachingUnit, 'Confirm your teaching department.')) :
+      reviewOnly(suggest('branch', branch, 'Confirm your degree branch is the department.'));
+  }
+  if (text && studied) {
+    const own = (row: Suggestion) => general ? row : reviewOnly(row);
+    // One full name can be split in more than one way, so parts taken from it need a check.
+    const words = (profile.fullName ?? '').trim().replace(/^(?:mr|mrs|ms|miss|dr|prof)\.?\s+/i, '').split(/\s+/);
+    const part = (key: 'givenName' | 'familyName', name: string, index: number) => editable(d?.[key] || words.length < 2 ?
+      own(suggest(key, d?.[key], name + ' from this profile.')) :
+      reviewOnly(suggest(key, words.at(index), name + ' taken from your full name. Confirm.')));
+    if (/^(first name|given name|forename)$/.test(label)) return part('givenName', 'First name', 0);
+    if (/^(last name|surname|family name)$/.test(label)) return part('familyName', 'Last name', -1);
+    if (label === 'middle initial') return d?.middleInitial || !d?.middleName ? suggest('middleInitial', d?.middleInitial, 'Saved middle initial.') :
+      reviewOnly(suggest('middleInitial', [...d.middleName][0], 'First letter of your middle name. Confirm.'));
+    if (label === 'middle name' || label === 'additional name') return editable(own(suggest('middleName', d?.middleName, 'Middle name from this profile.')));
+  }
   if (text && general) {
-    if (/^(first name|given name|forename)$/.test(label)) return editable(suggest('givenName', d?.givenName, 'First name from this profile.'));
-    if (/^(last name|surname|family name)$/.test(label)) return editable(suggest('familyName', d?.familyName, 'Last name from this profile.'));
-    if (label === 'middle initial') return suggest('middleInitial', d?.middleInitial, 'Saved middle initial.');
-    if (label === 'middle name' || label === 'additional name') return editable(abstain('missing', 'Only a middle initial can be saved.'));
     if (/^(company|company name|organization|organisation|employer)$/.test(label)) {
       return editable(reviewOnly(suggest('employer', m?.Employment, 'Confirm the employer.')));
     }
     if (/^(position|job title)$/.test(label)) return reviewOnly(suggest('workTitle', d?.workTitle, 'Confirm the job title.'));
   }
-  if ((kind === 'tel' || text) && general) {
+  if ((kind === 'tel' || typed) && general) {
     if (label === 'home phone') return suggest('homePhone', d?.homePhone, 'Saved home phone.');
     if (label === 'work telephone') return suggest('workPhone', d?.workPhone, 'Saved work telephone.');
     if (label === 'cell phone') return reviewOnly(suggest('phone', profile.phone, 'Confirm this is a mobile phone.'));
@@ -375,6 +487,7 @@ function match(field: Field, profile: Profile, notes: Notes): Suggestion {
     const emails = sources.map(([, value]) => value).filter(Boolean);
     if (emails.length > 1) return choose('Several email addresses are available.', 'email', sources);
     const row = suggest('email', emails[0], confirming ? 'Confirm the repeated email.' : 'Only email in this profile.');
+    if (!emails.length) row.slot = 'personalEmail';
     return editable(student || confirming ? reviewOnly(row) : row, 'email');
   }
   if (text && label === 'skills') return reviewOnly(suggest('skills', m?.Skills, 'Check skill formatting.'));
@@ -386,15 +499,17 @@ function match(field: Field, profile: Profile, notes: Notes): Suggestion {
     return reviewOnly(suggest('portfolio', m?.Social?.startsWith('https://') ? m.Social : undefined,
       'Confirm the website should be your portfolio URL.'));
   }
+  const joined = !profile.fullName && d?.givenName && d.familyName ? d.givenName + ' ' + d.familyName : undefined;
   if (/^(full name|applicant name)$/.test(label) && kind === 'text') {
-    const row = suggest('person.fullName', profile.fullName, 'Full name from this profile.');
+    const row = joined ? reviewOnly(suggest('person.fullName', joined, 'Your first and last name together. Confirm.')) :
+      editable(suggest('person.fullName', profile.fullName, 'Full name from this profile.'));
     return qualified && row.value ? reviewOnly({ ...row, reason: 'Confirm the name matches ' + qualified[0].trim() + '.' }) : row;
   }
   if (/^(name|your name|customer name)$/.test(label) && kind === 'text') {
-    return editable(reviewOnly(suggest('person.fullName', profile.fullName, 'Confirm this asks for your full name.')));
+    return editable(reviewOnly(suggest('person.fullName', profile.fullName ?? joined, 'Confirm this asks for your full name.')));
   }
   if (/^(phone|phone number|phone no|mobile|mobile number|mobile no|tel|telephone|telephone number)$/.test(label) &&
-      (kind === 'text' || kind === 'tel')) {
+      (typed || kind === 'tel')) {
     return editable(suggest('contact.phone', profile.phone, 'Phone from this profile.'));
   }
   if (/^(college|institutional|university|personal) email( address)?$/.test(label)) {

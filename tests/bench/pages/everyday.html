@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="bench-profile" content="everyday">
+<title>Job application</title>
+<!-- Everyday questions without section headings, number boxes and buttons. -->
+<h1>Job application</h1>
+<style>form { display: grid; gap: 8px; max-width: 760px } .pill input { position: absolute; opacity: 0 } fieldset { border: 1px solid #999 }</style>
+<form>
+  <label>First name <input id="e1" data-expect="Rohan"></label>
+  <label>Last name <input id="e2" data-expect="Mehta"></label>
+  <label>LinkedIn profile <input id="e3" type="url" placeholder="https://linkedin.com/in/you" data-expect="https://links.bench.example/rohan"></label>
+  <label>GitHub profile <input id="e4" type="url" data-expect="https://code.bench.example/rohan"></label>
+  <label>Notice period <input id="e5" data-expect="30 days"></label>
+  <label>Expected salary <input id="e6" type="number" data-expect="600000"></label>
+  <label>Total years of experience <input id="e7" type="number" data-expect="2"></label>
+  <label>College name <input id="e8" data-expect="Westbrook University"></label>
+  <label>Branch <input id="e9" data-expect="Electronics"></label>
+  <label>10th percentage <input id="e10" type="number" step="0.01" data-expect="85.00"></label>
+  <label>12th percentage <input id="e11" type="number" step="0.01" data-expect="81.20"></label>
+  <label>CGPA (out of 10) <input id="e12" type="number" step="any" data-expect="8.30"></label>
+  <label>Year of passing <input id="e13" type="number" min="1990" max="2035" data-expect="2026"></label>
+  <label>Highest qualification
+    <select id="e14" data-expect="ug"><option value="">Select</option><option value="hs">High school</option><option value="ug">Bachelor's degree</option><option value="pg">Master's degree</option></select></label>
+  <label for="e15">Address</label><textarea id="e15" data-expect="7B Sunrise Road, Pune, Maharashtra, 411045, India"></textarea>
+  <fieldset><legend>Are you willing to relocate?</legend>
+    <label><input id="e16" type="radio" name="relocate" value="y" data-expect="y"> Yes</label>
+    <label><input type="radio" name="relocate" value="n"> No</label></fieldset>
+  <div><p>Work mode</p><div class="pill"><label><input id="e17" type="radio" name="mode" value="office" data-expect="hybrid"><span>Office</span></label>
+    <label><input type="radio" name="mode" value="hybrid"><span>Hybrid</span></label><label><input type="radio" name="mode" value="remote"><span>Remote</span></label></div></div>
+  <div role="radiogroup" aria-labelledby="shift"><span id="shift">Can you work night shifts?</span>
+    <input id="e18" type="radio" name="shift" value="1" data-expect="0"><label for="e18">Yes</label>
+    <input id="e18b" type="radio" name="shift" value="0"><label for="e18b">No</label></div>
+  <!-- Leave alone: no saved answer, a protected question, a chosen button or a whole number box. -->
+  <label>10th percentage (rounded) <input id="n1" type="number" data-expect=""></label>
+  <fieldset><legend>Do you own a laptop?</legend>
+    <label><input id="n2" type="radio" name="laptop" value="y" data-expect=""> Yes</label><label><input type="radio" name="laptop" value="n"> No</label></fieldset>
+  <fieldset><legend>Gender</legend>
+    <label><input id="n3" type="radio" name="g" value="m" data-expect=""> Male</label><label><input type="radio" name="g" value="f"> Female</label></fieldset>
+  <fieldset><legend>Do you require sponsorship?</legend>
+    <label><input id="n4" type="radio" name="v" value="y" data-expect=""> Yes</label><label><input type="radio" name="v" value="n"> No</label></fieldset>
+  <fieldset><legend>Do you accept the terms and conditions?</legend>
+    <label><input id="n5" type="radio" name="t" value="y" data-expect=""> Yes</label><label><input type="radio" name="t" value="n"> No</label></fieldset>
+  <fieldset><legend>Willing to relocate</legend>
+    <label><input id="n6" type="radio" name="r2" value="y" data-expect=""> Yes</label><label><input type="radio" name="r2" value="n" checked> No</label></fieldset>
+  <label>Current salary <input id="n7" type="number" data-expect=""></label>
+  <button>Submit application</button>
+</form>

@@ -24,12 +24,13 @@ export function validScan(raw: unknown): raw is Snapshot {
           field.description.length > 160 || 'fingerprint' in field)) ||
         ('fingerprint' in field && (typeof field.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(field.fingerprint))) ||
         typeof field.handle !== 'string' || !/^[a-f0-9-]{36}$/.test(field.handle) ||
-        handles.has(field.handle) || !['email', 'text', 'tel', 'url', 'date', 'textarea', 'select'].includes(field.kind) ||
+        handles.has(field.handle) || !['email', 'text', 'tel', 'url', 'number', 'date', 'textarea', 'select', 'radio'].includes(field.kind) ||
         !Number.isSafeInteger(field.maxLength) || field.maxLength < -1 ||
         ![field.label, field.section, field.hint, field.autocomplete].every(
           s => typeof s === 'string' && s.length <= 160) || !field.label.trim()) return false;
-    if (field.kind === 'select') {
-      if (!Array.isArray(field.choices) || !field.choices.length || field.choices.length > 150) return false;
+    if (field.kind === 'select' || field.kind === 'radio') {
+      const [fewest, most] = field.kind === 'radio' ? [2, 12] : [1, 150];
+      if (!Array.isArray(field.choices) || field.choices.length < fewest || field.choices.length > most) return false;
       for (const option of field.choices) {
         if (!option || Object.keys(option).length !== 2 || typeof option.id !== 'string' ||
             !/^[a-f0-9-]{36}$/.test(option.id) || handles.has(option.id) ||

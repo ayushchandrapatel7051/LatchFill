@@ -1,14 +1,20 @@
 import { validEntry, type EntryFormat } from '../../../packages/matcher';
 import { Heading } from './Heading';
 import { useRef, useState } from 'react';
-import type { Profile } from '../../../packages/contracts';
+import type { Profile, Slot } from '../../../packages/contracts';
 import type { Field } from '../../../packages/contracts/fields';
+import { customFor } from '../../../packages/matcher/saved';
+import { slotLabel, slotValue, withSlot } from '../../../packages/profiles/slots';
 import { safeLabel } from '../../../packages/profiles/setup';
 import { Icon } from './Icon';
 
-export function Answer({ field, profile, origin, stage, persist, close, entry }: {
+export function Answer({ field, profile, origin, stage, persist, close, entry, slot, start }: {
   field: Field;
   entry: EntryFormat | undefined;
+  /** Where the profile keeps the answer to this question, when it has a place for it. */
+  slot: Slot | undefined;
+  /** The suggested answer to edit, left out while answers are hidden. */
+  start: string;
   profile: Profile;
   origin: string;
   stage: (value: string, reason: string) => void;
@@ -20,14 +26,41 @@ export function Answer({ field, profile, origin, stage, persist, close, entry }:
   const [busy, setBusy] = useState(false);
   const [error, warn] = useState('');
   const pending = useRef(false);
-  const fact = profile.custom?.find(c => c.id === id);
-  const [label, rename] = useState('');
-  const [answer, change] = useState('');
+  const code = entry === 'countryCode';
+  const facts = code ? [] : profile.custom ?? [];
+  const fact = facts.find(c => c.id === id);
+  // The form's own wording is a good label unless it is long, sensitive or taken.
+  const wording = field.label.replace(/[\s*:?]+$/, '');
+  const [label, rename] = useState(safeLabel(wording) && !facts.some(c => c.label.toLowerCase() === wording.toLowerCase()) ? wording : '');
+  const [answer, change] = useState(start);
   const value = fact?.value ?? answer;
   const valid = validEntry(entry ?? 'text', value, field.maxLength);
   const fingerprint = field.fingerprint;
-  async function save() {
-    if (!persist || pending.current || !valid) return;
+  const place = code || fact ? undefined : slot;
+  // A saved detail that already answers this question is changed, not repeated.
+  const known = code || fact || place ? undefined : customFor(profile, field.label);
+  const target = place ? slotLabel(place) : known?.label;
+  const existing = place ? slotValue(profile, place) : known?.value;
+  async function keep(draft: Profile, reason: string) {
+    if (!persist || pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    try {
+      await persist(draft);
+      stage(value, reason);
+    } catch {
+      warn('Could not save. Check for a duplicate label or a changed vault.');
+    } finally { pending.current = false; setBusy(false); }
+  }
+  function saveInPlace() {
+    if (!valid) return;
+    const draft = place ? withSlot(profile, place, value) :
+      known && { ...profile, custom: profile.custom!.map(item => item === known ? { ...item, value } : item) };
+    if (!draft) warn('This answer does not fit “' + target + '” in your profile. You can still fill it once.');
+    else void keep(draft, 'Saved in your profile · ' + target);
+  }
+  function save() {
+    if (!valid) return;
     if (!fact && (!safeLabel(label) || !label.trim())) {
       warn('Choose a non-sensitive label for the saved detail.');
       return;
@@ -39,15 +72,9 @@ export function Answer({ field, profile, origin, stage, persist, close, entry }:
       draft.bindings = [...others, { adapter: 1, fingerprint, origin, customId: custom.id,
         created: new Date().toISOString().slice(0, 10) }];
     }
-    pending.current = true;
-    setBusy(true);
-    try {
-      await persist(draft);
-      stage(value, 'Saved detail · ' + custom.label);
-    } catch {
-      warn('Could not save. Check for a duplicate label or a changed vault.');
-    } finally { pending.current = false; setBusy(false); }
+    void keep(draft, 'Saved detail · ' + custom.label);
   }
+  const typing = { autoComplete: 'off', maxLength: code ? 2 : 1024, readOnly: !!fact, value };
   return <section className="screen" onKeyDown={e => {
     if (e.key === 'Escape' && !busy) close();
   }}>
@@ -56,22 +83,28 @@ export function Answer({ field, profile, origin, stage, persist, close, entry }:
     <p className="muted">Review your answer before filling. Nothing is sent to the site here.</p>
     <fieldset className="card" disabled={busy}>
       <legend>Answer source</legend>
-      {!entry && <label className="field"><span>Choose detail</span>
+      {(facts.length > 0 || !entry) && <label className="field"><span>Choose detail</span>
         <select value={id} onChange={e => choose(e.target.value)}>
           <option value="">New answer</option>
-          {profile.custom?.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+          {facts.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
       </label>}
-      <label className="field"><span>{entry === 'countryCode' ? 'Two-letter country code' :
-        entry === 'email' ? 'Email address' : 'Answer'}</span><input autoComplete="off"
-        type={entry === 'email' ? 'email' : 'text'} maxLength={entry === 'countryCode' ? 2 : 1024} readOnly={!!fact}
-        value={value} onChange={e => change(entry === 'countryCode' ? e.target.value.toUpperCase() : e.target.value)} /></label>
+      <label className="field"><span>{code ? 'Two-letter country code' : entry === 'email' ? 'Email address' : 'Answer'}</span>
+        {field.kind === 'textarea' ? <textarea {...typing} rows={4} onChange={e => change(e.target.value)} /> :
+          <input {...typing} type={entry === 'email' ? 'email' : 'text'}
+            onChange={e => change(code ? e.target.value.toUpperCase() : e.target.value)} />}</label>
       {value && !valid && <p role="alert" className="error">Check the format and length of this answer.</p>}
       <div className="actions wrap">
         <button type="button" className="btn primary" disabled={!valid || remember} onClick={() => stage(value, 'This review only')}>Fill once</button>
         <button type="button" className="btn outlined" onClick={() => stage('', 'Skipped by you.')}>Skip</button>
       </div>
-      {persist && <div className="save-block">
+      {persist && target && value.trim() !== existing && <div className="save-block">
+        <p className="muted">{existing ? <>This replaces the saved {target}{start && <> “<bdi>{existing}</bdi>”</>}.</> :
+          <>Your profile has no {target} yet. Save this answer to use it on other forms.</>}</p>
+        <button type="button" className="btn tonal" onClick={saveInPlace} disabled={!valid}>
+          {existing ? 'Replace in profile and use' : 'Save to profile and use'}</button>
+      </div>}
+      {persist && !target && !code && <div className="save-block">
         {!fact && <label className="field"><span>Saved detail label</span><input autoComplete="off" maxLength={80}
           value={label} onChange={e => rename(e.target.value)} /></label>}
         {fingerprint && <label className="inline-check"><input type="checkbox" className="check" checked={remember}

@@ -17,15 +17,9 @@ body { background: var(--bg); container-type: inline-size; }
   .scroll { min-height: 96px; }
   .row-details { flex-wrap: wrap; }
 }
-.vault-nav {
-  display: flex;
-  justify-content: space-evenly;
-  gap: 4px;
-  padding: 6px 8px;
-  border-top: 1px solid var(--divider);
-  background: var(--surface-2);
-}
-.vault-nav .btn { flex: 1 1 auto; padding: 8px 4px; font-size: .875rem; }
+.vault-nav { display: flex; flex: none; gap: 0; }
+.app-bar .brand:has(+ .profile-chip), .app-bar:has(.vault-nav) .brand { flex: none; }
+.vault-nav:nth-child(2) { margin-left: auto; }
 .row .source {
   min-width: 0;
   max-width: calc(100% - 30px);

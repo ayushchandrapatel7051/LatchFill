@@ -14,7 +14,8 @@ export type Field = {
   /** A country calling code is chosen in a separate control beside this one. */
   dialCode?: true;
   fingerprint?: string;
-  kind: 'email' | 'text' | 'tel' | 'url' | 'date' | 'textarea' | 'select';
+  /** A radio field is one question; its choices are the buttons. */
+  kind: 'email' | 'text' | 'tel' | 'url' | 'number' | 'date' | 'textarea' | 'select' | 'radio';
   choices?: { id: string; text: string }[];
   label: string;
   section: string;
