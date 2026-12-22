@@ -109,7 +109,7 @@ export function Recovery({ signal, close, restored }: {
     <div className="content-head">
       <div>
         <h2 className="page-title">Vault and backup</h2>
-        <p className="lede">Use fictional data only. Older backups still require their original passphrase.</p>
+        <p className="lede">A lost passphrase cannot be recovered. Older backups still require their original passphrase.</p>
       </div>
       <button type="button" className="btn primary" onClick={close}>Lock now</button>
     </div>

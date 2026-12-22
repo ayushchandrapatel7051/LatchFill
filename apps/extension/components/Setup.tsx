@@ -57,7 +57,7 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
     <Heading>{saving ? 'Profile details' : onboarding ? 'Set up your profile' : 'Quick setup'}</Heading>
     {onboarding && <p className="lede">Your saved profiles are encrypted on this device. When you fill a form, the website can read your answers immediately, even before you submit.</p>}
     {origin && <p className="origin" dir="ltr"><Icon name="globe" />{origin}</p>}
-    <p className="callout"><Icon name="info" /><span>Use fictional details for testing. {origin ? 'This popup closes when you click outside it.' : 'Save locally with a passphrase. You can edit your details later.'}</span></p>
+    <p className="callout"><Icon name="info" /><span>Add only details you want to reuse. Never save passwords, card numbers or government IDs. {origin ? 'This popup closes when you click outside it.' : 'Save locally with a passphrase. You can edit your details later.'}</span></p>
     <form className="stack-form" autoComplete="off" onSubmit={event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);

@@ -1,4 +1,4 @@
-# Chrome Web Store listing draft
+# Chrome Web Store listing
 
 Copy these answers into the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) when you submit LatchFill. Recheck each one against the final release candidate and the dashboard's current wording before submitting.
 
@@ -103,7 +103,7 @@ The policy must stay consistent with these answers. The same text ships offline 
 
 ## Distribution tab
 
-- **Visibility:** start with **Private** (trusted testers only) or **Unlisted** (anyone with the link) for a limited rollout and the participant pilot. Switch to **Public** after the remaining release gates are met.
+- **Visibility:** start with **Private** (trusted testers only) or **Unlisted** (anyone with the link) for a limited first rollout. Switch to **Public** when you are ready.
 - **Regions:** all regions, unless you decide otherwise.
 - **Pricing:** free.
 

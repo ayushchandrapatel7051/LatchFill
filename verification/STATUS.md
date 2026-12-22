@@ -1,5 +1,11 @@
 # LatchFill release assessment
 
+## Release decision on 2026-12-22
+
+**The owner is going ahead with the 0.1.0 store submission.** The independent human review, the participant pilot and an independently labelled evaluation have not been done, and the owner accepts releasing without them. The README, security policy and extension no longer describe LatchFill as a prototype for fictional data only. The README and security policy still say there has been no independent security audit.
+
+The dated sections below are history. Their holds and open items describe the project at that time.
+
 ## Automated review on 2026-12-22
 
 **Do not submit the ZIP from 2026-12-21.** An automated review found that it pre-checked the user's name, email and phone under some headings about other people. On the new synthetic evaluation that was 19 of 403 pre-checked answers. The fix brings it to 0 of 364.
@@ -11,17 +17,17 @@
 
 | Item | Record |
 | --- | --- |
-| Version and commit | 0.1.0 at `9608af0` |
-| ZIP | `apps/extension/.output/latchfill-0.1.0-chrome.zip`, 137,080 bytes, SHA-256 `325a908d7908f85b43bcfe52f74b3b6794c990817790a85e9ada25fb40f564d4`. ZIP timestamps can change the digest on rebuild. |
+| Version and commit | 0.1.0 at the commit that adds this record. The form logic is unchanged since `9608af0`; only the setup and backup page wording differs. |
+| ZIP | `apps/extension/.output/latchfill-0.1.0-chrome.zip`, 137,105 bytes, SHA-256 `1e9959ca845d5cad23dde8134e0c03bedbc0ca32d571463aea6ef292f64518fc`. ZIP timestamps can change the digest on rebuild. |
 | Lockfile, toolchain and permissions | Unchanged from 2026-12-21 |
 | Automated review | Done. Findings 1 to 3 fixed, the rest open and listed |
 | Independent human review | Not done |
 | Participant pilot | Not done. The simulated walkthrough does not count |
-| Decision | Hold until the owner decides |
+| Decision | Go ahead with store submission, by the owner on 2026-12-22 |
 
 ## Release preparation on 2026-12-21
 
-**Store submission and participant testing remain on hold until independent review.** Release work that can be done without a reviewer or participants is complete. The owner decides when to submit.
+**Superseded by the release decision on 2026-12-22.** At this point, store submission was on hold until independent review. Release work that could be done without a reviewer or participants was complete.
 
 - **Private reporting.** GitHub private vulnerability reporting is enabled. [SECURITY.md](../SECURITY.md) describes what to report and asks for fictional data only. The README and the [privacy policy](../PRIVACY.md) point to it, and the packaged `PRIVACY.txt` matches.
 - **Name.** The owner checked the Chrome Web Store and trademarks and found no conflict with LatchFill.

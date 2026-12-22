@@ -1,6 +1,6 @@
 # Security policy
 
-LatchFill fills web forms with personal details, so safety problems matter even in this prototype. Thank you for reporting them privately.
+LatchFill fills web forms with personal details, so safety problems matter. Thank you for reporting them privately.
 
 ## Reporting a vulnerability
 
@@ -39,7 +39,7 @@ Please report anything that lets LatchFill:
 
 ## Supported versions
 
-LatchFill is a prototype and has not had an independent security review. Only the latest commit on `main` receives fixes.
+The latest commit on `main` receives fixes. LatchFill has had an [automated review](verification/AUTOMATED_REVIEW.md), not an independent security audit.
 
 | Version | Supported |
 | --- | --- |

@@ -13,14 +13,14 @@ explains where each one came from and fills only what you approve.
 [![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4.svg?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6.svg?logo=typescript&logoColor=white)](tsconfig.json)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB.svg?logo=react&logoColor=black)](package.json)
-[![Status: prototype](https://img.shields.io/badge/status-prototype-orange.svg)](verification/STATUS.md)
+[![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-2ea44f.svg)](verification/STATUS.md)
 
 [Features](#features) · [Getting started](#getting-started) · [How it works](#how-it-works) · [Compatibility](#compatibility-and-limitations) · [Privacy](#privacy-and-security) · [Development](#development) · [License](#license)
 
 </div>
 
-> [!IMPORTANT]
-> LatchFill is a **prototype** and has not had an independent security review. Use **fictional data only**. It is not yet on the Chrome Web Store. The [release assessment](verification/STATUS.md) lists the known limitations and the review and pilot work that remain.
+> [!TIP]
+> Check each answer before you fill, and choose **Lock now** before sharing your browser. Keep your passphrase safe, because it cannot be recovered. See [compatibility and limitations](#compatibility-and-limitations) for what LatchFill supports.
 
 <p align="center">
   <img src="store/screenshots/01-review.png" width="760" alt="The LatchFill review popup listing suggested answers with their reasons">
@@ -99,7 +99,7 @@ The samples live in `fixtures/samples.ts`. They use `sample.example` addresses a
 3. **Fill.** **Fill selected** sends one approved answer at a time to the reviewed document. Before each write, LatchFill checks that the tab, document, origin, profile, element and surrounding headings are unchanged. If a write is missing or uncertain, the rest of the batch stops.
 4. **Undo.** While the review is open, **Undo unchanged fields** restores verified writes in reverse order. It does not touch fields that were edited or replaced afterwards, including fields edited back to the inserted text. Closing the review or leaving the document ends undo. Site side effects cannot be reversed.
 
-**Quick setup** lets you enter fictional details for a single review. That profile is discarded when you close or refresh the tab. To keep a test profile, choose **Save in vault**. You unlock once per browser session. Use **Lock now** before sharing the browser.
+**Quick setup** lets you enter details for a single review. That profile is discarded when you close or refresh the tab. To keep the profile, choose **Save in vault**. You unlock once per browser session. Use **Lock now** before sharing the browser.
 
 When several profiles exist, each review starts with a profile picker. **Switch profile** in the bottom bar returns to it before you approve a batch. Changing profiles discards selections and scans the original document again. Close a completed batch before you start another review.
 
@@ -238,9 +238,9 @@ The one failure is a page that rewrites a phone number after it is filled. Latch
 
 **Synthetic evaluation** (`pnpm eval`, 137 invented forms and 12 invented people, 2026-12-22): 364 answers started checked and none was wrong. 364 of 488 answerable fields (74.6%) were pre-checked, 77 more were correct after a tick and 47 were not offered. The forms and the expected answers were written by the same automated process, not by independent people, so these counts do not predict accuracy on real sites.
 
-**Known gaps.**
+**Known limits.**
 
-- There has been no independent human security review and no participant pilot. An [automated review](verification/AUTOMATED_REVIEW.md), a simulated walkthrough and the synthetic evaluation have been done. They do not replace either one.
+- Testing so far is automated: an [automated code review](verification/AUTOMATED_REVIEW.md), a simulated walkthrough and the synthetic evaluation. There has been no independent security audit or user study.
 - Chrome's own zoom and screen readers have not been checked by hand.
 - One section about someone else, such as "Emergency contact" or "Supervisor", protects the whole form, so your own fields there stay blank too.
 - A single unfamiliar heading over a whole form is treated as the form's title, so answers under it can start checked.

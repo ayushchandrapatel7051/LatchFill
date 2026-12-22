@@ -1,6 +1,6 @@
-# Private pilot preparation
+# Usability session guide
 
-**Hold.** These materials have no participant results. Obtain the independent review, address safety findings, and confirm a private reporting channel before recruitment. Use consenting adults, a clean disposable desktop browser and controlled local HTTPS fixtures. Never ask for live accounts, real information or screenshots.
+Use this guide to run a small usability session. No sessions with participants have been held yet. Use consenting adults, a clean disposable desktop browser and controlled local HTTPS fixtures. Never ask for live accounts, real information or screenshots.
 
 ## Workshop task card
 

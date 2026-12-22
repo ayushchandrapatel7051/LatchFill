@@ -56,7 +56,7 @@ It gives no completion times, comprehension, comfort or accessibility results. I
 - **Coverage is just below the 75% goal.** 38 of the 47 missed fields were protected, mostly because another section of the form named another person.
 - **Limits.** The author of the forms had read the matcher and had just fixed finding 1, so the forms probably favor it. They are simple English pages without scripts. Zero mistakes here does not mean zero on real sites. Do not quote this as a precision figure.
 
-## Still needed from people
+## What independent people could add
 
 1. An independent reviewer who did not write the code.
 2. A consented pilot with fictional data.
