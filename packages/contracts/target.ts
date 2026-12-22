@@ -7,6 +7,8 @@ export type Target = {
 };
 
 export const offerLife = 120_000;
+/** The side panel stays in view beside the form, so its review may last longer. */
+export const panelLife = 600_000;
 export const tokenPattern = /^[a-f0-9]{32}$/;
 
 export function secureOrigin(url?: string) {
@@ -25,5 +27,5 @@ export function validTarget(value: unknown, now: number): value is Target {
     typeof t.documentId === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(t.documentId) &&
     typeof t.origin === 'string' && secureOrigin(t.origin) === t.origin &&
     Number.isSafeInteger(t.createdAt) && t.createdAt <= now &&
-    t.expiresAt === t.createdAt + offerLife && now < t.expiresAt;
+    [offerLife, panelLife].includes(t.expiresAt - t.createdAt) && now < t.expiresAt;
 }

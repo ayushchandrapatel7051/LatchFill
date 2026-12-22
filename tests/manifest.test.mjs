@@ -8,7 +8,7 @@ const manifest = {
   name: 'LatchFill',
   description: 'Review and approve form answers.',
   icons: { ...toolbar, 128: 'icons/128.png' },
-  permissions: ['scripting', 'storage', 'activeTab'],
+  permissions: ['scripting', 'storage', 'sidePanel', 'activeTab'],
   incognito: 'not_allowed',
   action: { default_popup: 'review.html', default_icon: toolbar },
   commands: { _execute_action: { suggested_key: { default: 'Alt+Shift+L' } } },
@@ -19,7 +19,7 @@ const manifest = {
 const files = Object.fromEntries(Object.values(manifest.icons).map(path =>
   [path, readFileSync('apps/extension/public/' + path)]));
 
-it('accepts exactly the three approved permissions in any order', () => {
+it('accepts exactly the four approved permissions in any order', () => {
   verifyManifest(manifest, files);
 });
 
@@ -35,6 +35,8 @@ it.each([
   { commands: undefined },
   { commands: { ...manifest.commands, fill: { description: 'Fill now' } } },
   { permissions: ['activeTab', 'storage'] },
+  { permissions: ['activeTab', 'scripting', 'storage'] },
+  { side_panel: { default_path: 'review.html' } },
   { permissions: [...manifest.permissions, 'tabs'] },
   { permissions: [...manifest.permissions, 'storage'] },
   { host_permissions: ['<all_urls>'] },

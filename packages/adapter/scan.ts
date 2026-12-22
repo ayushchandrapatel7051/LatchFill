@@ -419,11 +419,20 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
       headingContext(), caption?.isConnected && clean(caption.textContent ?? '')]);
     const original = signature();
     const section = input.closest('fieldset');
-    function unchanged(empty: boolean) {
+    function same(empty: boolean) {
       if (input instanceof HTMLSelectElement && (input.options.length !== options.length ||
           options.some((o, i) => o !== input.options[i]))) return false;
       return active() && input.closest('fieldset') === section && input.form === form && labelFor(input) === label &&
         original === signature() && JSON.stringify(describe(input, field.handle, empty)) === JSON.stringify(field);
+    }
+    // The page may have been scrolled since the scan, above all beside the side
+    // panel. Bring the field back and repeat every check, including that it is
+    // on screen and uncovered. A field that really changed still fails.
+    function unchanged(empty: boolean) {
+      if (same(empty)) return true;
+      if (!active() || !input.isConnected) return false;
+      (radios[0]?.labels?.[0] ?? input).scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      return same(empty);
     }
     let consumed = false;
     let verified: string | undefined;

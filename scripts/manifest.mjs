@@ -19,7 +19,7 @@ export function verifyManifest(manifest, files) {
     assert.equal(png.readUInt32BE(16), Number(size), 'Incorrect width: ' + path);
     assert.equal(png.readUInt32BE(20), Number(size), 'Incorrect height: ' + path);
   }
-  assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'scripting', 'storage']);
+  assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'scripting', 'sidePanel', 'storage']);
   assert.equal(manifest.incognito, 'not_allowed');
   assert.equal(manifest.action.default_popup, 'review.html');
   assert.deepEqual(manifest.commands, { _execute_action: { suggested_key: { default: 'Alt+Shift+L' } } });
@@ -28,6 +28,8 @@ export function verifyManifest(manifest, files) {
   for (const key of [
     'host_permissions', 'optional_host_permissions', 'optional_permissions',
     'content_scripts', 'externally_connectable', 'web_accessible_resources',
+    // The panel opens for one tab from the popup, never for the whole browser.
+    'side_panel',
   ]) {
     assert.ok(!(key in manifest), 'Unexpected manifest entry: ' + key);
   }

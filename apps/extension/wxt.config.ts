@@ -20,7 +20,8 @@ export default defineConfig({
     name: mode === 'production' ? 'LatchFill' : mode === 'samples' ? 'LatchFill Samples' : 'LatchFill Development',
     description: 'Review suggested answers and fill only the fields you approve. Saved profiles are encrypted on your device.',
     version: '0.1.0',
-    permissions: ['activeTab', 'scripting', 'storage'],
+    // sidePanel only shows the review beside the page. It grants no site access.
+    permissions: ['activeTab', 'scripting', 'sidePanel', 'storage'],
     incognito: 'not_allowed',
     // Chrome opens the popup and grants the tab exactly as a toolbar click does.
     commands: { _execute_action: { suggested_key: { default: 'Alt+Shift+L' } } },

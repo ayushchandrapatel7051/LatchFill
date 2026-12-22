@@ -9,7 +9,7 @@ Copy these answers into the [Chrome Web Store Developer Dashboard](https://chrom
 | File to upload | `apps/extension/.output/latchfill-0.1.0-chrome.zip` from `pnpm verify:package` |
 | Name | LatchFill |
 | Version | 0.1.0 |
-| Permissions | `activeTab`, `scripting`, `storage` |
+| Permissions | `activeTab`, `scripting`, `sidePanel`, `storage` |
 | Host permissions | None |
 | Incognito | Not allowed |
 
@@ -73,6 +73,7 @@ Upload only the production ZIP. Never upload the **Samples** build or the F01 pr
 | --- | --- |
 | `activeTab` | Gives LatchFill temporary access to the tab where the user clicks the toolbar button, so it can review that page's form. It has no access to other tabs and no permanent site access. |
 | `scripting` | Runs a script in the invoked tab to read field labels and choices, insert each answer the user approved, verify the result and undo unchanged fields. Nothing runs until the user clicks the toolbar button. |
+| `sidePanel` | Lets the user keep the review open beside the form while scrolling. The panel opens only from a button in the toolbar popup, for that one tab, and gives no additional access to any site. |
 | `storage` | Keeps the derived vault key in Chrome's memory-only session storage, so the user doesn't have to re-enter the passphrase every time the popup opens. The key is cleared when the user locks the vault or quits Chrome. Profiles are not stored here. |
 
 **Remote code:** No, I am not using remote code. All scripts are bundled in the package, and the content security policy blocks remote scripts and network connections from extension pages.

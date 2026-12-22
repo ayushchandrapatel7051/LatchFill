@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:corpus": "REPORT_FAMILIES=1 vitest run --reporter=verbose --silent=false tests/families.test.mjs",
     "test:latency": "pnpm verify:package && LATCHFILL_MEASURE=1 node tests/e2e/package.mjs",
-    "test:e2e": "pnpm verify:package && node tests/e2e/package.mjs && pnpm test:fixture && node tests/e2e/vault.mjs && pnpm bench --strict",
+    "test:e2e": "pnpm verify:package && node tests/e2e/package.mjs && node tests/e2e/panel.mjs && pnpm test:fixture && node tests/e2e/vault.mjs && pnpm bench --strict",
     "bench": "node --no-warnings tests/bench/run.mjs",
     "eval": "node --no-warnings tests/eval/run.mjs",
     "test:people": "pnpm verify:package && node --no-warnings tests/e2e/personas.mjs",

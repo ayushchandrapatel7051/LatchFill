@@ -16,7 +16,7 @@ LatchFill checks the fields again when you fill or undo. It compares inserted va
 
 You decide which details to enter. These can include a profile nickname, name, birth date, email addresses, phone numbers, addresses, education and work history, grades, professional links, preferences, custom answers and longer written answers. Avoid entering passwords, verification codes, payment information, government identifiers or medical details as answers.
 
-- **Temporary use.** Unsaved answers and review choices are kept in memory for the review. Closing the popup ends the review and undo. A review expires after two minutes. Answers already inserted on the website may remain there.
+- **Temporary use.** Unsaved answers and review choices are kept in memory for the review. Closing the popup or side panel ends the review and undo. A review expires after two minutes in the popup and ten minutes in the side panel. Answers already inserted on the website may remain there.
 - **Saved profiles.** When you choose to save, LatchFill encrypts your profiles and remembered fields together with AES-256-GCM in your browser profile's local IndexedDB storage. The vault identifier, format, revision, encryption parameters and encrypted record size remain visible. LatchFill does not sync the vault across devices.
 - **Remembered fields.** If you choose to remember a mapping, LatchFill stores the site's origin, a fingerprint of the form structure and field position, a reference to the selected custom answer, the date and a format version in the vault. This lets it suggest that answer for the same form and profile later. It does not save the full page URL in the mapping.
 - **Remembered sites.** When you have several profiles and leave **Remember my choice for this site** ticked, LatchFill stores the site's origin with that profile in the encrypted vault, so the profile opens there next time. Untick the box to store nothing. Settings lists these sites under **Opens automatically on**, where you can forget each one.
@@ -33,6 +33,7 @@ LatchFill's use and transfer of information received from Google APIs complies w
 
 - **activeTab** gives temporary access to the tab where you invoke LatchFill.
 - **scripting** lets LatchFill inspect the form, insert approved answers, verify the results and undo unchanged entries on that page.
+- **sidePanel** lets you keep the review open beside the page. It gives no access to any site.
 - **storage** keeps the unlock key in memory for the browser session so you can reopen the popup without entering your passphrase each time. It also keeps the backup reminder record described above.
 
 ## Retention, deletion and backups

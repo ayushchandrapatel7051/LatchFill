@@ -37,17 +37,17 @@ function bind(origin: string, token: string, deadline: number, invokedUrl: strin
   return true;
 }
 
-export async function capture(tab: chrome.tabs.Tab, token: string) {
+export async function capture(tab: chrome.tabs.Tab, token: string, life = offerLife) {
   const origin = secureOrigin(tab.url);
   if (!tab.url || !origin || tab.incognito || tab.id === undefined || tab.pendingUrl) return;
   const createdAt = Date.now();
   const results = await chrome.scripting.executeScript({
     target: { tabId: tab.id, frameIds: [0] }, world: 'ISOLATED',
-    func: bind, args: [origin, token, createdAt + offerLife, tab.url],
+    func: bind, args: [origin, token, createdAt + life, tab.url],
   });
   const [probe] = results;
   if (results.length !== 1 || probe?.frameId !== 0 || probe.result !== true) return;
-  const target = { tabId: tab.id, origin, documentId: probe.documentId, createdAt, expiresAt: createdAt + offerLife };
+  const target = { tabId: tab.id, origin, documentId: probe.documentId, createdAt, expiresAt: createdAt + life };
   if (validTarget(target, Date.now())) return target;
 }
 

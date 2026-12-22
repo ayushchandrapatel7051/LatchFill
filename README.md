@@ -43,13 +43,14 @@ explains where each one came from and fills only what you approve.
 - **Explains every suggestion.** Each row says which label, section or autocomplete hint it matched, so you can judge it before you fill.
 - **Encrypted local vault.** Profiles are encrypted with Web Crypto (PBKDF2 and AES-GCM) and stored in IndexedDB. There is no account, no backend and no telemetry.
 - **Profiles for different roles.** Nine role presets: Student, Job seeker, Working professional, Teacher or professor, Researcher, Business owner, Freelancer, General user and Custom profile. Combine roles to change which sections setup suggests.
+- **Side panel.** Keep the review open beside a long form. Scroll, edit the page, scan again and still undo.
 - **More than one of everything.** Save several degrees, jobs and projects. When a form asks for one, LatchFill lists them and you pick.
 - **Long answers.** Save replies to questions such as "Tell us about yourself" and read them before they go in.
 - **Shortcut and dark mode.** Press **Alt+Shift+L** to open the review, or change the keys in Chrome. The interface follows your light or dark setting.
 - **Undo.** **Undo unchanged fields** restores verified writes and leaves alone anything you edited afterwards.
 - **Protected by default.** Passwords, verification codes, card fields, government identifiers, medical details, consent and other sensitive fields are never filled. Forms about someone else, such as a child or a supervisor, are left alone.
 - **Never submits.** LatchFill does not submit, advance a form or accept terms.
-- **Minimal permissions.** The production build requests only `activeTab`, `scripting` and `storage`. It has no host permissions and no persistent content scripts.
+- **Minimal permissions.** The production build requests only `activeTab`, `scripting`, `sidePanel` and `storage`. It has no host permissions and no persistent content scripts.
 
 ## Getting started
 
@@ -88,7 +89,7 @@ The samples live in `fixtures/samples.ts`. They use `sample.example` addresses a
 
 ## How it works
 
-1. **Invoke.** Click the toolbar button on an HTTPS page. The request is tied to that one top document and expires after two minutes.
+1. **Invoke.** Click the toolbar button on an HTTPS page. The request is tied to that one top document and expires after two minutes, or ten in the side panel.
 2. **Review.** LatchFill scans the page's native inputs and reports eligible fields, protected fields and skipped controls. Each row gets one of four decisions:
 
    | Decision | Meaning | Starts checked |
@@ -385,7 +386,7 @@ The report counts:
 - **Use fictional data only.** Keep real personal details, keys, answers and sensitive URLs out of code, fixtures, logs, screenshots and issues.
 - **Run the checks.** Run `pnpm check`, `pnpm test` and `pnpm build` before opening a pull request. Run `pnpm test:e2e` when you change browser behavior.
 - **Add regression tests.** Cover changed behavior, including a case where LatchFill should refuse or leave a field blank.
-- **Keep permissions minimal.** Don't add permissions beyond `activeTab`, `scripting` and `storage`, and don't add telemetry or remote code.
+- **Keep permissions minimal.** Don't add permissions beyond `activeTab`, `scripting`, `sidePanel` and `storage`, and don't add telemetry or remote code.
 - **Update the notices.** When you change dependencies, review the production bundle for new libraries and generated helpers. Then update [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) with the versions, copyright statements and license texts. The package check compares the bundled documents with their sources and checks the versions of known dependencies.
 
 ## License

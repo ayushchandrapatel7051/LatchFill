@@ -29,7 +29,7 @@ Please report anything that lets LatchFill:
 - send profile data, passphrases or keys anywhere other than the field you approved;
 - expose vault contents without the passphrase, or keep them unlocked after they should be locked;
 - lose saved data, or undo a field you edited afterwards;
-- gain permissions or site access beyond `activeTab`, `scripting` and `storage`.
+- gain permissions or site access beyond `activeTab`, `scripting`, `sidePanel` and `storage`.
 
 ### Expected behavior, not a vulnerability
 

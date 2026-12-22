@@ -57,7 +57,7 @@ try {
     await setup.getByRole('heading', { name: 'Set up your profile' }).waitFor();
     step('clean install opens setup', `Chrome ${version}, id ${id}`);
     const manifest = await setup.evaluate(() => chrome.runtime.getManifest());
-    assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage']);
+    assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'sidePanel', 'storage']);
     assert.equal(manifest.host_permissions, undefined);
     assert.equal(manifest.content_scripts, undefined);
     step('installed manifest', `${manifest.name} ${manifest.version}, permissions ${manifest.permissions.join(', ')}, no host permissions or content scripts`);

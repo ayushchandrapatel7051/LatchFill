@@ -6,6 +6,11 @@ body { background: var(--bg); container-type: inline-size; }
 #root { max-height: 600px; }
 .scroll { grid-template-columns: minmax(0, 1fr); }
 
+/* The side panel is as tall as the window, at the width the user gives it. */
+.panel { width: auto; }
+.panel #root, .panel .popup { max-height: none; }
+.panel .popup { height: 100%; }
+
 /* Only constrain height once the popup is narrower than its preferred
    width. Otherwise Chrome can size the initial view to the footer alone. */
 @container (width < 420px) {

@@ -29,6 +29,10 @@ type Props = {
   signal: AbortSignal;
   scan: Snapshot;
   cancel: () => void;
+  /** Popup only: continues in a side panel that stays open beside the page. */
+  expand?: (() => void) | undefined;
+  /** Side panel only: ends this review and scans the page as it is now. */
+  again?: (() => void) | undefined;
 };
 
 export function Review(props: Props) {
@@ -94,7 +98,7 @@ function usual({ data: { profiles } }: Unlocked, origin: string) {
   return profiles.length === 1 ? profiles[0] : profiles.find(profile => profile.sites?.includes(origin));
 }
 
-function Plan({ hasVault, progress, target, run, signal, scan, cancel, lock, profile, setup, saved, access, manage, persist }: Props & {
+function Plan({ hasVault, progress, target, run, signal, scan, cancel, expand, again, lock, profile, setup, saved, access, manage, persist }: Props & {
   profile: Profile;
   setup: () => void;
   persist: ((draft: Profile) => Promise<void>) | undefined;
@@ -197,9 +201,11 @@ function Plan({ hasVault, progress, target, run, signal, scan, cancel, lock, pro
   // Answers the user can choose to fill. Selecting them is still followed by
   // the explicit Fill step, so nothing is written without approval.
   const available = rows.filter(row => row.value).slice(0, 50).map(row => row.handle);
+  const busy = status.endsWith('…');
   const everything = available.length > 0 && available.every(handle => selected.includes(handle));
   return <main className="app popup">
-    <PopupBar title={profile.title} lock={saved ? lock : undefined} manage={saved && !status ? manage : undefined} />
+    <PopupBar title={profile.title} lock={saved ? lock : undefined} manage={saved && !status ? manage : undefined}
+      expand={!status && (saved || profile.id === 'empty') ? expand : undefined} />
     <div className="scroll">
       <div className="review-head">
         <Heading>Review answers</Heading>
@@ -223,7 +229,7 @@ function Plan({ hasVault, progress, target, run, signal, scan, cancel, lock, pro
         Review contact and address answers carefully. This form also contains payment fields.</p>}
       {!scan.fields.length && <p className="notice"><Icon name="info" />
         {scan.protectedCount ? 'No eligible fields in this view. Login, payment and other protected sections may block suggestions.' :
-          'No visible, empty fields with clear labels. Scroll the form to the fields you need, then reopen LatchFill.'}</p>}
+          'No visible, empty fields with clear labels. Scroll the form to the fields you need, then ' + (again ? 'scan again.' : 'reopen LatchFill.')}</p>}
       <ul className="rows">{rows.map(row => <li key={row.handle} className="row" data-state={row.state}
         data-selected={selected.includes(row.handle) || undefined}>
         <label className="row-main">
@@ -271,36 +277,41 @@ function Plan({ hasVault, progress, target, run, signal, scan, cancel, lock, pro
           {everything ? 'Clear selection' : 'Select all available (' + available.length + ')'}</button>}
       </div>
       {!!selected.length && !status && <p className="risk"><Icon name="alert" /><span>The site can read inserted answers before you submit.</span></p>}
-      {canUndo && <p className="risk"><Icon name="alert" /><span>Closing the popup ends undo. The site may already have read these answers.
+      {canUndo && <p className="risk"><Icon name="alert" /><span>{again ? 'Scanning again or closing the panel' : 'Closing the popup'} ends undo. The site may already have read these answers.
         {pressed ? ' Undo cannot clear chosen buttons.' : ''}</span></p>}
       <div className="actions">
         {!status && selected.length > 0 && <button type="button" className="btn primary" onClick={approve}>
           Fill {selected.length} selected
         </button>}
         {canUndo && <button type="button" className="btn outlined" onClick={undo}><Icon name="undo" />Undo unchanged fields</button>}
+        {again ? <button type="button" className={status && !canUndo ? 'btn primary' : 'btn outlined'} disabled={busy} onClick={again}>
+          <Icon name="again" />Scan again</button> :
         <button type="button" className={status && !canUndo ? 'btn primary' : 'btn outlined'} onClick={cancel}>
-          {status || saved ? 'Close review' : 'Cancel'}</button>
+          {status || saved ? 'Close review' : 'Cancel'}</button>}
       </div>
     </footer>
   </main>;
 }
 
 // The popup header: the active profile and, for a saved one, vault controls.
-export function PopupBar({ title, manage, lock }: {
+export function PopupBar({ title, manage, lock, expand }: {
   title?: string | undefined;
   manage?: (() => void) | undefined;
   lock?: (() => void) | undefined;
+  expand?: (() => void) | undefined;
 }) {
   const chip = title && <><span className="avatar" aria-hidden="true">{[...title][0]?.toUpperCase()}</span><bdi>{title}</bdi></>;
   return <header className="app-bar">
     <span className="brand"><Icon name="logo" />{!lock && 'LatchFill'}</span>
     {chip && (manage ? <button type="button" className="profile-chip" title="Switch profile" aria-label={'Switch profile · ' + title}
       onClick={manage}>{chip}<Icon name="down" /></button> : <span className="profile-chip">{chip}</span>)}
-    {lock && <nav className="vault-nav" aria-label="Vault">
-      <button type="button" className="btn text icon-only" title="Settings" aria-label="Settings" onClick={() => void openSettings()}>
+    {(lock || expand) && <nav className="vault-nav" aria-label="Review">
+      {expand && <button type="button" className="btn text icon-only" title="Keep open in the side panel. Starts a new scan."
+        aria-label="Open in side panel" onClick={expand}><Icon name="panel" /></button>}
+      {lock && <><button type="button" className="btn text icon-only" title="Settings" aria-label="Settings" onClick={() => void openSettings()}>
         <Icon name="sliders" /></button>
       <button type="button" className="btn text icon-only" title="Lock now. Saved answers stay unlocked until you lock or quit the browser."
-        aria-label="Lock now" onClick={lock}><Icon name="lock" /></button>
+        aria-label="Lock now" onClick={lock}><Icon name="lock" /></button></>}
     </nav>}
   </header>;
 }
