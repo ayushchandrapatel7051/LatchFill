@@ -13,7 +13,7 @@ explains where each one came from and fills only what you approve.
 [![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4.svg?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6.svg?logo=typescript&logoColor=white)](tsconfig.json)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB.svg?logo=react&logoColor=black)](package.json)
-[![Version 0.1.0](https://img.shields.io/badge/version-0.1.0-2ea44f.svg)](verification/STATUS.md)
+[![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-2ea44f.svg)](verification/STATUS.md)
 
 [Features](#features) · [Getting started](#getting-started) · [How it works](#how-it-works) · [Compatibility](#compatibility-and-limitations) · [Privacy](#privacy-and-security) · [Development](#development) · [License](#license)
 
@@ -28,8 +28,8 @@ explains where each one came from and fills only what you approve.
 
 <table>
   <tr>
-    <td width="50%"><img src="store/screenshots/02-undo.png" alt="Undoing a fill"><p align="center"><sub>Undo unchanged fields</sub></p></td>
-    <td width="50%"><img src="store/screenshots/03-choose-profile.png" alt="Choosing a profile"><p align="center"><sub>Choose a profile</sub></p></td>
+    <td width="50%"><img src="store/screenshots/02-side-panel.png" alt="The side panel beside a filled form, with undo"><p align="center"><sub>Side panel with undo</sub></p></td>
+    <td width="50%"><img src="store/screenshots/03-resume-import.png" alt="Choosing details suggested from a resume"><p align="center"><sub>Resume import</sub></p></td>
   </tr>
   <tr>
     <td width="50%"><img src="store/screenshots/04-saved-profiles.png" alt="Saved profiles"><p align="center"><sub>Saved profiles</sub></p></td>

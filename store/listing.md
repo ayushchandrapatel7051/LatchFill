@@ -6,9 +6,9 @@ Copy these answers into the [Chrome Web Store Developer Dashboard](https://chrom
 
 | Item | Value |
 | --- | --- |
-| File to upload | `apps/extension/.output/latchfill-0.1.0-chrome.zip` from `pnpm verify:package` |
+| File to upload | `apps/extension/.output/latchfill-0.2.0-chrome.zip` from `pnpm verify:package` |
 | Name | LatchFill |
-| Version | 0.1.0 |
+| Version | 0.2.0 |
 | Permissions | `activeTab`, `scripting`, `sidePanel`, `storage` |
 | Host permissions | None |
 | Incognito | Not allowed |

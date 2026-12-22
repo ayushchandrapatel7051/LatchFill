@@ -1,5 +1,28 @@
 # LatchFill release assessment
 
+## Release candidate 0.2.0 on 2026-12-22
+
+**Submit this ZIP instead of 0.1.0.** It adds the features below. The owner's decision to submit without an independent human review, a participant pilot or independent labels still applies.
+
+- **Added since 0.1.0.** Saved custom details, everyday wordings, number boxes and radio buttons; saving a typed answer; a remembered profile per site; several degrees, jobs and projects; long answers; the side panel; resume import; the Alt+Shift+L shortcut; dark mode; duplicate profile; backup reminder.
+- **New permission.** `sidePanel` shows the review beside the page. It grants no site access. The panel opens from the popup for one tab, and a review there lasts up to ten minutes instead of two.
+- **New dependency.** PDF.js 6.5.438 reads resumes on the device in its own worker. The build disables its six network calls, and `verify:package` compares both files byte for byte. This is why the ZIP grew from 137 KB to about 711 KB.
+- **Changed write check.** If a field was scrolled out of view after the scan, LatchFill brings it back and repeats every check before a write or undo. Covered, replaced or edited fields are still skipped.
+- **Not reviewed separately.** The automated review below covers 0.1.0. The new code has the tests listed here and no independent review of any kind.
+
+| Item | Record |
+| --- | --- |
+| Version and commit | 0.2.0 at the commit that adds this record |
+| ZIP | `apps/extension/.output/latchfill-0.2.0-chrome.zip`, 711,245 bytes, SHA-256 `cbdabf2714502c99ddef9c27ed09f0b565a78e41925c61296e4aaf26ca76b86b`. ZIP timestamps can change the digest on rebuild. |
+| Permissions and network | activeTab, scripting, sidePanel and storage; 0 outside requests in the lifecycle, side panel and resume checks |
+| Unit and type checks | `pnpm check` and `pnpm test` (378) passed |
+| Browser suites, Brave 159 | Package, practice build, vault, side panel, resume import and 12 of 12 simulated people passed |
+| Benchmark, strict | 223 of 224 correct, 0 wrong, 0 unsafe, 154 of 154 fields left alone, 220 of 220 writes undone. The one failure is the known phone reformat |
+| Synthetic evaluation | 0 wrong of 364 pre-checked, coverage 74.6% against a 75% goal |
+| Lifecycle, Google Chrome 159 | Clean install, unsupported pages, update from `da8d66f` with a saved vault, uninstall and reinstall passed |
+| Corpus and dependencies | `pnpm test:corpus` passed; `pnpm audit` found no known vulnerabilities |
+| Still to do by hand | A physical toolbar click and side panel, Chrome's zoom at 200%, a screen reader, Windows and macOS |
+
 ## Release decision on 2026-12-22
 
 **The owner is going ahead with the 0.1.0 store submission.** The independent human review, the participant pilot and an independently labelled evaluation have not been done, and the owner accepts releasing without them. The README, security policy and extension no longer describe LatchFill as a prototype for fictional data only. The README and security policy still say there has been no independent security audit.

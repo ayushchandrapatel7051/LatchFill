@@ -24,7 +24,7 @@ export default defineConfig({
   manifest: ({ mode }) => ({
     name: mode === 'production' ? 'LatchFill' : mode === 'samples' ? 'LatchFill Samples' : 'LatchFill Development',
     description: 'Review suggested answers and fill only the fields you approve. Saved profiles are encrypted on your device.',
-    version: '0.1.0',
+    version: '0.2.0',
     // sidePanel only shows the review beside the page. It grants no site access.
     permissions: ['activeTab', 'scripting', 'sidePanel', 'storage'],
     incognito: 'not_allowed',
