@@ -72,7 +72,7 @@ function Settings({ existing, initial, notice, signal, close }: {
   const [editing, edit] = useState(!existing);
   const state = vault ? 'Unlocked until you lock or quit the browser.' : editing && !existing ? 'Nothing saved yet' : 'Locked';
   return <Shell section="profiles" state={state}>
-    {vault ? <Profiles vault={vault} origin="" signal={signal} update={setVault} notice={vault === initial ? notice : ''}
+    {vault ? <Profiles vault={vault} origin="" signal={signal} update={setVault} notice={vault === initial ? notice : ''} backUp={() => manage(true)}
       close={() => void lockAndClose(() => close('Session locked.'))} /> :
       editing ? <Setup origin="" initial={draft} onboarding cancel={close}
         useOnce={profile => { setDraft(profile); setExtra([]); edit(false); }}

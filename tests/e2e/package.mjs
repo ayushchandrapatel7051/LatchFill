@@ -560,6 +560,56 @@ try {
     await extras.getByLabel('Custom answer').last().fill('Yes');
     await extras.getByRole('button', { name: 'Save profile' }).click();
     await mine.getByText('Willing to relocate').waitFor();
+    // A second degree and a long answer, then a copy with its own identity.
+    await mine.getByRole('button', { name: 'Edit' }).click();
+    await extras.getByLabel('Student', { exact: true }).check();
+    await extras.locator('details.module').filter({ hasText: 'Education' }).locator('summary').click();
+    await extras.getByLabel('Institution', { exact: true }).fill('Main University');
+    await extras.getByRole('button', { name: 'Add degree' }).click();
+    await extras.getByLabel('Other institution').fill('First College');
+    await extras.getByLabel('Other graduation year').fill('20');
+    await extras.getByRole('button', { name: 'Add long answer' }).click();
+    await extras.getByLabel('Question', { exact: true }).fill('Tell us about yourself');
+    await extras.getByLabel('Long answer', { exact: true }).fill('I build maps.\nI like tides.');
+    await extras.getByRole('button', { name: 'Save profile' }).click();
+    await extras.getByRole('alert').getByText(/graduation year of each degree/).waitFor();
+    await extras.getByLabel('Other graduation year').fill('2020');
+    await extras.getByRole('button', { name: 'Save profile' }).click();
+    await mine.getByText('First College · 2020').waitFor();
+    await mine.getByRole('button', { name: 'Duplicate' }).click();
+    const copy = extras.getByRole('group', { name: 'Personal copy', exact: true });
+    await copy.getByText('First College · 2020').waitFor();
+    await copy.getByRole('button', { name: 'Delete' }).click();
+    await copy.getByRole('button', { name: 'Confirm deletion' }).click();
+    await copy.waitFor({ state: 'detached' });
+    // The shortcut is shown where Chrome assigned one, and always changeable.
+    await extras.getByRole('button', { name: /^(Change|Set a) shortcut$/ }).waitFor();
+    assert.equal((await extras.evaluate(() => chrome.commands.getAll())).filter(c => c.name === '_execute_action').length, 1);
+    // The reminder shows without a recent backup, waits when asked, and stops after one.
+    const reminder = extras.getByRole('note').filter({ hasText: 'backup' });
+    const reminded = (record) => extras.evaluate(async change => {
+      const { backupReminder } = await chrome.storage.local.get('backupReminder');
+      await chrome.storage.local.set({ backupReminder: { ...backupReminder, ...change } });
+    }, record).then(() => extras.reload()).then(() => extras.getByRole('heading', { name: 'Saved profiles' }).waitFor());
+    assert.equal(await reminder.count(), 0);
+    await reminded({ made: Date.now() - 40 * 86_400_000 });
+    await reminder.getByText(/over a month old/).waitFor();
+    await reminder.getByRole('button', { name: 'Remind me later' }).click();
+    await reminder.waitFor({ state: 'detached' });
+    await extras.reload();
+    await extras.getByRole('heading', { name: 'Saved profiles' }).waitFor();
+    await extras.waitForTimeout(150);
+    assert.equal(await reminder.count(), 0);
+    await reminded({ later: 0, vault: 'another' });
+    await reminder.getByText(/exist only in this browser/).waitFor();
+    assert.ok(!JSON.stringify(await extras.evaluate(() => chrome.storage.local.get(null))).includes(updated));
+    await reminder.getByRole('button', { name: 'Back up' }).click();
+    const [saving] = await Promise.all([extras.waitForEvent('download'), extras.getByRole('button', { name: 'Download backup' }).click()]);
+    await saving.path();
+    await extras.getByRole('button', { name: 'Profiles', exact: true }).click();
+    await extras.getByRole('heading', { name: 'Saved profiles' }).waitFor();
+    await extras.waitForTimeout(150);
+    assert.equal(await reminder.count(), 0);
     await extras.close();
     const buttons = await club();
     await buttons.getByRole('checkbox', { name: 'Willing to relocate?' }).check();
@@ -586,6 +636,23 @@ try {
     await replacedDetail.getByText('45 days', { exact: true }).waitFor();
     assert.equal(await replacedDetail.getByText('30 days', { exact: true }).count(), 0);
     await replacedDetail.close();
+    // Several institutions are offered as a choice, and a long answer keeps its lines.
+    await source.evaluate(() => {
+      document.body.innerHTML = '<form><label>College name<input id="college"></label>' +
+        '<label for="about">Tell us about yourself</label><textarea id="about"></textarea></form>';
+    });
+    const longer = await club();
+    await longer.getByText('0 selected', { exact: true }).waitFor();
+    await longer.getByLabel('Choose source for College name').selectOption('Other 1');
+    await longer.getByRole('checkbox', { name: 'College name' }).check();
+    await longer.getByRole('checkbox', { name: 'Tell us about yourself' }).check();
+    await longer.getByRole('button', { name: 'Fill 2 selected' }).click();
+    await longer.getByText('2 verified · 0 skipped').waitFor();
+    assert.deepEqual(await source.evaluate(() => [document.querySelector('#college').value, document.querySelector('#about').value]),
+      ['First College', 'I build maps.\nI like tides.']);
+    await longer.getByRole('button', { name: 'Undo unchanged fields' }).click();
+    await longer.getByText('2 restored · 0 left unchanged').waitFor();
+    await longer.close();
     // Simulate loss of the memory-only session while preserving IndexedDB.
     await options.evaluate(() => chrome.storage.session.clear());
     const locked = await invoke();

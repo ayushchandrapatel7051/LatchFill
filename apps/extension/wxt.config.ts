@@ -22,6 +22,8 @@ export default defineConfig({
     version: '0.1.0',
     permissions: ['activeTab', 'scripting', 'storage'],
     incognito: 'not_allowed',
+    // Chrome opens the popup and grants the tab exactly as a toolbar click does.
+    commands: { _execute_action: { suggested_key: { default: 'Alt+Shift+L' } } },
     // WXT discovers the full manifest icon set in public/icons, including the store PNG.
     action: {
       default_popup: 'review.html',

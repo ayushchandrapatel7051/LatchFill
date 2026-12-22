@@ -11,6 +11,7 @@ const manifest = {
   permissions: ['scripting', 'storage', 'activeTab'],
   incognito: 'not_allowed',
   action: { default_popup: 'review.html', default_icon: toolbar },
+  commands: { _execute_action: { suggested_key: { default: 'Alt+Shift+L' } } },
   content_security_policy: {
     extension_pages: "script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'",
   },
@@ -31,6 +32,8 @@ it.each([
   { icons: toolbar },
   { icons: { ...toolbar, 128: 'icons/wrong.png' } },
   { action: { ...manifest.action, default_icon: undefined } },
+  { commands: undefined },
+  { commands: { ...manifest.commands, fill: { description: 'Fill now' } } },
   { permissions: ['activeTab', 'storage'] },
   { permissions: [...manifest.permissions, 'tabs'] },
   { permissions: [...manifest.permissions, 'storage'] },

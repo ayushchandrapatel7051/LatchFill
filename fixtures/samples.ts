@@ -1,10 +1,14 @@
-import type { Profile } from '../packages/contracts';
+import type { Degree, Job, LongAnswer, Profile, Project } from '../packages/contracts';
 
 // Nine fictional people, one per role preset, for local testing only. Only
 // development and `samples` builds import this file. Every email address and
 // link uses sample.example, which the production package check rejects. Phone
 // numbers use ranges reserved for fiction (+1 NXX-555-01xx, +44 7700 900xxx).
-type Sample = Omit<Profile, 'id' | 'custom'> & { custom?: readonly (readonly [string, string])[] };
+type Plain<T> = Omit<T, 'id'>;
+type Sample = Omit<Profile, 'id' | 'custom' | 'degrees' | 'jobs' | 'projects' | 'answers'> & {
+  custom?: readonly (readonly [string, string])[];
+  degrees?: Plain<Degree>[]; jobs?: Plain<Job>[]; projects?: Plain<Project>[]; answers?: Plain<LongAnswer>[];
+};
 type Result = Profile['results'][number];
 
 function semesters(metric: Result['metric'], scale: number, values: string[]): Result[] {
@@ -54,6 +58,13 @@ const samples: readonly Sample[] = [
       Skills: 'C, C++, Embedded C, MATLAB, PCB design', Projects: 'Smart Irrigation Controller',
       Preferences: 'Hyderabad', Social: 'https://rohan.sample.example',
     },
+    jobs: [{ employer: 'Campus Robotics Club', title: 'Firmware Lead' }],
+    projects: [{ title: 'Line Follower Kit', link: 'https://code.sample.example/line-follower',
+      summary: 'A teaching kit with printed parts and lessons for school clubs.' }],
+    answers: [
+      { question: 'Tell us about yourself', text: 'I am an electronics graduate who enjoys building small, reliable devices.\nMy last project waters a garden from soil readings.' },
+      { question: 'Why do you want to work here?', text: 'I want to work with a team that ships hardware people use every day.' },
+    ],
     results: semesters('CGPA', 10, ['7.80', '7.95', '8.02', '8.10', '8.15', '8.21', '8.26', '8.30']),
     custom: [
       ['Expected salary', 'INR 6,00,000 per year'],
@@ -226,9 +237,12 @@ const nickname = (title: string) => title.trim().normalize('NFKC').toLowerCase()
 
 /** Fresh copies with new opaque IDs, ready for vault validation. */
 export function sampleProfiles(): Profile[] {
-  return samples.map(({ custom, ...sample }) => ({
+  const own = <T extends object>(items: T[]) => items.map(item => ({ id: crypto.randomUUID(), ...item }));
+  return samples.map(({ custom, degrees, jobs, projects, answers, ...sample }) => ({
     ...sample,
     id: crypto.randomUUID(),
+    ...(degrees && { degrees: own(degrees) }), ...(jobs && { jobs: own(jobs) }),
+    ...(projects && { projects: own(projects) }), ...(answers && { answers: own(answers) }),
     custom: (custom ?? []).map(([label, value]) => ({ id: crypto.randomUUID(), label, value })),
   }));
 }

@@ -1,12 +1,7 @@
-import type { CustomFact, Profile } from '../contracts';
+import type { CustomFact, LongAnswer, Profile } from '../contracts';
 import type { Field } from '../contracts/fields';
 
-// Fields that stay with the user even when a saved label happens to match. The
-// scanner already leaves most of these out; this is the matcher's own check.
-export function protectedText(...parts: string[]) {
-  return /password|passcode|\botp\b|one.time|payment|\bcards?\b|cardholder|debit|credit|\bcv[vc]\b|\bcc-|consent|\bagree|\bterms\b|medical|government|legal|verification|security|\bbank|\btax(?:es|payer|ation)?\b|captcha/i
-    .test(parts.join(' '));
-}
+export { protectedText } from '../profiles/setup';
 
 const filler = new Set(['your', 'my', 'the', 'a', 'an', 'of', 'in', 'is', 'are', 'you', 'what', 'do', 'have',
   'please', 'enter', 'provide', 'type', 'mention', 'specify', 'required', 'optional', 'mandatory', 'if', 'any']);
@@ -49,4 +44,29 @@ export function customFor(profile: Profile, label: string): CustomFact | undefin
   if (!key) return;
   const found = profile.custom?.filter(fact => questionKey(fact.label) === key) ?? [];
   return found.length === 1 ? found[0] : undefined;
+}
+
+const topics: [string, RegExp][] = [
+  ['hire', /\bwhy should (?:we|i) (?:hire|select|choose|pick)\b/],
+  ['why', /\bwhy (?:do|are|would|did) you (?:want|like|interested|apply|applying)|\bwhy (?:this|our) (?:role|job|position|company|organi[sz]ation|college|university)\b|\breasons? for applying\b/],
+  ['letter', /\b(?:cover|covering|motivation) letter\b/],
+  ['weakness', /\bweakness(?:es)?\b/],
+  ['strength', /\bstrengths?\b/],
+  ['goal', /\bcareer (?:goals?|objectives?|aspirations?)\b|\bwhere do you see yourself\b/],
+  ['about', /\b(?:tell (?:us|me) (?:something |more )?|briefly |a little |write )?about (?:yourself|you|me)$|\b(?:introduce|describe) yourself\b|^(?:short |brief |your )*bio(?:graphy)?$|^(?:profile|professional|career|personal) summary$/],
+];
+function topic(question: string) {
+  const text = question.normalize('NFKC').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[\s:*?.!]+/g, ' ').trim();
+  // A question about both sides needs its own answer.
+  const found = topics.filter(([, words]) => words.test(text)).map(([name]) => name);
+  return found.length === 1 ? found[0] : undefined;
+}
+
+/** Saved long answers to the same question: the same words, or else the same common topic. */
+export function answersFor(profile: Profile, label: string): LongAnswer[] {
+  const key = questionKey(label);
+  const same = profile.answers?.filter(item => key && questionKey(item.question) === key) ?? [];
+  if (same.length) return same;
+  const about = topic(label);
+  return about ? profile.answers?.filter(item => topic(item.question) === about) ?? [] : [];
 }

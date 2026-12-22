@@ -17,11 +17,21 @@ export type Profile = {
   modules?: Readonly<Partial<Record<ModuleKey, string>>>;
   collegeEmail?: string;
   personalEmail?: string;
+  /** Degrees, jobs and projects besides the main ones above. */
+  degrees?: readonly Degree[];
+  jobs?: readonly Job[];
+  projects?: readonly Project[];
+  /** Longer answers to open questions, such as "Tell us about yourself". */
+  answers?: readonly LongAnswer[];
   /** Sites where this profile opens without asking. Stored only in the encrypted vault. */
   sites?: readonly string[];
   results: readonly { semester: number; metric: 'CGPA' | 'SGPA'; scale: number; value: string }[];
 };
 
+export type Degree = { id: string; institution: string; degree: string; branch: string; gradYear: string };
+export type Job = { id: string; employer: string; title: string };
+export type Project = { id: string; title: string; link: string; summary: string };
+export type LongAnswer = { id: string; question: string; text: string };
 export type CustomFact = { id: string; label: string; value: string };
 export type ModuleKey = 'Education' | 'Employment' | 'Skills' | 'Projects' | 'Preferences'
   | 'Teaching' | 'Research' | 'Business' | 'Address' | 'Social';

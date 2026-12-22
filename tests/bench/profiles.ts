@@ -56,5 +56,7 @@ export const benchProfiles: Record<string, Profile> = {
       { id: '7d0a9c1e-1b2c-4d3e-8f4a-5b6c7d8e9f04', label: 'Work mode', value: 'Hybrid' },
       { id: '7d0a9c1e-1b2c-4d3e-8f4a-5b6c7d8e9f05', label: 'Can work night shifts', value: 'No' },
     ],
+    jobs: [{ id: '7d0a9c1e-1b2c-4d3e-8f4a-5b6c7d8e9f06', employer: 'Earlier Labs', title: 'Intern' }],
+    answers: [{ id: '7d0a9c1e-1b2c-4d3e-8f4a-5b6c7d8e9f07', question: 'Tell us about yourself', text: 'I build small devices.' }],
   },
 };

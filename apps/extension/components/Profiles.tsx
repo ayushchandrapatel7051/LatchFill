@@ -2,11 +2,13 @@ import { detailKeys, details } from '../../../packages/profiles/details';
 import { modules } from '../../../packages/profiles/setup';
 import type { ModuleKey, Profile } from '../../../packages/contracts';
 import { Heading } from './Heading';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { openOn } from '../../../packages/profiles/slots';
 import { revise, type Unlocked } from '../../../packages/vault/codec';
 import { commit } from '../../../packages/vault/repository';
 import { Setup } from './Setup';
+import { backupDue, remindLater } from '../backup';
+import { Shortcut } from './Shortcut';
 import { Icon } from './Icon';
 import { addSamples } from '../../../fixtures/samples';
 import { samplesEnabled } from '../samples';
@@ -21,8 +23,12 @@ function groups(profile: Profile) {
       ['College email', profile.collegeEmail], ['Phone', profile.phone], ['Date of birth', profile.details?.birthDate]]],
     ...sections.map((key): Group => [key, [[modules[key], profile.modules?.[key]],
       ...detailKeys.filter(k => details[k][0] === key).map((k): [string, string | undefined] => [details[k][1], profile.details?.[k]])]]),
+    ['Other degrees', (profile.degrees ?? []).map((x, i): [string, string] => [x.degree || 'Degree ' + (i + 1), [x.institution, x.branch, x.gradYear].filter(Boolean).join(' · ') || x.degree])],
+    ['Earlier jobs', (profile.jobs ?? []).map((x, i): [string, string] => [x.employer || 'Job ' + (i + 1), x.title || x.employer])],
+    ['More projects', (profile.projects ?? []).map((x, i): [string, string] => [x.title || 'Project ' + (i + 1), [x.summary, x.link].filter(Boolean).join('\n') || x.title])],
     ['Results', profile.results.map((r): [string, string] => [r.metric + ' · Semester ' + r.semester, r.value + ' / ' + r.scale])],
     ['Custom details', (profile.custom ?? []).map((c): [string, string] => [c.label, c.value])],
+    ['Long answers', (profile.answers ?? []).map((x): [string, string] => [x.question, x.text])],
   ];
   return all.map(([title, items]): Group => [title, items.filter(([, value]) => value)]).filter(([, items]) => items.length);
 }
@@ -40,7 +46,22 @@ function Facts({ filled }: { filled: Group[] }) {
   </section>)}</div>;
 }
 
-export function Profiles({ vault, origin, signal, update, choose, close, notice }: {
+/** A copy with its own identity. Site choices and remembered fields stay with the original. */
+function duplicate(profile: Profile, profiles: readonly Profile[]): Profile {
+  const { bindings: _, sites: __, ...rest } = profile;
+  const taken = new Set(profiles.map(p => p.title.trim().normalize('NFKC').toLowerCase()));
+  let title = '';
+  for (let n = 1; !title || taken.has(title.normalize('NFKC').toLowerCase()); n++) {
+    const suffix = n === 1 ? ' copy' : ' copy ' + n;
+    title = [...profile.title.trim()].slice(0, 60 - suffix.length).join('').trim() + suffix;
+  }
+  const fresh = <T extends { id: string }>(items: readonly T[] | undefined) => items?.map(item => ({ ...item, id: crypto.randomUUID() }));
+  const lists = { custom: fresh(profile.custom), degrees: fresh(profile.degrees), jobs: fresh(profile.jobs),
+    projects: fresh(profile.projects), answers: fresh(profile.answers) };
+  return { ...rest, ...Object.fromEntries(Object.entries(lists).filter(([, items]) => items)), id: crypto.randomUUID(), title };
+}
+
+export function Profiles({ vault, origin, signal, update, choose, close, notice, backUp }: {
   vault: Unlocked;
   /** A status shown on the profile list, such as a completed restore. */
   notice?: string;
@@ -50,6 +71,8 @@ export function Profiles({ vault, origin, signal, update, choose, close, notice 
   /** Starts a review with this profile, and opens it on this site next time if asked. */
   choose?: (profile: Profile, remember: boolean) => Promise<void>;
   close?: () => void;
+  /** Opens the backup page, where settings offers one. */
+  backUp?: () => void;
 }) {
   const { profiles } = vault.data;
   const [draft, edit] = useState<Profile | 'new'>();
@@ -69,6 +92,11 @@ export function Profiles({ vault, origin, signal, update, choose, close, notice 
   const [remember, setRemember] = useState(true);
   const [busy, disable] = useState(false);
   const pending = useRef(false);
+  const [due, setDue] = useState<'none' | 'old'>();
+  useEffect(() => {
+    if (!backUp) return;
+    void backupDue(vault.envelope).then(state => { if (!signal.aborted) setDue(state); }, () => undefined);
+  }, [vault]);
   async function attempt(action: () => Promise<void>) {
     if (pending.current || signal.aborted) return;
     pending.current = true;
@@ -118,6 +146,11 @@ export function Profiles({ vault, origin, signal, update, choose, close, notice 
     </div> : <div className="card-actions">
       {choose && <button type="button" className="btn primary" onClick={() => void attempt(() => choose(profile, remember))}>Review with this profile</button>}
       <button type="button" className={choose ? 'btn text' : 'btn primary'} onClick={() => edit(profile)}>Edit</button>
+      {!choose && <button type="button" className="btn text" disabled={profiles.length >= 20} onClick={() => void attempt(async () => {
+        const copy = duplicate(profile, profiles);
+        await save([...profiles, copy]);
+        select(copy.id);
+      })}>Duplicate</button>}
       <button type="button" className="btn text danger" onClick={() => remove(profile.id)}>Delete</button>
     </div>;
   }
@@ -157,7 +190,7 @@ export function Profiles({ vault, origin, signal, update, choose, close, notice 
             <Heading>{choose ? 'Choose a profile' : 'Saved profiles'}</Heading>
             {origin && <p className="origin" dir="ltr"><Icon name="globe" />{origin}</p>}
             <p className="lede">{choose ? 'Choosing a profile starts a fresh scan. Previous selections are discarded.' :
-              'Use the toolbar to fill a form. Choose Lock now before sharing this browser.'}</p>
+              <Shortcut />}</p>
             {notice && <p className="form-status" role="status">{notice}</p>}
           </div>
           <div className="head-actions">
@@ -172,6 +205,13 @@ export function Profiles({ vault, origin, signal, update, choose, close, notice 
             {lock}
           </div>
         </div>
+        {due && !choose && <div className="callout reminder" role="note"><Icon name="info" />
+          <span>{due === 'none' ? 'These profiles exist only in this browser. Download an encrypted backup so you can get them back.' :
+            'Your last backup is over a month old and your profiles have changed since.'}</span>
+          <span className="actions">
+            <button type="button" className="btn tonal small" onClick={backUp}>Back up</button>
+            <button type="button" className="btn text small" onClick={() => { setDue(undefined); void remindLater(vault.envelope); }}>Remind me later</button>
+          </span></div>}
         {choose && profiles.length > 1 && <label className="inline-check"><input type="checkbox" className="check" checked={remember}
           onChange={e => setRemember(e.target.checked)} />Remember my choice for this site</label>}
         <div className="profile-grid">{profiles.map(profile => {

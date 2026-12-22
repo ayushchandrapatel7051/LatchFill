@@ -1,6 +1,7 @@
 import { lockVault, rememberVault } from '../session';
+import { forgetBackup, noteBackup } from '../backup';
 import { useEffect, useRef, useState } from 'react';
-import { maxBackup, rotate, unlock, type Envelope } from '../../../packages/vault/codec';
+import { maxBackup, parseEnvelope, rotate, unlock, type Envelope } from '../../../packages/vault/codec';
 import { commit, readVault, reset } from '../../../packages/vault/repository';
 
 export function Recovery({ signal, close, restored }: {
@@ -51,6 +52,7 @@ export function Recovery({ signal, close, restored }: {
     link.download = 'latchfill-backup.json';
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    await noteBackup(parseEnvelope(raw)).catch(() => undefined);
     return 'Backup download requested. Verify the file before relying on it.';
   }
   async function verify(form: HTMLFormElement) {
@@ -80,6 +82,7 @@ export function Recovery({ signal, close, restored }: {
     try {
       await lockVault();
       await commit(undefined, envelope, signal);
+      await noteBackup(envelope).catch(() => undefined);
       setVerified(undefined);
       try {
         if (!bytes) throw Error();
@@ -154,6 +157,7 @@ export function Recovery({ signal, close, restored }: {
         void perform(async () => {
           await lockVault();
           await reset(resetting, typed, signal);
+          await forgetBackup().catch(() => undefined);
           confirm(undefined);
           return 'Local vault erased.';
         });

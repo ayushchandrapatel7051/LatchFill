@@ -4,7 +4,7 @@ import { validDetail } from '../profiles/details';
 import type { Decision, Profile, Slot } from '../contracts';
 import type { Field } from '../contracts/fields';
 import { degreeOption, gradePointScale, schoolLevel } from './study';
-import { customFor, fit, protectedText } from './saved';
+import { answersFor, customFor, fit, protectedText } from './saved';
 
 export function initiallySelected(decision: Decision): boolean {
   return decision.state === 'ready';
@@ -33,8 +33,11 @@ const slots: Record<string, Slot> = {
   project: 'section:Projects', portfolio: 'section:Social', linkedin: 'linkedin', github: 'github',
 };
 
+/** The longest answer the review will write. */
+export const longest = 5000;
+
 export function validEntry(format: EntryFormat, value: string, maxLength: number) {
-  if (!value.trim() || value.length > 1024 || (maxLength >= 0 && value.length > maxLength)) return false;
+  if (!value.trim() || value.length > longest || (maxLength >= 0 && value.length > maxLength)) return false;
   if (format === 'email') return validDetail('workEmail', value);
   if (format === 'countryCode') return /^[A-Za-z]{2}$/.test(value) && !!countryOf(value);
   return true;
@@ -196,11 +199,29 @@ function savedDetail(field: Field, profile: Profile, result: Suggestion): Sugges
       protectedText(field.label, field.section, field.hint)) return result;
   const fact = customFor(profile, field.label);
   const answer = fact && fit(field, fact.value);
-  if (!fact) return result;
+  if (!fact) return longAnswer(field, profile, result);
   if (!answer) return { ...result, state: 'review', reason: 'Your saved detail “' + fact.label + '” does not fit this field.' };
   const unit = /\([^)]*\)/.exec(field.label)?.[0];
   return { ...result, ...answer, state: 'review', factKey: 'custom',
     reason: 'Saved detail · ' + fact.label + '. Confirm' + (unit && !/required|optional|mandatory/i.test(unit) ? ' it fits ' + unit : '') + '.' };
+}
+
+// Open questions take a saved long answer. The same question or a common topic
+// offers it unchecked. Any other large box only lists what the user has saved.
+function longAnswer(field: Field, profile: Profile, result: Suggestion): Suggestion {
+  if ((field.kind !== 'textarea' && field.kind !== 'text') || !profile.answers?.length) return result;
+  const found = answersFor(profile, field.label);
+  const offered = found.length ? found : field.kind === 'textarea' && result.state === 'review' && !result.entry ? profile.answers : [];
+  const fitting = offered.filter(item => fit(field, item.text));
+  const [first] = fitting;
+  if (!offered.length) return result;
+  if (!first) return { ...result, state: 'review', reason: found.length ?
+    'Your saved answer “' + found[0]!.question + '” is longer than this field allows.' : result.reason };
+  if (found.length && fitting.length === 1) {
+    return { ...result, state: 'review', factKey: 'answer', value: first.text, reason: 'Saved answer · ' + first.question + '. Read it before filling.' };
+  }
+  return { ...result, state: 'review', reason: 'Choose a saved answer if one fits this question.',
+    alternatives: fitting.map(item => ({ label: item.question, value: item.text })) };
 }
 
 type Notes = { example?: true };
@@ -230,7 +251,7 @@ function match(field: Field, profile: Profile, notes: Notes): Suggestion {
     if (kind === 'number' && !/^\d+(\.\d+)?$/.test(value)) {
       return abstain('review', 'This field accepts only digits.');
     }
-    if (value.length > 1024 || (maxLength >= 0 && value.length > maxLength)) {
+    if (value.length > longest || (maxLength >= 0 && value.length > maxLength)) {
       return abstain('review', 'Answer exceeds the field length.');
     }
     return { handle, state: 'ready', reason, evidence, factKey, value, ...(slot && { slot }) };
@@ -309,6 +330,15 @@ function match(field: Field, profile: Profile, notes: Notes): Suggestion {
     return { ...abstain('review', alternatives.length ? reason : 'No saved answer fits this field.'), entry, alternatives };
   }
 
+  // With more than one degree, job or project the main one is only a starting point.
+  function among(row: Suggestion, what: string, others: (string | undefined)[] = []): Suggestion {
+    const rest = [...new Set(others)].filter((value): value is string => !!value && value !== row.value && !!fit(field, value));
+    if (!rest.length) return row;
+    if (!row.value) return choose('Choose which of your ' + what + ' this asks for.', 'text', rest.map((value, i) => ['Other ' + (i + 1), value]));
+    return { ...row, state: 'review', reason: 'You saved ' + (rest.length + 1) + ' ' + what + '. Check which one this asks for.',
+      alternatives: [{ label: 'Main', value: row.value }, ...rest.map((value, i) => ({ label: 'Other ' + (i + 1), value }))] };
+  }
+
   const address = general || section === 'address' || section === 'current address';
   if (kind === 'select' && address && (stateLabel.test(label) || countryLabel.test(label))) {
     const key = countryLabel.test(label) ? 'country' : 'state';
@@ -352,12 +382,13 @@ function match(field: Field, profile: Profile, notes: Notes): Suggestion {
     const level = schoolLevel(label);
     if (level === 10) return study(suggest('school10', d?.school10, 'Education · Class 10 percentage.'));
     if (level === 12) return study(suggest('school12', d?.school12, 'Education · Class 12 percentage.'));
-    if (label === 'graduation year') return study(suggest('gradYear', d?.gradYear, 'Education · Graduation year.'));
-    if (label === 'degree branch') return study(suggest('branch', d?.branch, 'Education · Degree branch.'));
-    if (label === 'field of study') return reviewOnly(suggest('branch', d?.branch, 'Confirm your degree branch.'));
-    if (label === 'degree') return study(suggest('degree', d?.degree, 'Education · Degree.'));
-    if (/^(course|highest qualification)$/.test(label)) return reviewOnly(suggest('degree', d?.degree, 'Confirm your degree.'));
-    if (label === 'institution') return study(suggest('institution', m?.Education, 'Education · Institution.'));
+    const degrees = profile.degrees ?? [];
+    if (label === 'graduation year') return among(study(suggest('gradYear', d?.gradYear, 'Education · Graduation year.')), 'graduation years', degrees.map(x => x.gradYear));
+    if (label === 'degree branch') return among(study(suggest('branch', d?.branch, 'Education · Degree branch.')), 'branches', degrees.map(x => x.branch));
+    if (label === 'field of study') return among(reviewOnly(suggest('branch', d?.branch, 'Confirm your degree branch.')), 'branches', degrees.map(x => x.branch));
+    if (label === 'degree') return among(study(suggest('degree', d?.degree, 'Education · Degree.')), 'degrees', degrees.map(x => x.degree));
+    if (/^(course|highest qualification)$/.test(label)) return among(reviewOnly(suggest('degree', d?.degree, 'Confirm your degree.')), 'degrees', degrees.map(x => x.degree));
+    if (label === 'institution') return among(study(suggest('institution', m?.Education, 'Education · Institution.')), 'institutions', degrees.map(x => x.institution));
     if (label === 'degree percentage') return abstain('missing', 'No recorded percentage. Grades are never converted.');
     if (/^(usn|university seat number)$/.test(label)) {
       return reviewOnly(suggest('usn', d?.usn, 'Confirm your university seat number.'));
@@ -424,9 +455,17 @@ function match(field: Field, profile: Profile, notes: Notes): Suggestion {
   }
   if ((kind === 'email' || text) && ((label === 'work email' && (work || general)) ||
       (label === 'official email' && work))) return editable(suggest('workEmail', d?.workEmail, 'Work email.'), 'email');
+  const jobs = profile.jobs ?? [];
+  if (text && (work || general) && /^(?:previous|last|former|past) (?:employer|company|company name|organi[sz]ation|job title|designation|position|role)$/.test(label)) {
+    const title = /title|designation|position|role/.test(label);
+    return among(abstain('missing', 'No earlier job in this profile.'), title ? 'earlier job titles' : 'earlier employers',
+      jobs.map(job => title ? job.title : job.employer));
+  }
   if (text && work) {
-    if (label === 'employer') return suggest('employer', m?.Employment, 'Employment · Employer.');
-    if (label === 'job title') return suggest('workTitle', d?.workTitle, 'Employment · Job title.');
+    // "Current employer" names one job even when several are saved.
+    const now = /^(?:your )?current /.test(rawLabel);
+    if (label === 'employer') return among(suggest('employer', m?.Employment, 'Employment · Employer.'), 'employers', now ? [] : jobs.map(x => x.employer));
+    if (label === 'job title') return among(suggest('workTitle', d?.workTitle, 'Employment · Job title.'), 'job titles', now ? [] : jobs.map(x => x.title));
     if (label === 'experience in months') return suggest('months', d?.experienceMonths, 'Experience in months.');
   }
   if (typed && (work || general)) {
@@ -470,9 +509,11 @@ function match(field: Field, profile: Profile, notes: Notes): Suggestion {
   }
   if (text && general) {
     if (/^(company|company name|organization|organisation|employer)$/.test(label)) {
-      return editable(reviewOnly(suggest('employer', m?.Employment, 'Confirm the employer.')));
+      return editable(among(reviewOnly(suggest('employer', m?.Employment, 'Confirm the employer.')), 'employers',
+        /^(?:your )?current /.test(rawLabel) ? [] : jobs.map(x => x.employer)));
     }
-    if (/^(position|job title)$/.test(label)) return reviewOnly(suggest('workTitle', d?.workTitle, 'Confirm the job title.'));
+    if (/^(position|job title)$/.test(label)) return among(reviewOnly(suggest('workTitle', d?.workTitle, 'Confirm the job title.')), 'job titles',
+      /^(?:your )?current /.test(rawLabel) ? [] : jobs.map(x => x.title));
   }
   if ((kind === 'tel' || typed) && general) {
     if (label === 'home phone') return suggest('homePhone', d?.homePhone, 'Saved home phone.');
@@ -491,7 +532,18 @@ function match(field: Field, profile: Profile, notes: Notes): Suggestion {
     return editable(student || confirming ? reviewOnly(row) : row, 'email');
   }
   if (text && label === 'skills') return reviewOnly(suggest('skills', m?.Skills, 'Check skill formatting.'));
-  if (text && label === 'project title') return reviewOnly(suggest('project', m?.Projects, 'Confirm project.'));
+  const projects = profile.projects ?? [];
+  if (text && /^(?:project title|project name|name of project|title of project)$/.test(label)) {
+    return among(reviewOnly(suggest('project', m?.Projects, 'Confirm project.')), 'projects', projects.map(x => x.title));
+  }
+  const byProject = (part: 'link' | 'summary') => {
+    const alternatives = projects.flatMap(x => x[part] && fit(field, x[part]) ? [{ label: x.title || 'Untitled project', value: x[part] }] : [])
+      .filter((item, i, all) => all.findIndex(other => other.label === item.label) === i);
+    return alternatives.length ? { ...abstain('review', 'Choose the project this asks about.'), alternatives } :
+      abstain('missing', 'No project ' + (part === 'link' ? 'link' : 'description') + ' in this profile.');
+  };
+  if ((text || kind === 'url') && /^(?:project (?:url|link|github link|repository|repo)|link to (?:the )?project|github link of project)$/.test(label)) return byProject('link');
+  if ((text || kind === 'textarea') && /^(?:project (?:description|summary|details)|description of (?:the )?project|describe (?:the |a |your )?project)$/.test(label)) return byProject('summary');
   if (label === 'portfolio url' && (text || kind === 'url') && m?.Social?.startsWith('https://')) {
     return suggest('portfolio', m.Social, 'Portfolio URL.');
   }

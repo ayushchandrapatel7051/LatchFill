@@ -22,6 +22,8 @@
   <label>Highest qualification
     <select id="e14" data-expect="ug"><option value="">Select</option><option value="hs">High school</option><option value="ug">Bachelor's degree</option><option value="pg">Master's degree</option></select></label>
   <label for="e15">Address</label><textarea id="e15" data-expect="7B Sunrise Road, Pune, Maharashtra, 411045, India"></textarea>
+  <label>Previous company <input id="e19" data-expect="Earlier Labs"></label>
+  <label for="e20">Briefly introduce yourself</label><textarea id="e20" maxlength="300" data-expect="I build small devices."></textarea>
   <fieldset><legend>Are you willing to relocate?</legend>
     <label><input id="e16" type="radio" name="relocate" value="y" data-expect="y"> Yes</label>
     <label><input type="radio" name="relocate" value="n"> No</label></fieldset>
@@ -42,6 +44,7 @@
     <label><input id="n5" type="radio" name="t" value="y" data-expect=""> Yes</label><label><input type="radio" name="t" value="n"> No</label></fieldset>
   <fieldset><legend>Willing to relocate</legend>
     <label><input id="n6" type="radio" name="r2" value="y" data-expect=""> Yes</label><label><input type="radio" name="r2" value="n" checked> No</label></fieldset>
+  <label for="n8">Tell us about your family</label><textarea id="n8" data-expect="" data-unchecked></textarea>
   <label>Current salary <input id="n7" type="number" data-expect=""></label>
   <button>Submit application</button>
 </form>

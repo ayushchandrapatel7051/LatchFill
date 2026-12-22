@@ -243,7 +243,7 @@ function Plan({ hasVault, progress, target, run, signal, scan, cancel, lock, pro
           }}>
           <option value="" disabled>Choose a saved answer…</option>
           {row.alternatives.map(source => <option key={source.label} value={source.label}>
-            {masked ? source.label : source.label + ' · ' + source.value}
+            {masked ? source.label : source.label + ' · ' + (source.value.length > 60 ? source.value.slice(0, 60) + '…' : source.value)}
           </option>)}
         </select>}
         {row.value && <div className="answer" data-kind={row.field.kind}><bdi>{masked && !shown.includes(row.handle) ? '••••••' : row.value}</bdi>

@@ -1,11 +1,11 @@
-import { validEntry, type EntryFormat } from '../../../packages/matcher';
+import { longest, validEntry, type EntryFormat } from '../../../packages/matcher';
 import { Heading } from './Heading';
 import { useRef, useState } from 'react';
 import type { Profile, Slot } from '../../../packages/contracts';
 import type { Field } from '../../../packages/contracts/fields';
-import { customFor } from '../../../packages/matcher/saved';
+import { answersFor, customFor } from '../../../packages/matcher/saved';
 import { slotLabel, slotValue, withSlot } from '../../../packages/profiles/slots';
-import { safeLabel } from '../../../packages/profiles/setup';
+import { protectedText, safeLabel } from '../../../packages/profiles/setup';
 import { Icon } from './Icon';
 
 export function Answer({ field, profile, origin, stage, persist, close, entry, slot, start }: {
@@ -31,7 +31,10 @@ export function Answer({ field, profile, origin, stage, persist, close, entry, s
   const fact = facts.find(c => c.id === id);
   // The form's own wording is a good label unless it is long, sensitive or taken.
   const wording = field.label.replace(/[\s*:?]+$/, '');
-  const [label, rename] = useState(safeLabel(wording) && !facts.some(c => c.label.toLowerCase() === wording.toLowerCase()) ? wording : '');
+  // Large boxes save a long answer to a question; other fields save a short detail.
+  const long = field.kind === 'textarea' && !slot;
+  const allowed = (text: string) => long ? !!text.trim() && !protectedText(text) : safeLabel(text);
+  const [label, rename] = useState(allowed(wording) && !facts.some(c => c.label.toLowerCase() === wording.toLowerCase()) ? wording : '');
   const [answer, change] = useState(start);
   const value = fact?.value ?? answer;
   const valid = validEntry(entry ?? 'text', value, field.maxLength);
@@ -39,8 +42,9 @@ export function Answer({ field, profile, origin, stage, persist, close, entry, s
   const place = code || fact ? undefined : slot;
   // A saved detail that already answers this question is changed, not repeated.
   const known = code || fact || place ? undefined : customFor(profile, field.label);
-  const target = place ? slotLabel(place) : known?.label;
-  const existing = place ? slotValue(profile, place) : known?.value;
+  const [written] = known || !long || fact ? [] : answersFor(profile, field.label);
+  const target = place ? slotLabel(place) : known?.label ?? written?.question;
+  const existing = place ? slotValue(profile, place) : known?.value ?? written?.text;
   async function keep(draft: Profile, reason: string) {
     if (!persist || pending.current) return;
     pending.current = true;
@@ -55,14 +59,20 @@ export function Answer({ field, profile, origin, stage, persist, close, entry, s
   function saveInPlace() {
     if (!valid) return;
     const draft = place ? withSlot(profile, place, value) :
-      known && { ...profile, custom: profile.custom!.map(item => item === known ? { ...item, value } : item) };
+      known ? { ...profile, custom: profile.custom!.map(item => item === known ? { ...item, value } : item) } :
+      written && { ...profile, answers: profile.answers!.map(item => item === written ? { ...item, text: value.trim() } : item) };
     if (!draft) warn('This answer does not fit “' + target + '” in your profile. You can still fill it once.');
     else void keep(draft, 'Saved in your profile · ' + target);
   }
   function save() {
     if (!valid) return;
-    if (!fact && (!safeLabel(label) || !label.trim())) {
+    if (!fact && (!allowed(label) || !label.trim())) {
       warn('Choose a non-sensitive label for the saved detail.');
+      return;
+    }
+    if (long && !fact) {
+      const answers = [...profile.answers ?? [], { id: crypto.randomUUID(), question: label.trim(), text: value.trim() }];
+      void keep({ ...profile, answers }, 'Saved answer · ' + label.trim());
       return;
     }
     const custom = fact ?? { id: crypto.randomUUID(), label: label.trim(), value };
@@ -74,7 +84,7 @@ export function Answer({ field, profile, origin, stage, persist, close, entry, s
     }
     void keep(draft, 'Saved detail · ' + custom.label);
   }
-  const typing = { autoComplete: 'off', maxLength: code ? 2 : 1024, readOnly: !!fact, value };
+  const typing = { autoComplete: 'off', maxLength: code ? 2 : field.kind === 'textarea' ? longest : 1024, readOnly: !!fact, value };
   return <section className="screen" onKeyDown={e => {
     if (e.key === 'Escape' && !busy) close();
   }}>
@@ -99,15 +109,15 @@ export function Answer({ field, profile, origin, stage, persist, close, entry, s
         <button type="button" className="btn outlined" onClick={() => stage('', 'Skipped by you.')}>Skip</button>
       </div>
       {persist && target && value.trim() !== existing && <div className="save-block">
-        <p className="muted">{existing ? <>This replaces the saved {target}{start && <> “<bdi>{existing}</bdi>”</>}.</> :
+        <p className="muted">{existing ? <>This replaces the saved {target}{start && existing.length <= 160 && <> “<bdi>{existing}</bdi>”</>}.</> :
           <>Your profile has no {target} yet. Save this answer to use it on other forms.</>}</p>
         <button type="button" className="btn tonal" onClick={saveInPlace} disabled={!valid}>
           {existing ? 'Replace in profile and use' : 'Save to profile and use'}</button>
       </div>}
       {persist && !target && !code && <div className="save-block">
-        {!fact && <label className="field"><span>Saved detail label</span><input autoComplete="off" maxLength={80}
+        {!fact && <label className="field"><span>{long ? 'Question for this answer' : 'Saved detail label'}</span><input autoComplete="off" maxLength={long ? 160 : 80}
           value={label} onChange={e => rename(e.target.value)} /></label>}
-        {fingerprint && <label className="inline-check"><input type="checkbox" className="check" checked={remember}
+        {fingerprint && (!long || fact) && <label className="inline-check"><input type="checkbox" className="check" checked={remember}
           onChange={e => learn(e.target.checked)} />Remember this field on this form</label>}
         {remember && <p className="muted">This replaces any previous link for this field. Future suggestions start unchecked.</p>}
         <button type="button" className="btn tonal" onClick={save} disabled={!valid || (!fact && !label.trim())}>Save and use</button>

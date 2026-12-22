@@ -1,8 +1,9 @@
 import { Heading } from './Heading';
 import { details, detailKeys, links, tidyLink, validDetail, validResults } from '../../../packages/profiles/details';
 import { useState } from 'react';
-import type { CustomFact, ModuleKey, Profile } from '../../../packages/contracts';
-import { modules, roleList, safeLabel, sections, type Role } from '../../../packages/profiles/setup';
+import type { CustomFact, Degree, Job, LongAnswer, ModuleKey, Profile, Project } from '../../../packages/contracts';
+import { Entries, tidyEntries } from './Entries';
+import { modules, protectedText, roleList, safeLabel, sections, type Role } from '../../../packages/profiles/setup';
 import { Icon } from './Icon';
 import { samplesEnabled } from '../samples';
 
@@ -25,11 +26,17 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
   const [extra, add] = useState<ModuleKey[]>([...new Set<ModuleKey>([
     ...Object.keys(initial?.modules ?? {}) as ModuleKey[],
     ...detailKeys.filter(k => initial?.details?.[k]).map(k => details[k][0]).filter(key => key !== 'Basic'),
-    ...((initial?.results.length ?? 0) > 0 ? ['Education' as const] : []),
+    ...(initial?.results.length || initial?.degrees?.length ? ['Education' as const] : []),
+    ...(initial?.jobs?.length ? ['Employment' as const] : []),
+    ...(initial?.projects?.length ? ['Projects' as const] : []),
   ])]);
   const [answers, update] = useState<Partial<Record<ModuleKey, string>>>(initial?.modules ?? {});
   const [custom, edit] = useState<CustomFact[]>([...initial?.custom ?? []]);
   const [facts, detail] = useState(initial?.details ?? {});
+  const [degrees, setDegrees] = useState<Degree[]>([...initial?.degrees ?? []]);
+  const [jobs, setJobs] = useState<Job[]>([...initial?.jobs ?? []]);
+  const [projects, setProjects] = useState<Project[]>([...initial?.projects ?? []]);
+  const [long, setLong] = useState<LongAnswer[]>([...initial?.answers ?? []]);
   const [results, grade] = useState([...initial?.results ?? []]);
   function changeResult(index: number, patch: Partial<Profile['results'][number]>) {
     grade(results.map((r, i) => i === index ? { ...r, ...patch } : r));
@@ -47,7 +54,8 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
   }
 
   const count = (key: ModuleKey) => [answers[key], ...detailKeys.filter(k => details[k][0] === key).map(k => facts[k]),
-    ...(key === 'Education' ? results.map(r => r.value) : [])].filter(Boolean).length;
+    ...(key === 'Education' ? [...results.map(r => r.value), ...tidyEntries(degrees)] : key === 'Employment' ? tidyEntries(jobs) :
+      key === 'Projects' ? tidyEntries(projects) : [])].filter(Boolean).length;
   return <section className="screen setup" onKeyDown={e => {
     if (e.key === 'Escape' && !busy) cancel();
   }}>
@@ -74,8 +82,21 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
         warn('Check years, percentages, links, contact formats and unique semester results against their scales.');
         return;
       }
+      const more = {
+        degrees: tidyEntries(degrees), jobs: tidyEntries(jobs),
+        projects: tidyEntries(projects).map(item => ({ ...item, link: tidyLink(item.link) })), answers: tidyEntries(long),
+      };
+      if (more.degrees.some(item => !validDetail('gradYear', item.gradYear)) || more.projects.some(item => item.link && !validDetail('github', item.link))) {
+        warn('Check the graduation year of each degree and the link of each project.');
+        return;
+      }
+      if (more.answers.some(item => !item.question || !item.text || protectedText(item.question))) {
+        warn('Give each long answer a question and some text. Leave out passwords, payment and other sensitive questions.');
+        return;
+      }
+      const { degrees: _d, jobs: _j, projects: _p, answers: _a, ...before } = initial ?? {};
       useOnce({
-        ...initial, id: initial?.id ?? crypto.randomUUID(), title: get('title') || 'Personal', fullName: get('fullName'),
+        ...before, ...Object.fromEntries(Object.entries(more).filter(([, items]) => items.length)), id: initial?.id ?? crypto.randomUUID(), title: get('title') || 'Personal', fullName: get('fullName'),
         phone: get('phone'), personalEmail: get('personalEmail'), collegeEmail: college.trim(),
         results, details: saved, custom, modules: answers.Social ? { ...answers, Social: tidyLink(answers.Social) } : answers,
         bindings: (initial?.bindings ?? []).filter(b => custom.some(c => c.id === b.customId)),
@@ -140,7 +161,17 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
           </fieldset>)}
           <button type="button" className="btn outlined small" disabled={results.length >= 100} onClick={() =>
             grade([...results, { semester: 0, metric: 'CGPA', value: '', scale: 10 }])}><Icon name="plus" />Add result</button>
+          <Entries title="Other degrees" note="Your main degree is above. A form that asks for a degree offers all of them, unticked."
+            items={degrees} update={setDegrees} most={10} add="Add degree" columns={[
+              { key: 'degree', label: 'Other degree', max: 256 }, { key: 'institution', label: 'Other institution', max: 256 },
+              { key: 'branch', label: 'Other branch', max: 256 }, { key: 'gradYear', label: 'Other graduation year', max: 4 }]} />
         </>}
+        {key === 'Employment' && <Entries title="Earlier jobs" note="Your current job is above. These also answer questions such as “Previous employer”."
+          items={jobs} update={setJobs} most={10} add="Add job" columns={[
+            { key: 'employer', label: 'Earlier employer', max: 256 }, { key: 'title', label: 'Earlier job title', max: 256 }]} />}
+        {key === 'Projects' && <Entries title="More projects" items={projects} update={setProjects} most={20} add="Add project" columns={[
+          { key: 'title', label: 'Title', max: 256 }, { key: 'link', label: 'Link', max: 256, placeholder: 'https://' },
+          { key: 'summary', label: 'Description', max: 5000, long: true }]} />}
       </details>)}
       <fieldset className="card">
         <legend>Custom details</legend>
@@ -154,6 +185,12 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
         </div>)}
         <button type="button" className="btn outlined" disabled={custom.length >= 20}
           onClick={() => edit([...custom, { id: crypto.randomUUID(), label: '', value: '' }])}><Icon name="plus" />Add custom detail</button>
+      </fieldset>
+      <fieldset className="card">
+        <legend>Long answers</legend>
+        <Entries title="Open questions" note="Save answers to questions such as “Tell us about yourself”. LatchFill offers them unticked, so you can read each one before filling."
+          items={long} update={setLong} most={30} add="Add long answer" columns={[
+            { key: 'question', label: 'Question', max: 160 }, { key: 'text', label: 'Long answer', max: 5000, long: true }]} />
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="form-actions">

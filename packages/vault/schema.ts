@@ -1,7 +1,7 @@
 import { detailKeys, validDetail, validResults } from '../profiles/details';
 import { secureOrigin } from '../contracts/target';
 import type { Profile } from '../contracts';
-import { modules, safeLabel } from '../profiles/setup';
+import { modules, protectedText, safeLabel } from '../profiles/setup';
 
 export type Vault = { schemaVersion: 1; profiles: Profile[] };
 
@@ -21,7 +21,7 @@ function text(value: unknown, max: number): value is string {
 
 function profile(value: unknown): value is Profile {
   if (!record(value, ['id', 'title', 'fullName', 'phone', 'collegeEmail', 'personalEmail', 'results',
-    'custom', 'modules', 'bindings', 'details', 'sites']) || !uuid(value.id) || !text(value.title, 60) || !value.title.trim()) return false;
+    'custom', 'modules', 'bindings', 'details', 'sites', 'degrees', 'jobs', 'projects', 'answers']) || !uuid(value.id) || !text(value.title, 60) || !value.title.trim()) return false;
   if ('fullName' in value && !text(value.fullName, 160)) return false;
   if ('phone' in value && !text(value.phone, 32)) return false;
   for (const key of ['personalEmail', 'collegeEmail']) {
@@ -57,6 +57,12 @@ function profile(value: unknown): value is Profile {
       keys.add(key);
     }
   }
+  if ('degrees' in value && !entries(value.degrees, { institution: 256, degree: 256, branch: 256, gradYear: 4 }, 10,
+      item => validDetail('gradYear', item.gradYear!))) return false;
+  if ('jobs' in value && !entries(value.jobs, { employer: 256, title: 256 }, 10, () => true)) return false;
+  if ('projects' in value && !entries(value.projects, { title: 256, link: 256, summary: 5000 }, 20, item => link(item.link!))) return false;
+  if ('answers' in value && !entries(value.answers, { question: 160, text: 5000 }, 30,
+      item => !!item.question!.trim() && !!item.text!.trim() && !protectedText(item.question!))) return false;
   if ('sites' in value && (!Array.isArray(value.sites) || value.sites.length > 200 || new Set(value.sites).size !== value.sites.length ||
       !value.sites.every(site => text(site, 512) && secureOrigin(site) === site))) return false;
   if (!Array.isArray(value.results) || value.results.length > 100) return false;
@@ -67,6 +73,19 @@ function profile(value: unknown): value is Profile {
   return value.results.every(r => record(r, ['semester', 'metric', 'scale', 'value']) &&
     text(r.value, 12)) && validResults(value.results);
 }
+
+// Lists of entries with a fixed set of text parts. At least one part has text.
+function entries(value: unknown, limits: Record<string, number>, most: number, check: (item: Record<string, string>) => boolean) {
+  if (!Array.isArray(value) || value.length > most) return false;
+  const keys = Object.keys(limits);
+  return new Set(value.map(item => item?.id)).size === value.length && value.every(item =>
+    record(item, ['id', ...keys]) && uuid(item.id) && keys.every(key => {
+      const part = item[key];
+      // Only long text may span lines.
+      return text(limits[key]! > 256 && typeof part === 'string' ? part.replaceAll('\n', ' ') : part, limits[key]!);
+    }) && keys.some(key => (item[key] as string).trim()) && check(item as Record<string, string>));
+}
+const link = (value: string) => !value || validDetail('github', value);
 
 export function validate(value: unknown): asserts value is Vault {
   if (!record(value, ['schemaVersion', 'profiles']) || value.schemaVersion !== 1 ||

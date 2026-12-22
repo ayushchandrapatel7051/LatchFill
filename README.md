@@ -43,6 +43,9 @@ explains where each one came from and fills only what you approve.
 - **Explains every suggestion.** Each row says which label, section or autocomplete hint it matched, so you can judge it before you fill.
 - **Encrypted local vault.** Profiles are encrypted with Web Crypto (PBKDF2 and AES-GCM) and stored in IndexedDB. There is no account, no backend and no telemetry.
 - **Profiles for different roles.** Nine role presets: Student, Job seeker, Working professional, Teacher or professor, Researcher, Business owner, Freelancer, General user and Custom profile. Combine roles to change which sections setup suggests.
+- **More than one of everything.** Save several degrees, jobs and projects. When a form asks for one, LatchFill lists them and you pick.
+- **Long answers.** Save replies to questions such as "Tell us about yourself" and read them before they go in.
+- **Shortcut and dark mode.** Press **Alt+Shift+L** to open the review, or change the keys in Chrome. The interface follows your light or dark setting.
 - **Undo.** **Undo unchanged fields** restores verified writes and leaves alone anything you edited afterwards.
 - **Protected by default.** Passwords, verification codes, card fields, government identifiers, medical details, consent and other sensitive fields are never filled. Forms about someone else, such as a child or a supervisor, are left alone.
 - **Never submits.** LatchFill does not submit, advance a form or accept terms.
@@ -117,6 +120,8 @@ When several profiles exist, the first review on a site starts with a profile pi
 - School and college questions such as "10th percentage", "Branch", "CGPA (out of 10)" and "College name". Under an education heading, exact answers start checked. Without one they start unchecked.
 - Experience in months or years. Months that are not whole years are offered as completed or decimal years, and you choose.
 - First and last name taken from your full name, for review only, when you haven't saved them separately.
+- Degrees, jobs and projects. With more than one saved, the main one is offered unchecked beside a list of the others. "Previous employer" uses only your earlier jobs.
+- Long answers, when the question has the same words or the same common topic, such as an introduction, a cover letter or your reasons for applying. Other large text boxes list your saved answers without picking one.
 - Custom details, when the form asks in the same words. "Expected CTC" matches "Expected salary", but "Notice" does not match "Notice period". They always start unchecked.
 - Number boxes take digits only. Yes/No and other option buttons are answered only by a saved custom detail that matches one option. Undo cannot clear a chosen button.
 
@@ -226,17 +231,17 @@ LatchFill does not offer your answers for someone else.
 | **Pages** | HTTPS pages only. Only the top-level document is reviewed, so forms inside frames are ignored. `http:`, `chrome://` and `about:` pages show **No form connected**. Incognito is not allowed. |
 | **Controls** | Native text, number and date inputs, `select`, `textarea` and radio buttons. Checkboxes, custom-built dropdowns, date pickers and rich text editors are left for you to fill by hand. |
 | **Language** | Labels are matched in English. |
-| **Education** | One academic program per profile. |
+| **Education** | Several degrees per profile. Semester results belong to one program. |
 | **Sync** | None. The vault stays in one browser profile. Use an encrypted backup to move it. |
 
 **Benchmark results** (`pnpm bench --strict`, 14 scenario pages, latest run on 2026-12-22):
 
 | Measure | Result |
 | --- | --- |
-| Fields that should be filled | 221 of 222 correct: 62 pre-checked, 159 after you tick them |
+| Fields that should be filled | 223 of 224 correct: 62 pre-checked, 161 after you tick them |
 | Wrong or unsafe answers | 0 |
-| Fields that must stay untouched | 153 of 153 unchanged. 21 of them had an unchecked offer with a warning about the section |
-| Undo | 218 of 218 verified writes restored. Chosen buttons are not undone |
+| Fields that must stay untouched | 154 of 154 unchanged. 21 of them had an unchecked offer with a warning about the section |
+| Undo | 220 of 220 verified writes restored. Chosen buttons are not undone |
 
 The one failure is a page that rewrites a phone number after it is filled. LatchFill treats that write as uncertain and stops the batch, as designed.
 
@@ -266,8 +271,9 @@ The one failure is a page that rewrites a phone number after it is filled. Latch
   - change the passphrase.
 
   After **Restore verified backup**, any earlier unlock ends and settings opens the restored profiles with the passphrase you used to verify the file. Keep the original passphrase for older backups.
+- **Backup reminder.** Settings reminds you when no backup exists, or when the last one is over a month old and the profiles have changed. It can wait two weeks.
 - **Reset.** Reset requires typing `RESET`. It does not touch copies saved outside the extension.
-- **Profiles.** **Settings** opens a full tab with a summary card for each profile. Open a card to view, edit or delete its details. **Back to profiles** or Escape returns to the cards. Deleting a profile changes only the local encrypted vault. Switching profiles cancels pending approvals, and a missing answer is never borrowed from another profile.
+- **Profiles.** **Settings** opens a full tab with a summary card for each profile. Open a card to view, edit, duplicate or delete its details. A duplicate starts without remembered sites or fields. **Back to profiles** or Escape returns to the cards. Deleting a profile changes only the local encrypted vault. Switching profiles cancels pending approvals, and a missing answer is never borrowed from another profile.
 
 The [privacy policy](PRIVACY.md) covers local storage, unlocking, backups and deletion in full. The policy, the license and the third-party notices also open offline from **Extension options**, even while the vault is locked.
 

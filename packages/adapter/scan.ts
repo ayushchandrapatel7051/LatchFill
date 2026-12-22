@@ -585,7 +585,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
         command.deadline > Date.now() + 30_000) return 'expired';
     if (command.op === 'apply') {
       if (Object.keys(command).length !== 4 || typeof command.value !== 'string' ||
-          !command.value || command.value.length > 1024) return 'expired';
+          !command.value || command.value.length > 5000) return 'expired';
     } else if (command.op !== 'undo' || Object.keys(command).length !== 3) return 'expired';
     binding.attempted = true;
     const operate = records.get(command.handle);
