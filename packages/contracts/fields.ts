@@ -7,6 +7,12 @@ export type Field = {
   labelSource?: 'placeholder' | 'aria-label' | 'aria-labelledby';
   /** Help text linked with aria-describedby. Shown as evidence; the answer needs confirmation. */
   description?: string;
+  /** A heading above the field that may ask about someone else, such as "Passenger 2". */
+  about?: string;
+  /** The same question appears again in the same part of the form. */
+  repeated?: true;
+  /** A country calling code is chosen in a separate control beside this one. */
+  dialCode?: true;
   fingerprint?: string;
   kind: 'email' | 'text' | 'tel' | 'url' | 'date' | 'textarea' | 'select';
   choices?: { id: string; text: string }[];

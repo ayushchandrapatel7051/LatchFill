@@ -22,3 +22,12 @@ it('accepts the mixed payment flag on any label source, never with a mapping', (
     expect(validScan({ ...scan, fields: [{ ...field, ...extra }] })).toBe(false);
   }
 });
+
+it('accepts only well-formed section cautions', () => {
+  for (const extra of [{ about: 'Passenger 2' }, { repeated: true }, { dialCode: true }]) {
+    expect(validScan({ ...scan, fields: [{ ...field, ...extra }] })).toBe(true);
+  }
+  for (const extra of [{ about: ' ' }, { about: 'x'.repeat(161) }, { about: 1 }, { repeated: false }, { dialCode: 'true' }]) {
+    expect(validScan({ ...scan, fields: [{ ...field, ...extra }] })).toBe(false);
+  }
+});

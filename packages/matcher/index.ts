@@ -121,6 +121,14 @@ function restates(hint: string, label: string) {
 export function decide(field: Field, profile: Profile): Suggestion {
   const notes: Notes = {};
   const result = match(field, profile, notes);
+  // A saved answer may still belong to someone else on this form. Say so on
+  // every offer, and never preselect one.
+  const doubt = field.about ? ' Check who “' + field.about + '” asks about.' :
+    field.repeated ? ' The form asks this more than once. Check whose answer it needs.' :
+    field.dialCode && result.value?.startsWith('+') ? ' The country code may belong in the separate field.' : '';
+  if (doubt && (result.value || result.alternatives?.length)) {
+    return { ...result, state: result.state === 'ready' ? 'review' : result.state, reason: result.reason + doubt };
+  }
   if (result.state !== 'ready') return result;
   if (field.adjacent) return { ...result, state: 'review', reason: result.reason + ' Confirm the adjacent label.' };
   if (field.labelSource === 'placeholder') {

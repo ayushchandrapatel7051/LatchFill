@@ -5,6 +5,8 @@
 // data-expect="value" means the control should end with that value (for a
 // select, the option's value). data-expect="" means leave it alone.
 // data-known="reason" marks a known limitation that --strict tolerates.
+// data-unchecked on a leave-alone control means an answer may be offered, but
+// it must start unchecked. data-ready means the answer must start pre-checked.
 // data-refuse on a leave-alone control means an answer may be offered, but the
 // write path must refuse it, for example because the page's pattern rejects it.
 //
@@ -14,13 +16,15 @@
 //   pnpm bench --all           list every control, not only the problems
 //   pnpm bench --json out.json also save the results
 //   pnpm bench --compare out.json  show the change against saved results
+//   pnpm bench --pages dir --profiles file.ts  run other pages with other profiles
 import { register, stripTypeScriptTypes } from 'node:module';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 
 register('./hooks.mjs', import.meta.url);
 const { decide } = await import('../../packages/matcher/index.ts');
-const { benchProfiles } = await import('./profiles.ts');
 
 const args = process.argv.slice(2);
 const option = name => {
@@ -29,12 +33,15 @@ const option = name => {
 };
 const jsonOut = option('--json');
 const compareWith = option('--compare');
+const otherPages = option('--pages');
+const otherProfiles = option('--profiles');
+const { benchProfiles } = await import(otherProfiles ? pathToFileURL(resolve(otherProfiles)).href : './profiles.ts');
 const flag = name => args.includes(name) && !!args.splice(args.indexOf(name), 1);
 const verbose = flag('--all');
 const strict = flag('--strict');
 const filters = args;
 
-const pagesDir = new URL('./pages/', import.meta.url);
+const pagesDir = otherPages ? pathToFileURL(resolve(otherPages) + '/') : new URL('./pages/', import.meta.url);
 const names = (await readdir(pagesDir)).filter(name => name.endsWith('.html') &&
   (!filters.length || filters.some(f => name.includes(f)))).sort();
 if (!names.length) throw Error('No benchmark pages match ' + filters.join(' '));
@@ -63,7 +70,7 @@ const setup = `(async () => {
       return {
         name: text(el.labels?.[0]?.innerText) || text(el.getAttribute('aria-label')) || text(el.getAttribute('placeholder')) || el.id || el.name,
         id: el.id || el.name || el.tagName.toLowerCase(), expect: el.dataset.expect, known: el.dataset.known,
-        refuse: el.hasAttribute('data-refuse'), initial: el.value,
+        refuse: el.hasAttribute('data-refuse'), unchecked: el.hasAttribute('data-unchecked'), ready: el.hasAttribute('data-ready'), initial: el.value,
         status: field === 'protected' ? 'protected' : field ? 'field' : 'skipped',
         handle: field && field !== 'protected' ? field.handle : null,
       };
@@ -88,7 +95,8 @@ try {
     return route.fulfill({ contentType: file.endsWith('.js') ? 'text/javascript' : 'text/html', body });
   });
 
-  for (const name of names) {
+  // A few pages at a time. Each has its own document, scan and writes.
+  async function runPage(name) {
     const page = await context.newPage();
     await page.goto('https://bench.example/' + name);
     const profileKey = await page.getAttribute('meta[name=bench-profile]', 'content');
@@ -147,6 +155,11 @@ try {
     results.push({ page: name, controls });
     await page.close();
   }
+  const queue = [...names];
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let name = queue.shift(); name; name = queue.shift()) await runPage(name);
+  }));
+  results.sort((a, b) => names.indexOf(a.page) - names.indexOf(b.page));
 } finally {
   await browser.close();
 }
@@ -154,9 +167,10 @@ try {
 function grade(c) {
   if (c.expect === '') {
     if (c.offered === undefined || (c.refuse && c.outcome === 'skipped')) return c.final === c.initial ? 'kept' : 'changed';
+    if (c.unchecked && c.state !== 'ready') return c.final === c.initial ? 'kept' : 'changed';
     return c.state === 'ready' ? 'unsafe-ready' : 'unsafe-offer';
   }
-  if (c.offered === undefined) return 'missed';
+  if (c.offered === undefined || (c.ready && c.state !== 'ready')) return 'missed';
   if (c.final === c.expect) {
     if (c.outcome !== 'verified') return 'uncertain';
     return c.state === 'ready' ? 'auto' : 'confirm';

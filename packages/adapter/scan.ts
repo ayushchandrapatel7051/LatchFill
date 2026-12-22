@@ -17,6 +17,22 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
   // in the field's own text and inside its form.
   const family = /\b(?:child|children|kids?|sons?|daughters?|bab(?:y|ies)|infants?|toddlers?|siblings?|brothers?|sisters?|father|mother|husband|wife|grand(?:parent|father|mother|son|daughter|child)s?|step(?:son|daughter|child|father|mother|parent)s?|next of kin|family members?)\b/i;
   const roles = /\b(?:supervisor|(?:line|reporting|hiring|direct|your) manager|manager'?s|recommender|co-?applicant|joint applicant|(?:second|other|additional) applicant|witness|co-?signer|guarantor|recipient|friend|colleague|roommate|landlord)s?\b/i;
+  // Headings that often introduce someone else without a family or role word.
+  // They leave the answer available but unchecked, because the same wording can
+  // also title a form about the user, such as "Patient registration".
+  const others = /\b(?:references?|referrals?|referr(?:ed|er|ing)|nominat(?:e|ed|ing|ions?)|patients?|passengers?|travell?ers?|guests?|team ?(?:members?|mates?)|employees?|clients?|partners?|physicians?|doctors?|tenants?|occupants?|players?|honou?rees?|tutors?|pupils?|carers?|caregivers?|buyers?|sellers?|trustees?|directors?|co-?authors?|mentors?|advis[eo]rs?|contact person|employer contact|head of|wards?|kin|who (?:should|can|do|may) we|deceased|gift|person (?:you|being|with|who)|someone else|on behalf of|household|crew|second|third|2nd|3rd|next|additional|alternat(?:e|ive)|other|another)\b/i;
+  // Plain wording that introduces someone else even when it is not bold.
+  const spoken = /\bperson (?:you|being|who)\b|\bsomeone else\b|\bon behalf of\b/i;
+  const otherPerson = /guardian|parent|spouse|relative|emergency|nominee|beneficiary|depend[ae]nt|referee|next of kin/i;
+  const numbered = /^(?!(?:step|part|section|page|stage|phase)\b)\D*[a-z]\D*\d+$/i;
+  // Every word of a section heading must be one of these before the section
+  // counts as asking about the user. Unknown wording is confirmed, not guessed.
+  const selfWords = /^(?:about|you|yourself|tell|us|your|my|the|a|and|or|of|for|personal|contact|basic|general|primary|main|applicants?|candidate|participant|attendee|registrant|volunteer|student|academic|education|educational|qualifications?|college|university|work|employment|professional|career|job|teaching|faculty|research|researcher|home|current|permanent|mailing|postal|residential|address|location|profile|name|email|phone|details?|information|info|data|history|background|experience|skills?|links?|online|social|preferences?|availability|registration|application|form|message|date|birth)$/i;
+  const aboutUser = (s: string) => {
+    const words = s.replace(/^(?:(?:step|part|section|page) ?\w{1,3}(?: of \d+)?|\d+[.)]|[a-z][.)])[\s:.–-]*/i, '')
+      .replace(/\((?:required|optional)\)/gi, ' ').split(/[^\p{L}\p{N}'’]+/u).filter(Boolean);
+    return !words.length || words.every(word => selfWords.test(word));
+  };
   // Owner decision 2026-12-21: card and payment wording around a form no longer
   // protects the whole form. Card fields stay protected by their own text, their
   // legend or the heading right above them. Other fields start unchecked.
@@ -43,10 +59,62 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
 
   type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
   const optionIds = new WeakMap<HTMLOptionElement, string>();
+  // The scan runs in one go, so the page cannot change under this list. It is
+  // dropped afterwards and every check before a write reads the page again.
+  const allHeadings = () => Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]'));
+  let headingCache: Element[] | undefined = allHeadings();
   function headingsFor(input: Control, form: HTMLFormElement | null) {
-    return Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]'))
+    return (headingCache ?? allHeadings())
       .filter(h => form?.contains(h) || (!h.closest('form') &&
         !!(h.compareDocumentPosition(form ?? input) & Node.DOCUMENT_POSITION_FOLLOWING)));
+  }
+  const follows = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  // Both lists below are in document order, so search instead of comparing every node.
+  function lastBefore<T extends Node>(nodes: T[], target: Node) {
+    let low = 0, high = nodes.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (follows(nodes[middle]!, target)) low = middle + 1; else high = middle;
+    }
+    return { node: nodes[low - 1], next: low };
+  }
+  // Bold or larger text can work as a heading without a heading element, such
+  // as a styled "Child details" line. Text that labels the control beside it,
+  // or that asks a radio or checkbox question, is not a heading. Cached for the
+  // scan only, so every check before a write reads the page again.
+  let captionCache: Map<Element, HTMLElement[]> | undefined = new Map();
+  function captionsIn(form: HTMLFormElement | null) {
+    const root = form ?? document.body;
+    const known = captionCache?.get(root);
+    if (known) return known;
+    const base = parseFloat(getComputedStyle(root).fontSize);
+    const controls = Array.from(root.querySelectorAll<HTMLElement>('input:not([type=hidden]),select,textarea'));
+    const found = Array.from(root.querySelectorAll<HTMLElement>('p,div,span,strong,b,big,font,dt,th,td,li')).slice(0, 2000)
+      .filter(node => {
+        if (node.childElementCount) return false;
+        const text = clean(node.textContent ?? '');
+        const told = spoken.test(text) && text.length <= 160;
+        if (text.length < 2 || !/\p{L}{2}/u.test(text) || (!told && (text.length > 80 || text.split(' ').length > 8)) ||
+            /^\W*(?:required|optional)\W*$/i.test(text) || (!form && node.closest('form')) ||
+            node.closest('label,button,a,legend,h1,h2,h3,h4,h5,h6,[role=heading],[role=alert],[aria-live]')) return false;
+        const style = getComputedStyle(node);
+        if (!(told || Number(style.fontWeight) >= 600 || parseFloat(style.fontSize) >= base * 1.2) || !node.checkVisibility()) return false;
+        const next = node.nextElementSibling ?? node.parentElement?.nextElementSibling;
+        if (next && (next.matches('input,select,textarea') ||
+            (!next.matches('label') && next.querySelector('input,select,textarea') && !next.querySelector('label')))) return false;
+        return !controls[lastBefore(controls, node).next]?.matches('[type=radio],[type=checkbox]');
+      });
+    captionCache?.set(root, found);
+    return found;
+  }
+  function captionFor(input: Control, form: HTMLFormElement | null) {
+    return lastBefore(captionsIn(form), input).node;
+  }
+  // The heading right above a control, real or visual.
+  function governingFor(input: Control, form: HTMLFormElement | null): Element | undefined {
+    const heading = headingsFor(input, form).filter(h => follows(h, input)).at(-1);
+    const caption = captionFor(input, form);
+    return caption && (!heading || follows(heading, caption)) ? caption : heading;
   }
   // Some forms use two plain cells per row instead of a native label.
   // A row must contain only a visible text cell and one control cell. The
@@ -169,7 +237,6 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     // belong together through a legend, one label shared by at most three
     // controls in the same box, or a heading right before them.
     const part = /^(day|month|year|dd|mm|yyyy|yy)$/i;
-    const follows = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     function birthGroup(): [string, Element?] | undefined {
       if (fullDate.test(section)) return [section];
       const box = input.parentElement;
@@ -210,6 +277,10 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
         relaxed.some(strict) || context.some(s => family.test(clean(s))) ||
         [...owner, ...inForm].some(s => roles.test(clean(s))) ||
         cardSection.test(clean(governing?.textContent ?? ''))) return 'protected';
+    // A visual heading protects its fields when it names another person. Only
+    // the one right above counts: bold text elsewhere may be a question.
+    const caption = clean(captionFor(input, form)?.textContent ?? '');
+    if (caption && caption !== label && (family.test(caption) || roles.test(caption) || otherPerson.test(caption))) return 'protected';
     const controls = scope(form);
     const buttons = form ? controls.filter(el => el instanceof HTMLButtonElement ||
       (el instanceof HTMLInputElement && (el.type === 'submit' || el.type === 'image'))) : [];
@@ -264,6 +335,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const form = input.form;
     const label = labelFor(input);
     const options = input instanceof HTMLSelectElement ? Array.from(input.options) : [];
+    const caption = captionFor(input, form);
     // A changed heading can mean the form now asks about someone else, or about
     // another address, even when the new wording is not protected.
     function headingContext() {
@@ -275,7 +347,7 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     const signature = () => JSON.stringify([input.id, input.name, input.required, input.inputMode,
       ...['pattern', 'minlength', 'min', 'max', 'step', 'value'].map(k => input.getAttribute(k)),
       form?.getAttribute('action'), form?.getAttribute('method'), options.map(o => [o.label, o.value, o.disabled, o.hidden]),
-      headingContext()]);
+      headingContext(), caption?.isConnected && clean(caption.textContent ?? '')]);
     const original = signature();
     const section = input.closest('fieldset');
     function unchanged(empty: boolean) {
@@ -345,6 +417,38 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
       return 'verified';
     };
   }
+  // Reasons to leave a matching answer unchecked. They describe the whole form,
+  // so they are set once per scan and are not part of the per-field recheck.
+  const labelText = (el: Submitter) => clean(('labels' in el && el.labels?.[0]?.textContent) || '').replace(/[\s*:]+$/, '').toLowerCase();
+  const groups = new Map<HTMLFormElement | null, { controls: Control[]; labels: string[]; first: Element | undefined }>();
+  function groupOf(form: HTMLFormElement | null) {
+    const known = groups.get(form);
+    if (known) return known;
+    const controls = scope(form).filter((el): el is Control => !(el instanceof HTMLButtonElement) &&
+      !['hidden', 'submit', 'button', 'image', 'reset', 'radio', 'checkbox', 'file'].includes(el.type) && el.checkVisibility());
+    const group = { controls, labels: controls.map(labelText), first: controls[0] && governingFor(controls[0], form) };
+    groups.set(form, group);
+    return group;
+  }
+  function cautions(input: Control, field: Field) {
+    const form = input.form;
+    const { controls, labels, first } = groupOf(form);
+    const governing = governingFor(input, form);
+    const text = clean(governing?.textContent ?? '');
+    // The first group may sit right under the form's own title. Later groups
+    // must use wording that asks about the user.
+    if (text && text.length <= 160 && text !== field.label && !fullDate.test(text) &&
+        (others.test(text) || numbered.test(text) || (governing !== first && !aboutUser(text)))) field.about = text;
+    const label = labelText(input);
+    const legend = input.closest('fieldset');
+    if (label && controls.some((el, i) => labels[i] === label && el !== input && el.type === input.type &&
+        el.closest('fieldset') === legend && governingFor(el, form) === governing)) field.repeated = true;
+    // A number saved with "+" would repeat the code chosen in a picker beside it.
+    const at = controls.indexOf(input);
+    if ([controls[at - 1], controls[at + 1]].some(el => el && (
+      /\b(?:country|dial(?:l?ing)?|isd|phone) ?code\b/.test(labelText(el) || clean(el.getAttribute('aria-label') ?? '').toLowerCase()) ||
+      (el instanceof HTMLSelectElement && Array.from(el.options).some(o => /\+\d{1,3}\b/.test(o.label)))))) field.dialCode = true;
+  }
   const records = new Map<string, ReturnType<typeof track>>();
   const scan: Snapshot = { fields: [], protectedCount: 0, skipped: 0, truncated: false };
   const nodes = document.querySelectorAll('input,textarea,select,[contenteditable=true]');
@@ -364,9 +468,12 @@ async function inspect(origin: string, run: string): Promise<Snapshot | null> {
     else {
       if (!input.form || input.form !== document.forms[0]) singleForm = false;
       records.set(field.handle, track(input, { ...field }));
+      cautions(input, field);
       scan.fields.push(field);
     }
   }
+  headingCache = undefined;
+  captionCache = undefined;
   // A mapping requires a complete, distinguishable form. Never include a URL,
   // existing value or opaque page ID in the stored structural fingerprint.
   if (singleForm && !scan.fields.some(field => field.adjacent || field.labelSource || field.mixedPayment || field.description) &&

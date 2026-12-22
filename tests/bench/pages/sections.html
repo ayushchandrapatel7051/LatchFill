@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="bench-profile" content="us"><title>Registration</title>
+<style>.title { font-size: 1.4em } .bold { font-weight: 700 } body { columns: 2 } form { break-inside: avoid }</style></head>
+<body>
+<h1>Registration</h1>
+
+<!-- Headings that ask about the user keep their pre-checked answers. -->
+<form>
+  <h2>Your details</h2>
+  <p><label for="a01">Full name</label> <input id="a01" data-expect="Maya Torres" data-ready></p>
+  <p><label for="a02">Email</label> <input id="a02" type="email" data-expect="maya.torres@mail.bench.example" data-ready></p>
+</form>
+<form>
+  <h2>1. Contact details</h2>
+  <p><label for="a11">Full name</label> <input id="a11" data-expect="Maya Torres" data-ready></p>
+  <p><label for="a12">Email</label> <input id="a12" type="email" data-expect="maya.torres@mail.bench.example" data-ready></p>
+</form>
+<form>
+  <h2>Step 2: Work experience</h2>
+  <p><label for="a21">Full name</label> <input id="a21" data-expect="Maya Torres" data-ready></p>
+  <p><label for="a22">Email</label> <input id="a22" type="email" data-expect="maya.torres@mail.bench.example" data-ready></p>
+</form>
+<form>
+  <h2>Book a demo</h2>
+  <p><label for="a31">Full name</label> <input id="a31" data-expect="Maya Torres" data-ready></p>
+  <p><label for="a32">Email</label> <input id="a32" type="email" data-expect="maya.torres@mail.bench.example" data-ready></p>
+</form>
+
+<!-- Headings that may ask about someone else never pre-check. -->
+<form>
+  <h2>References</h2>
+  <p><label for="b01">Full name</label> <input id="b01" data-expect="" data-unchecked></p>
+  <p><label for="b02">Email</label> <input id="b02" type="email" data-expect="" data-unchecked></p>
+</form>
+<form>
+  <h2>Passenger 2</h2>
+  <p><label for="b11">Full name</label> <input id="b11" data-expect="" data-unchecked></p>
+  <p><label for="b12">Email</label> <input id="b12" type="email" data-expect="" data-unchecked></p>
+</form>
+<form>
+  <h2>Patient details</h2>
+  <p><label for="b21">Full name</label> <input id="b21" data-expect="" data-unchecked></p>
+  <p><label for="b22">Email</label> <input id="b22" type="email" data-expect="" data-unchecked></p>
+</form>
+<form>
+  <h2>Team member 1</h2>
+  <p><label for="b31">Full name</label> <input id="b31" data-expect="" data-unchecked></p>
+  <p><label for="b32">Email</label> <input id="b32" type="email" data-expect="" data-unchecked></p>
+</form>
+<form>
+  <h2>Person you are nominating</h2>
+  <p><label for="b41">Full name</label> <input id="b41" data-expect="" data-unchecked></p>
+  <p><label for="b42">Email</label> <input id="b42" type="email" data-expect="" data-unchecked></p>
+</form>
+<form>
+  <h2>Alternate contact</h2>
+  <p><label for="b51">Full name</label> <input id="b51" data-expect="" data-unchecked></p>
+  <p><label for="b52">Email</label> <input id="b52" type="email" data-expect="" data-unchecked></p>
+</form>
+
+<!-- An unknown later section is confirmed. The form's own title is not a section. -->
+<form>
+  <h2>Boat booking</h2>
+  <p><label for="c1">Full name</label> <input id="c1" data-expect="Maya Torres" data-ready></p>
+  <h3>Contact details</h3>
+  <p><label for="c2">Email</label> <input id="c2" type="email" data-expect="maya.torres@mail.bench.example" data-ready></p>
+  <h3>Skipper</h3>
+  <p><label for="c3">Full name</label> <input id="c3" data-expect="" data-unchecked></p>
+</form>
+
+<!-- Styled text used as a heading. Family and guardian wording protects. -->
+<form>
+  <div class="title">Child details</div>
+  <p><label for="d1">Full name</label> <input id="d1" data-expect=""></p>
+  <p><label for="d2">Email</label> <input id="d2" type="email" data-expect=""></p>
+</form>
+<form>
+  <p><strong>Guardian information</strong></p>
+  <p><label for="d3">Full name</label> <input id="d3" data-expect=""></p>
+</form>
+<form>
+  <div class="bold">Your details</div>
+  <p><label for="d4">Full name</label> <input id="d4" data-expect="Maya Torres" data-ready></p>
+  <div class="bold">Guest 2</div>
+  <p><label for="d5">Full name</label> <input id="d5" data-expect="" data-unchecked></p>
+</form>
+<form>
+  <p>Enter the details of the person you are referring.</p>
+  <p><label for="d6">Full name</label> <input id="d6" data-expect="" data-unchecked></p>
+</form>
+
+<form>
+  <div class="bold">Passenger 3</div>
+  <label>Full name <input id="d7" data-expect="" data-unchecked></label>
+</form>
+
+<!-- A bold radio question is not a section heading for the next field. -->
+<form>
+  <p><label for="e1">Full name</label> <input id="e1" data-expect="Maya Torres" data-ready></p>
+  <p class="bold">How did you hear about us?</p>
+  <p><label><input type="radio" name="heard" value="a"> Online</label> <label><input type="radio" name="heard" value="b"> Poster</label></p>
+  <p><label for="e2">Phone</label> <input id="e2" type="tel" data-expect="+1 202-555-0147" data-ready></p>
+</form>
+
+<!-- The same question twice, with nothing to tell the two people apart. -->
+<form>
+  <p><label for="f1">Full name</label> <input id="f1" data-expect="" data-unchecked></p>
+  <p><label for="f2">Email</label> <input id="f2" type="email" data-expect="" data-unchecked></p>
+  <p><label for="f3">Full name</label> <input id="f3" data-expect="" data-unchecked></p>
+  <p><label for="f4">Email</label> <input id="f4" type="email" data-expect="" data-unchecked></p>
+</form>
+
+<!-- A calling code picker beside a number saved with its own code. -->
+<form>
+  <p><label for="g1">Country code</label> <select id="g1" data-expect=""><option value="">Select</option><option>+1</option><option>+44</option><option>+91</option></select></p>
+  <p><label for="g2">Phone number</label> <input id="g2" type="tel" data-expect="" data-unchecked></p>
+</form>
+</body>
+</html>

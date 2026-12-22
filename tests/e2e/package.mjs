@@ -910,6 +910,23 @@ try {
       await applicant.close();
     }
 
+    // Text styled as a heading follows the same rules. An unfamiliar section
+    // keeps the answer available but unchecked, with the wording shown.
+    await source.evaluate(() => {
+      document.body.innerHTML = '<form><div id="styled" style="font-weight:700">Passenger 2</div>' +
+        '<label>Full name<input></label></form>';
+    });
+    const passenger = await invoke();
+    await passenger.getByText('1 eligible · 0 protected · 0 skipped').waitFor();
+    await passenger.getByText('0 selected', { exact: true }).waitFor();
+    await passenger.getByText('Check who “Passenger 2” asks about.', { exact: false }).waitFor();
+    await passenger.getByRole('checkbox', { name: 'Full name' }).check();
+    await source.evaluate(() => { document.querySelector('#styled').textContent = 'Passenger 3'; });
+    await fill(passenger);
+    await passenger.getByText(/^0 verified/).waitFor();
+    assert.deepEqual(await values(), ['']);
+    await passenger.close();
+
     // Labels sit in a plain text cell beside each input, and a separate column
     // holds a passphrase. Contact fields may be suggested but start unchecked.
     const sidelabels = await readFile('fixtures/sidelabels.html', 'utf8');

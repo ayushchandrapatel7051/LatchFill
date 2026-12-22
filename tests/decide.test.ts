@@ -115,3 +115,22 @@ it('refuses ambiguous, unrelated, inconsistent and missing birth options', () =>
   }
   expect(decide({ ...field, choices: [...field.choices] }, { id: 'other', title: 'Other', results: [] }).state).toBe('missing');
 });
+
+it.each([
+  [{ about: 'Passenger 2' }, /Passenger 2/],
+  [{ repeated: true }, /more than once/],
+] as const)('never preselects an answer that may belong to someone else %j', (doubt, reason) => {
+  const field = { ...base, section: '', label: 'Full name' };
+  expect(decide(field, practice).state).toBe('ready');
+  const row = decide({ ...field, ...doubt }, practice);
+  expect(row).toMatchObject({ state: 'review', value: practice.fullName });
+  expect(row.reason).toMatch(reason);
+  // Nothing is invented for a question without a saved answer.
+  expect(decide({ ...field, ...doubt }, { id: 'x', title: 'Blank', results: [] })).toMatchObject({ state: 'missing' });
+});
+
+it('confirms a number with its own country code beside a code picker', () => {
+  const field = { ...base, section: '', label: 'Phone number', dialCode: true } as const;
+  expect(decide(field, { ...practice, phone: '+1 202-555-0147' }).state).toBe('review');
+  expect(decide(field, { ...practice, phone: '202-555-0147' }).state).toBe('ready');
+});
