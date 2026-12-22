@@ -1,5 +1,24 @@
 # LatchFill release assessment
 
+## Automated review on 2026-12-22
+
+**Do not submit the ZIP from 2026-12-21.** An automated review found that it pre-checked the user's name, email and phone under some headings about other people. On the new synthetic evaluation that was 19 of 403 pre-checked answers. The fix brings it to 0 of 364.
+
+- **Not human work.** The review, the walkthrough with 12 invented people and the 137-form evaluation were all automated. [AUTOMATED_REVIEW.md](AUTOMATED_REVIEW.md) has the findings, results and limits. The independent human review, the participant pilot and an independently labelled evaluation remain open.
+- **Checks on the fixed code.** These passed: `pnpm check`, `pnpm test` (284), `pnpm build:samples`, `pnpm verify:package`, the production, practice and vault browser suites, `pnpm bench --strict` (203 of 204 correct, 0 unsafe, 203 of 203 restored), `pnpm test:corpus`, `pnpm eval`, `pnpm test:people` and `pnpm audit` (0 advisories). The browser suites ran in Brave 159. The lifecycle check passed in Google Chrome 159, updating from `86581f9`.
+
+### Release candidate record
+
+| Item | Record |
+| --- | --- |
+| Version and commit | 0.1.0 at `9608af0` |
+| ZIP | `apps/extension/.output/latchfill-0.1.0-chrome.zip`, 137,080 bytes, SHA-256 `325a908d7908f85b43bcfe52f74b3b6794c990817790a85e9ada25fb40f564d4`. ZIP timestamps can change the digest on rebuild. |
+| Lockfile, toolchain and permissions | Unchanged from 2026-12-21 |
+| Automated review | Done. Findings 1 to 3 fixed, the rest open and listed |
+| Independent human review | Not done |
+| Participant pilot | Not done. The simulated walkthrough does not count |
+| Decision | Hold until the owner decides |
+
 ## Release preparation on 2026-12-21
 
 **Store submission and participant testing remain on hold until independent review.** Release work that can be done without a reviewer or participants is complete. The owner decides when to submit.
@@ -22,7 +41,7 @@
   - The full Brave `test:e2e` passed, including F01, the vault, the workshop rehearsal and the strict benchmark. The benchmark verified 190 of 191 writes, with 56 pre-checked and 134 confirmed. There were 0 wrong and 0 unsafe answers, all 121 exclusions were left alone and all 190 verified writes were restored. The one failure is the known phone reformat.
   - `pnpm test:corpus` had no mistakes: 27 of 27 development answers and 31 of 31 held-out answers.
 
-### Release candidate record
+### Superseded candidate from 2026-12-21
 
 | Item | Record |
 | --- | --- |

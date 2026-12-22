@@ -25,3 +25,5 @@ Register using the provided practice details. Leave all unknown questions blank.
 ## Rehearsal before recruitment
 
 `pnpm test:e2e` exercises both workshop layouts with the task card. It checks the reference answers, blank fields before approval, five verified writes, two exclusions, zero submissions and Undo. A separate placement test changes one answer while the review stays open in a test tab and requires Undo to restore only the other two. These checks produce no participant results or timing estimates.
+
+`pnpm test:people` goes further. It walks 12 invented people through setup and the task cards in the real toolbar popup. It is automation as well: it cannot show how long people take, what they understand or where they get stuck, and none of its runs may be recorded as a participant.

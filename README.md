@@ -198,6 +198,7 @@ LatchFill does not offer your answers for someone else.
 
 - **Family.** A form stays protected if its labels, legends, headings or form name refer to a child, parent, spouse, sibling or other family member. Family words in the page title count too.
 - **Other roles.** Words such as supervisor, co-applicant, referee, recipient and friend count only when they appear inside the form.
+- **Unfamiliar sections.** Under a heading such as "References", "Passenger 2" or "Skipper", an answer may still be offered, but it starts unchecked and shows the heading so you can decide. Bold or larger text used as a heading counts too. The same applies when a form asks the same question twice.
 - **Heading checks.** Before each write and undo, LatchFill checks that the headings around the field have not changed since the review. If the page renames a section, for example from "Applicant details" to "Child details" or to another person's name, nothing is written.
 
 </details>
@@ -224,22 +225,25 @@ LatchFill does not offer your answers for someone else.
 | **Education** | One academic program per profile. |
 | **Sync** | None. The vault stays in one browser profile. Use an encrypted backup to move it. |
 
-**Benchmark results** (`pnpm bench --strict`, 12 scenario pages, latest run on 2026-12-21):
+**Benchmark results** (`pnpm bench --strict`, 13 scenario pages, latest run on 2026-12-22):
 
 | Measure | Result |
 | --- | --- |
-| Fields that should be filled | 190 of 191 correct: 56 pre-checked, 134 after you tick them |
-| Wrong or unsafe answers offered | 0 |
-| Fields that must stay untouched | 121 of 121 left alone |
-| Undo | 190 of 190 verified writes restored |
+| Fields that should be filled | 203 of 204 correct: 61 pre-checked, 142 after you tick them |
+| Wrong or unsafe answers | 0 |
+| Fields that must stay untouched | 146 of 146 unchanged. 21 of them had an unchecked offer with a warning about the section |
+| Undo | 203 of 203 verified writes restored |
 
 The one failure is a page that rewrites a phone number after it is filled. LatchFill treats that write as uncertain and stops the batch, as designed.
 
+**Synthetic evaluation** (`pnpm eval`, 137 invented forms and 12 invented people, 2026-12-22): 364 answers started checked and none was wrong. 364 of 488 answerable fields (74.6%) were pre-checked, 77 more were correct after a tick and 47 were not offered. The forms and the expected answers were written by the same automated process, not by independent people, so these counts do not predict accuracy on real sites.
+
 **Known gaps.**
 
-- There has been no independent security review and no participant pilot.
+- There has been no independent human security review and no participant pilot. An [automated review](verification/AUTOMATED_REVIEW.md), a simulated walkthrough and the synthetic evaluation have been done. They do not replace either one.
 - Chrome's own zoom and screen readers have not been checked by hand.
-- The held-out evaluation is small: 31 pre-checked answers across 10 form families, all correct. That is too few to quote a precision figure.
+- One section about someone else, such as "Emergency contact" or "Supervisor", protects the whole form, so your own fields there stay blank too.
+- A single unfamiliar heading over a whole form is treated as the form's title, so answers under it can start checked.
 - LatchFill will not work on every site. Check each answer before you fill.
 
 ## Privacy and security
@@ -280,6 +284,8 @@ The [privacy policy](PRIVACY.md) covers local storage, unlocking, backups and de
 | `pnpm test:e2e` | Runs the full browser suite (needs `CHROMIUM_PATH`) |
 | `pnpm test:fixture` | Builds and tests the F01 practice build |
 | `pnpm bench` | Runs the form benchmark |
+| `pnpm eval` | Runs the frozen synthetic evaluation (needs `CHROMIUM_PATH`) |
+| `pnpm test:people` | Walks 12 invented people through the pilot tasks in the real popup (needs `CHROMIUM_PATH`) |
 | `pnpm test:corpus` | Prints matcher accuracy and timing for each synthetic form family |
 | `pnpm test:latency` | Measures scan latency in the packaged build |
 
@@ -295,7 +301,7 @@ packages/matcher/     Pure decision policy, with no DOM, network, storage or Chr
 packages/profiles/    Profile model, role presets and setup
 packages/vault/       Encrypted vault codec, schema and repository
 fixtures/             Fictional forms, profiles and the evaluation corpus
-tests/                Unit tests, browser suites (e2e/) and the form benchmark (bench/)
+tests/                Unit tests, browser suites (e2e/), the form benchmark (bench/) and the evaluation (eval/)
 scripts/              Package and manifest verification
 store/                Chrome Web Store screenshots taken with fictional data
 verification/         Release assessment and evaluation results
@@ -328,7 +334,7 @@ CHROMIUM_PATH=/usr/bin/brave-browser pnpm test:e2e
 - work and education;
 - label layouts;
 - an Indian admission form and a framework-controlled form;
-- forms about other people;
+- forms about other people and unfamiliar section headings;
 - protected traps;
 - unseen wordings.
 
@@ -360,7 +366,8 @@ The report counts:
 `pnpm test:corpus` prints raw counts and matcher timing for each synthetic form family. The frozen input and its checksum live in `fixtures/families.json` and `fixtures/families.sha256`.
 
 - **Results.** `verification/corpus.csv` covers decision logic only. A missed suggestion is counted in the report. An incorrect preselection also fails the safety test. F10 tests interrupted browser writes and backup recovery in disposable contexts.
-- **Size.** There are 20 development families and 10 held-out families. In the latest run, every answerable field started checked with the right value: 27 of 27 in development and 31 of 31 held out. There were no mistakes across all 110 fields. That is still too small a sample. Extend the evaluation before quoting precision or starting a participant pilot. Collect independent labels and new families without tuning on the held-out set.
+- **Size.** There are 20 development families and 10 held-out families. In the latest run, every answerable field started checked with the right value: 27 of 27 in development and 31 of 31 held out. There were no mistakes across all 110 fields.
+- **Whole-page evaluation.** `pnpm eval` turns the 137 forms in `fixtures/evaluation` into pages and runs them through the real scanner, matcher, writes and undo. A checksum freezes the forms and answers. Do not tune the matcher on them. Independently labelled forms are still needed before quoting precision.
 
 ## Contributing
 
