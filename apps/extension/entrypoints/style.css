@@ -118,6 +118,14 @@ details.card > * + * { margin-top: 14px; }
 kbd { padding: 1px 6px; border: 1px solid var(--outline); border-radius: 6px; background: var(--surface); font: inherit; font-size: .9em; }
 .link { padding: 0; border: 0; background: none; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .entries { display: grid; gap: 10px; }
+.card-title { font-size: 1rem; font-weight: 500; }
+.found { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.found label { align-items: flex-start; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+.found label:hover { background: var(--surface-2); }
+.found label > span { display: grid; min-width: 0; }
+.found bdi { white-space: pre-line; overflow-wrap: anywhere; }
+.found label > span > bdi { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.replaces { color: var(--review); }
 .entries > .btn { justify-self: start; }
 .entries .wide { grid-column: 1 / -1; }
 .reminder { align-items: center; flex-wrap: wrap; }

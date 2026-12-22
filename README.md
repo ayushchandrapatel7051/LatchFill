@@ -43,6 +43,7 @@ explains where each one came from and fills only what you approve.
 - **Explains every suggestion.** Each row says which label, section or autocomplete hint it matched, so you can judge it before you fill.
 - **Encrypted local vault.** Profiles are encrypted with Web Crypto (PBKDF2 and AES-GCM) and stored in IndexedDB. There is no account, no backend and no telemetry.
 - **Profiles for different roles.** Nine role presets: Student, Job seeker, Working professional, Teacher or professor, Researcher, Business owner, Freelancer, General user and Custom profile. Combine roles to change which sections setup suggests.
+- **Resume import.** Pick a PDF in settings and LatchFill suggests details from it. It is read on your device and not stored. Nothing is ticked for you.
 - **Side panel.** Keep the review open beside a long form. Scroll, edit the page, scan again and still undo.
 - **More than one of everything.** Save several degrees, jobs and projects. When a form asks for one, LatchFill lists them and you pick.
 - **Long answers.** Save replies to questions such as "Tell us about yourself" and read them before they go in.
@@ -106,6 +107,8 @@ The samples live in `fixtures/samples.ts`. They use `sample.example` addresses a
 **Quick setup** lets you enter details for a single review. That profile is discarded when you close or refresh the tab. To keep the profile, choose **Save in vault**. You unlock once per browser session. Use **Lock now** before sharing the browser.
 
 When several profiles exist, the first review on a site starts with a profile picker. Leave **Remember my choice for this site** ticked and that profile opens there next time. The site is stored in the encrypted vault, and **Settings** lists remembered sites so you can forget them. Click the profile name at the top of the popup to switch before you approve a batch. Changing profiles discards selections and scans the original document again. Close a completed batch before you start another review.
+
+**Import from a resume** appears wherever settings shows the profile form. Choose a PDF of up to 5 MB and LatchFill lists what it recognized: contact details, links, degrees, jobs, skills, projects and a summary. Tick the ones that are right, add them to the form, correct them and save. Each row shows what it would replace. Layouts vary, so expect gaps. It reads the first eight pages. Scanned pages, password-protected files and other formats don't work.
 
 <details>
 <summary><strong>What the matcher recognises</strong></summary>
@@ -291,7 +294,7 @@ The [privacy policy](PRIVACY.md) covers local storage, unlocking, backups and de
 | `pnpm test` | Runs the Vitest unit tests |
 | `pnpm build` | Builds the production extension |
 | `pnpm build:samples` | Builds **LatchFill Samples** with fictional profiles |
-| `pnpm verify:package` | Builds the ZIP and inspects its manifest, permissions, entry points and bundled documents |
+| `pnpm verify:package` | Builds the ZIP and inspects its manifest, permissions, entry points, bundled documents and PDF reader |
 | `pnpm test:e2e` | Runs the full browser suite (needs `CHROMIUM_PATH`) |
 | `pnpm test:fixture` | Builds and tests the F01 practice build |
 | `pnpm bench` | Runs the form benchmark |

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'wxt';
 import documents from './documents.json';
+import { readerFiles } from '../../scripts/reader.mjs';
 
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
@@ -12,6 +13,10 @@ export default defineConfig({
         // Chrome guesses a legacy encoding for plain text without a UTF-8 marker.
         const text = readFileSync(`${wxt.config.root}/../../${source}`, 'utf8');
         files.push({ contents: '\uFEFF' + text, relativeDest: path });
+      }
+      // Settings loads the PDF reader only when the user picks a resume.
+      for (const [path, contents] of Object.entries(readerFiles(`${wxt.config.root}/../..`))) {
+        files.push({ contents, relativeDest: path });
       }
     },
   },

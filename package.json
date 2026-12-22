@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:corpus": "REPORT_FAMILIES=1 vitest run --reporter=verbose --silent=false tests/families.test.mjs",
     "test:latency": "pnpm verify:package && LATCHFILL_MEASURE=1 node tests/e2e/package.mjs",
-    "test:e2e": "pnpm verify:package && node tests/e2e/package.mjs && node tests/e2e/panel.mjs && pnpm test:fixture && node tests/e2e/vault.mjs && pnpm bench --strict",
+    "test:e2e": "pnpm verify:package && node tests/e2e/package.mjs && node tests/e2e/panel.mjs && node tests/e2e/resume.mjs && pnpm test:fixture && node tests/e2e/vault.mjs && pnpm bench --strict",
     "bench": "node --no-warnings tests/bench/run.mjs",
     "eval": "node --no-warnings tests/eval/run.mjs",
     "test:people": "pnpm verify:package && node --no-warnings tests/e2e/personas.mjs",
@@ -20,6 +20,7 @@
     "verify:package": "wxt zip apps/extension && node scripts/verify-package.mjs"
   },
   "dependencies": {
+    "pdfjs-dist": "6.5.438",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
@@ -35,6 +36,9 @@
     "wxt": "^0.20.15"
   },
   "pnpm": {
+    "ignoredOptionalDependencies": [
+      "@napi-rs/canvas"
+    ],
     "overrides": {
       "shell-quote": "^1.9.0",
       "tmp": "^0.2.6",

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readerFiles } from './reader.mjs';
 
 const toolbarIcons = { 16: 'icons/16.png', 24: 'icons/24.png', 32: 'icons/32.png', 48: 'icons/48.png' };
 const icons = { ...toolbarIcons, 128: 'icons/128.png' };
@@ -49,7 +50,15 @@ export function verifyDocuments(files) {
   }
 }
 
+const reader = readerFiles();
+export function verifyReader(files) {
+  for (const [path, text] of Object.entries(reader)) {
+    assert.ok(files[path] && Buffer.from(text).equals(files[path]), 'PDF reader differs from its source: ' + path);
+  }
+}
+
 export function verifyAsset(path, text, paths) {
+  if (path in reader) return; // Compared byte for byte by verifyReader.
   if (requiredDocuments.has(path)) return; // Compared byte for byte by verifyDocuments.
   assert.match(path, /^(manifest\.json|(?:options|review)\.html|background\.js|chunks\/[\w-]+\.js|assets\/[\w-]+\.css)$/);
   if (path.endsWith('.html')) {

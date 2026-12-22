@@ -215,6 +215,9 @@ try {
     await source.goto('https://placement.example/second');
     const temporary = await invoke();
     await temporary.getByRole('button', { name: 'Quick setup' }).click();
+    // A file picker would close the popup, so only settings imports a resume.
+    await temporary.getByLabel('Full name', { exact: true }).waitFor();
+    assert.equal(await temporary.getByText('Import from a resume').count(), 0);
     await doubleZoom(temporary, 640);
     await temporary.getByLabel('Student', { exact: true }).check();
     await temporary.getByText('Education', { exact: true }).filter({ visible: true }).click();

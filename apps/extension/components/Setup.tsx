@@ -3,6 +3,7 @@ import { details, detailKeys, links, tidyLink, validDetail, validResults } from 
 import { useState } from 'react';
 import type { CustomFact, Degree, Job, LongAnswer, ModuleKey, Profile, Project } from '../../../packages/contracts';
 import { Entries, tidyEntries } from './Entries';
+import { Import } from './Import';
 import { modules, protectedText, roleList, safeLabel, sections, type Role } from '../../../packages/profiles/setup';
 import { Icon } from './Icon';
 import { samplesEnabled } from '../samples';
@@ -30,6 +31,10 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
     ...(initial?.jobs?.length ? ['Employment' as const] : []),
     ...(initial?.projects?.length ? ['Projects' as const] : []),
   ])]);
+  const [basic, setBasic] = useState({ title: initial?.title ?? 'Personal', fullName: initial?.fullName ?? '',
+    personalEmail: initial?.personalEmail ?? '', phone: initial?.phone ?? '' });
+  const typed = (key: keyof typeof basic) => ({ value: basic[key], onChange: (e: { target: { value: string } }) => setBasic({ ...basic, [key]: e.target.value }) });
+  const [imported, noteImport] = useState(false);
   const [answers, update] = useState<Partial<Record<ModuleKey, string>>>(initial?.modules ?? {});
   const [custom, edit] = useState<CustomFact[]>([...initial?.custom ?? []]);
   const [facts, detail] = useState(initial?.details ?? {});
@@ -53,6 +58,25 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
     edit(custom.map(item => item.id === id ? { ...item, ...patch } : item));
   }
 
+  // Imported details land in the same fields the user can edit. Saving stays separate.
+  const draft = (): Profile => ({ id: initial?.id ?? '', ...basic, collegeEmail: college, results, details: facts, custom,
+    modules: answers, degrees, jobs, projects, answers: long });
+  function fill(next: Profile) {
+    setBasic({ title: basic.title, fullName: next.fullName ?? '', personalEmail: next.personalEmail ?? '', phone: next.phone ?? '' });
+    setCollege(next.collegeEmail ?? '');
+    detail(next.details ?? {});
+    update(next.modules ?? {});
+    setDegrees([...next.degrees ?? []]);
+    setJobs([...next.jobs ?? []]);
+    setProjects([...next.projects ?? []]);
+    setLong([...next.answers ?? []]);
+    add([...new Set<ModuleKey>([...extra, ...keys.filter(key => next.modules?.[key]),
+      ...detailKeys.filter(k => next.details?.[k]).map(k => details[k][0]).filter(key => key !== 'Basic'),
+      ...(next.degrees?.length ? ['Education' as const] : []), ...(next.jobs?.length ? ['Employment' as const] : []),
+      ...(next.projects?.length ? ['Projects' as const] : [])])]);
+    noteImport(true);
+  }
+
   const count = (key: ModuleKey) => [answers[key], ...detailKeys.filter(k => details[k][0] === key).map(k => facts[k]),
     ...(key === 'Education' ? [...results.map(r => r.value), ...tidyEntries(degrees)] : key === 'Employment' ? tidyEntries(jobs) :
       key === 'Projects' ? tidyEntries(projects) : [])].filter(Boolean).length;
@@ -66,10 +90,9 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
     {onboarding && <p className="lede">Your saved profiles are encrypted on this device. When you fill a form, the website can read your answers immediately, even before you submit.</p>}
     {origin && <p className="origin" dir="ltr"><Icon name="globe" />{origin}</p>}
     <p className="callout"><Icon name="info" /><span>Add only details you want to reuse. Never save passwords, card numbers or government IDs. {origin ? 'This popup closes when you click outside it.' : 'Save locally with a passphrase. You can edit your details later.'}</span></p>
+    {!origin && <Import profile={draft} use={fill} />}
     <form className="stack-form" autoComplete="off" onSubmit={event => {
       event.preventDefault();
-      const data = new FormData(event.currentTarget);
-      const get = (key: string) => String(data.get(key) ?? '').trim();
       const labels = custom.map(item => item.label.trim().normalize('NFKC').toLowerCase());
       if (custom.some(item => !item.value.trim() || !safeLabel(item.label)) ||
           new Set(labels).size !== labels.length) {
@@ -96,8 +119,8 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
       }
       const { degrees: _d, jobs: _j, projects: _p, answers: _a, ...before } = initial ?? {};
       useOnce({
-        ...before, ...Object.fromEntries(Object.entries(more).filter(([, items]) => items.length)), id: initial?.id ?? crypto.randomUUID(), title: get('title') || 'Personal', fullName: get('fullName'),
-        phone: get('phone'), personalEmail: get('personalEmail'), collegeEmail: college.trim(),
+        ...before, ...Object.fromEntries(Object.entries(more).filter(([, items]) => items.length)), id: initial?.id ?? crypto.randomUUID(), title: basic.title.trim() || 'Personal', fullName: basic.fullName.trim(),
+        phone: basic.phone.trim(), personalEmail: basic.personalEmail.trim(), collegeEmail: college.trim(),
         results, details: saved, custom, modules: answers.Social ? { ...answers, Social: tidyLink(answers.Social) } : answers,
         bindings: (initial?.bindings ?? []).filter(b => custom.some(c => c.id === b.customId)),
       });
@@ -112,17 +135,17 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
       <fieldset className="card">
         <legend>Basic details</legend>
         <div className="grid-2">
-          <label className="field"><span>Profile nickname</span><input name="title" maxLength={60} defaultValue={initial?.title ?? 'Personal'} /></label>
-          <label className="field"><span>Full name</span><input name="fullName" defaultValue={initial?.fullName} maxLength={160} /></label>
+          <label className="field"><span>Profile nickname</span><input name="title" maxLength={60} {...typed('title')} /></label>
+          <label className="field"><span>Full name</span><input name="fullName" {...typed('fullName')} maxLength={160} /></label>
           {(['givenName', 'middleName', 'familyName', 'middleInitial'] as const).map(key => <label key={key} className="field">
             <span>{details[key][1]}</span><input maxLength={160} value={facts[key] ?? ''}
               onChange={e => detail({ ...facts, [key]: e.target.value })} /></label>)}
           <label className="field"><span>Date of birth</span><input type="date" value={facts.birthDate ?? ''}
             onChange={e => detail({ ...facts, birthDate: e.target.value })} /></label>
-          <label className="field"><span>Personal email</span><input name="personalEmail" defaultValue={initial?.personalEmail} type="email" maxLength={254} /></label>
+          <label className="field"><span>Personal email</span><input name="personalEmail" {...typed('personalEmail')} type="email" maxLength={254} /></label>
           {askCollege && <label className="field"><span>College email</span><input name="collegeEmail" value={college}
             onChange={e => setCollege(e.target.value)} type="email" maxLength={254} /></label>}
-          <label className="field"><span>Phone</span><input name="phone" defaultValue={initial?.phone} type="tel" maxLength={32} /></label>
+          <label className="field"><span>Phone</span><input name="phone" {...typed('phone')} type="tel" maxLength={32} /></label>
         </div>
       </fieldset>
       <details className="card section" open={roles.includes('Custom profile')}>
@@ -132,7 +155,7 @@ export function Setup({ origin, useOnce, useSamples, cancel, initial, saving, bu
           {key}
         </label>)}</div>
       </details>
-      {suggested.map(key => <details key={key} className="card section module" open={!!initial && extra.includes(key)}>
+      {suggested.map(key => <details key={key} className="card section module" open={(!!initial || imported) && extra.includes(key)}>
         <summary><span>{key}</span><span className="section-count" aria-hidden="true">{count(key) ? count(key) + ' filled' : 'Empty'}</span></summary>
         <div className="grid-2">
           <label className="field"><span>{modules[key]}</span><input maxLength={256} value={answers[key] ?? ''}

@@ -30,6 +30,9 @@ Upload only the production ZIP. Never upload the **Samples** build or the F01 pr
 > Main features:
 > • Review before filling: see the website's origin, the active profile, each answer and the reason for it.
 > • Profiles for different roles, such as student, job seeker, working professional, teacher, researcher, business owner and freelancer.
+> • Resume import: pick a PDF and choose which suggested details to keep. The file is read on your device and never stored.
+> • Side panel: keep the review open beside a long form.
+> • Several degrees, jobs and projects, plus saved answers to questions such as "Tell us about yourself".
 > • Undo: restore the fields LatchFill filled, while keeping anything you edited afterwards.
 > • Encrypted local vault: saved profiles are encrypted with a passphrase you choose and stored only in your browser.
 > • Encrypted backups that you can verify and restore.
@@ -76,13 +79,13 @@ Upload only the production ZIP. Never upload the **Samples** build or the F01 pr
 | `sidePanel` | Lets the user keep the review open beside the form while scrolling. The panel opens only from a button in the toolbar popup, for that one tab, and gives no additional access to any site. |
 | `storage` | Keeps the derived vault key in Chrome's memory-only session storage, so the user doesn't have to re-enter the passphrase every time the popup opens. The key is cleared when the user locks the vault or quits Chrome. Profiles are not stored here. |
 
-**Remote code:** No, I am not using remote code. All scripts are bundled in the package, and the content security policy blocks remote scripts and network connections from extension pages.
+**Remote code:** No, I am not using remote code. All scripts are bundled in the package, including Mozilla's PDF.js for resume import with its network loaders removed, and the content security policy blocks remote scripts and network connections from extension pages.
 
 **Data usage.** Google requires disclosure even when data stays on the device. Tick the data types that LatchFill handles, using the names in the dashboard:
 
 | Data type | Tick | Why |
 | --- | --- | --- |
-| Personally identifiable information | Yes | Names, dates of birth, email addresses, phone numbers, postal addresses, education and work history the user saves or enters |
+| Personally identifiable information | Yes | Names, dates of birth, email addresses, phone numbers, postal addresses, education and work history the user saves, enters or imports from a PDF resume |
 | Authentication information | Yes | The vault passphrase, which is used only on the device to derive the encryption key and is never stored |
 | Website content | Yes | Form labels, headings, choices and page titles that LatchFill reads to match answers |
 | User activity | Yes | LatchFill watches the fields it filled for later edits, so that undo does not overwrite them |
